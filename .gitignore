@@ -1,0 +1,61 @@
+# ============================
+# Secrets — ห้าม commit เด็ดขาด
+# ============================
+.env
+.env.local
+*.env
+!.env.example
+frontend/.env
+backend/.env
+
+# ============================
+# Node / npm
+# ============================
+node_modules/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ============================
+# Expo / React Native (frontend)
+# ============================
+.expo/
+.expo-shared/
+dist/
+web-build/
+*.jsbundle
+*.ipa
+*.apk
+*.aab
+
+# iOS (Xcode)
+frontend/ios/Pods/
+frontend/ios/build/
+*.xcworkspace
+!default.xcworkspace
+DerivedData/
+
+# Android
+frontend/android/app/build/
+frontend/android/.gradle/
+
+# ============================
+# TypeScript / Backend build
+# ============================
+dist/
+build/
+*.tsbuildinfo
+
+# ============================
+# Supabase local
+# ============================
+backend/supabase/.branches
+backend/supabase/.temp
+
+# ============================
+# OS / Editor
+# ============================
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+*.log
