@@ -46,6 +46,14 @@ Frontend เพื่อนทำ **login เชื่อม Supabase เสร�
 เพื่อนเชิญ Sirawich เข้า Supabase project → Dashboard → Organization → Members → สิทธิ์ **Owner หรือ Administrator**
 แล้วส่ง `service_role` key + `anon` key ให้ Sirawich
 
+**Sirawich (backend) — ✅ ทำได้เลยตอนนี้ ไม่ต้องรอ Supabase:**
+→ **เช็คว่าสินค้าไทยจริงมีข้อมูลใน Open Food Facts ครบแค่ไหน** — เอาของในครัว/ร้านสะดวกซื้อมาสัก 20-30 ชิ้น พิมพ์บาร์โค้ดใส่:
+```bash
+cd backend && npm install
+npm run check-barcodes -- 8851959131015 8850987130014 ...
+```
+เป็นการพิสูจน์สมมติฐานใหญ่สุดของ master plan (ที่ว่ามีสินค้าไทย 10,856+ รายการ) ถ้าตัวเลข NOVA ต่ำกว่า 20% แปลว่า Layer 3 (Gemini) คือหัวใจ ไม่ใช่ตัวสำรอง → ต้องสลับลำดับงานทั้งโปรเจกต์ **รู้ตอนนี้ดีกว่ารู้ตอน Phase 5**
+
 **Sirawich (backend) — ทำได้หลังเข้า Supabase ได้แล้ว:**
 → รัน `backend/supabase/schema.sql` ใน SQL Editor สร้างตาราง
 → สร้าง `backend/.env` ใส่ key จริง → เทสต์ `/api/scan` ด้วยบาร์โค้ดสินค้าไทย
@@ -78,3 +86,6 @@ Frontend เพื่อนทำ **login เชื่อม Supabase เสร�
 - `frontend/.env.example` มี IP ตัวอย่าง `192.168.1.23` เป็น**ค่าปลอม** ต้องขอ IP จริงจาก Sirawich
 - ห้ามใช้ `localhost` ในแอปมือถือ เพราะมือถือกับ backend คนละเครื่อง ต้องใช้ IP ในวง LAN
 - ล็อกอินเป็น **ทางเลือก** ไม่ล็อกอินก็สแกนดูข้อมูลสินค้าได้ แค่จะไม่รู้ว่าแพ้อะไร
+- **Open Food Facts: endpoint ดึงสินค้าทีละชิ้นใช้ได้ปกติ แต่ endpoint ค้นหา/ดึงเป็นชุดถูกจำกัดอัตราหนัก** (เทสต์แล้ววันที่ 9 ส.ค. คืน HTML error ทั้ง `/api/v2/search` และ `/cgi/search.pl`)
+  → กระทบ Phase 5.3 ที่วางไว้ว่าจะดึงสินค้าไทย 10,000 รายการเข้า Supabase ล่วงหน้า **ทำผ่าน API ไม่ได้** ต้องใช้ data dump ของ Open Food Facts แทน
+- **สินค้าที่ "เจอ" ไม่ได้แปลว่า "ใช้ได้"** — เทสต์เจอสินค้าที่มีในฐานข้อมูลแต่ไม่มี NOVA group และไม่มีส่วนผสมเลย ต้องนับแยกเสมอ ตัวเลขที่มีความหมายคือ "เจอ **และ** มี NOVA"
