@@ -25,8 +25,8 @@ const token = data.session?.access_token;
 
 | ส่ง token มาไหม | ผลที่ได้ |
 | :--- | :--- |
-| ✅ ส่ง (token ใช้ได้) | ได้ `myAllergenMatches` เป็น array — รู้ว่าผู้ใช้แพ้อะไรในสินค้านี้บ้าง |
-| ❌ ไม่ส่ง / token หมดอายุ | ได้ `myAllergenMatches` เป็น `null` — ข้อมูลสินค้ายังได้ครบเหมือนเดิม |
+| ✅ ส่ง (token ใช้ได้) | `allergenCheckStatus` เป็น `"checked"` หรือ `"source_unreliable"` |
+| ❌ ไม่ส่ง / token หมดอายุ | `allergenCheckStatus` เป็น `"not_logged_in"` — ข้อมูลสินค้ายังได้ครบเหมือนเดิม |
 
 **backend ไม่เคยรับ `user_id` จาก request body** — ตัวตนผู้ใช้มาจาก token เท่านั้น ไม่งั้นใครก็อ้างเป็นใครก็ได้
 
@@ -39,13 +39,20 @@ const token = data.session?.access_token;
 | `allergensInProduct` | สารก่อภูมิแพ้ **ทั้งหมดที่สินค้านี้มี** (มีเสมอ ไม่ต้องล็อกอิน) | แสดงเป็นข้อมูลบนฉลาก |
 | `myAllergenMatches` | สารที่ **ผู้ใช้คนนี้แพ้** และพบในสินค้านี้ | ⚠️ **ใช้ตัวนี้เท่านั้นในการเตือน "คุณแพ้"** |
 
-`myAllergenMatches` มี 3 สถานะ ต้องแยก UI ให้ถูก:
+**ให้ดู `allergenCheckStatus` ก่อนเสมอ** แล้วค่อยใช้ `myAllergenMatches`:
 
-| ค่า | แปลว่า | ควรแสดง |
-| :--- | :--- | :--- |
-| `null` | ยังไม่ล็อกอิน = **ไม่ทราบ** | "เข้าสู่ระบบเพื่อตรวจสารที่คุณแพ้" — **ห้ามบอกว่าปลอดภัย** |
-| `[]` | ตรวจแล้ว ไม่พบสารที่แพ้ | ✅ "ไม่พบสารที่คุณแพ้" |
-| `["กลูเตน"]` | พบสารที่แพ้ | ⚠️ "คุณแพ้: กลูเตน" |
+| `allergenCheckStatus` | `myAllergenMatches` | แปลว่า | ต้องแสดง |
+| :--- | :--- | :--- | :--- |
+| `"checked"` | `[]` | ตรวจแล้วจริง ไม่พบ | ✅ "ไม่พบสารที่คุณแพ้" |
+| `"checked"` | `["กลูเตน"]` | ตรวจแล้ว พบ | ⚠️ "คุณแพ้: กลูเตน" |
+| `"not_logged_in"` | `null` | ยังไม่ล็อกอิน | "เข้าสู่ระบบเพื่อตรวจสารที่คุณแพ้" — **ห้ามบอกว่าปลอดภัย** |
+| `"source_unreliable"` | `null` | แหล่งข้อมูลไม่ได้ระบุสารก่อภูมิแพ้ | ⚠️ "ระบบตรวจสารก่อภูมิแพ้ให้ไม่ได้ กรุณาถ่ายรูปฉลาก" — **ห้ามบอกว่าปลอดภัย** |
+
+> 🔴 **ทำไมต้องมี `source_unreliable`** — วัดจริงจากสินค้าไทย 46 รายการพบว่า Open Food Facts มี `allergens_tags`
+> แค่ราว 25% ของที่เจอ ตัวอย่างจริง: ซอส Maggi (`8850124065407`) ฉลากไทยระบุ **แป้งสาลี ไข่ ถั่วเหลือง ซัลไฟต์**
+> ชัดเจน แต่ `allergens_tags` เป็น `[]`
+> ถ้าไม่แยกสถานะนี้ แอปจะบอกคนแพ้ถั่วเหลืองว่าซอสถั่วเหลืองปลอดภัย
+> `[]` จึงต้องแปลว่า "ตรวจแล้วไม่พบ" **เท่านั้น** กรณีตรวจไม่ได้ backend คืน `null` เสมอ
 
 ---
 
@@ -69,8 +76,10 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
     "novaGroup": 4,
     "trafficLight": "red",
     "allergensInProduct": ["กลูเตน", "นม"],
+    "allergensVerified": true,
     "source": "supabase"
   },
+  "allergenCheckStatus": "checked",
   "myAllergenMatches": ["กลูเตน"]
 }
 ```
@@ -78,7 +87,8 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
 - `novaGroup`: `1 | 2 | 3 | 4`
 - `source`: `"supabase" | "openfoodfacts" | "gemini"`
 - `allergensInProduct`: ชื่อภาษาไทยเสมอ (backend แปลง tag `en:gluten` ของ Open Food Facts เป็น "กลูเตน" ให้แล้ว — ดู `backend/src/lib/allergens.ts`)
-- `myAllergenMatches`: `string[] | null` — อยู่นอก `product` เพราะเป็นข้อมูล "ของผู้ใช้" ไม่ใช่ของสินค้า
+- `allergensVerified`: `false` = แหล่งข้อมูลไม่ได้ระบุสารก่อภูมิแพ้ → `allergensInProduct` ที่ว่าง **ไม่ได้แปลว่าไม่มี**
+- `allergenCheckStatus` / `myAllergenMatches`: อยู่นอก `product` เพราะเป็นข้อมูล "ของผู้ใช้" ไม่ใช่ของสินค้า
 
 ### Response — ไม่เจอสินค้า (200)
 ```json
@@ -109,6 +119,8 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
   "novaGroup": 4,
   "trafficLight": "red",
   "allergensInProduct": ["กลูเตน"],
+  "allergensVerified": true,
+  "allergenCheckStatus": "checked",
   "myAllergenMatches": ["กลูเตน"],
   "rawText": "ข้อความที่ AI อ่านได้จากภาพ"
 }
@@ -138,13 +150,17 @@ interface Product {
   novaGroup: NovaGroup;
   trafficLight: TrafficLight;
   allergensInProduct: string[];   // สารที่ "สินค้า" มี — ไม่ใช่สารที่ผู้ใช้แพ้
+  allergensVerified: boolean;     // false = ว่างไม่ได้แปลว่าไม่มี
   source: "supabase" | "openfoodfacts" | "gemini";
 }
+
+type AllergenCheckStatus = "checked" | "not_logged_in" | "source_unreliable";
 
 interface ScanResponse {
   found: boolean;
   product?: Product;
-  myAllergenMatches?: string[] | null;  // null = ยังไม่ล็อกอิน
+  allergenCheckStatus?: AllergenCheckStatus;
+  myAllergenMatches?: string[] | null;  // null = ตรวจไม่ได้ ห้ามแสดงว่าปลอดภัย
   message?: string;
 }
 
@@ -153,6 +169,8 @@ interface AnalyzeLabelResponse {
   novaGroup: NovaGroup;
   trafficLight: TrafficLight;
   allergensInProduct: string[];
+  allergensVerified: boolean;
+  allergenCheckStatus: AllergenCheckStatus;
   myAllergenMatches: string[] | null;
   rawText: string;
 }
@@ -170,3 +188,21 @@ interface ApiError {
 1. เพิ่มฟิลด์ใหม่ → เพิ่มได้เลย (backward compatible) ไม่ต้องคุยก่อน
 2. เปลี่ยนชื่อฟิลด์ / ลบฟิลด์ / เปลี่ยน type → ต้องแจ้งอีกฝ่ายก่อน แก้ไฟล์นี้ในคนละ PR แล้วแท็กกันใน PR description
 3. Frontend สามารถ mock response ตามฟอร์แมตนี้ไปพัฒนา UI ได้เลยโดยไม่ต้องรอ backend เสร็จจริง
+
+
+---
+
+## 📄 ข้อกำหนดการใช้ข้อมูล Open Food Facts (ODbL)
+
+ข้อมูลสินค้าส่วนหนึ่งมาจาก Open Food Facts ซึ่งอยู่ภายใต้ **Open Database License (ODbL)** รูปภาพอยู่ภายใต้ **CC BY-SA**
+
+**สิ่งที่ต้องทำในแอป (บังคับ):**
+1. **แสดงเครดิต** พร้อมลิงก์ไป https://openfoodfacts.org — ใส่ในหน้าผลลัพธ์หรือหน้า About
+2. เมื่อแสดงข้อมูลสินค้าเฉพาะชิ้น ควรลิงก์ไปหน้าสินค้านั้นบน Open Food Facts ด้วย
+3. ระบุว่าข้อมูลอยู่ภายใต้ ODbL
+
+**สิ่งที่ห้าม:**
+- ❌ **ห้ามดึงข้อมูลเป็นชุด (scrape) ผ่าน API** — เงื่อนไขเขาระบุว่า *"1 API call = 1 real scan by a user"*
+  → แผนดึงสินค้าไทย 10,000 รายการล่วงหน้า **ต้องใช้ data dump รายคืน** (JSONL/Parquet/CSV) ไม่ใช่ยิง API
+
+**ยังไม่ชัดเจน:** การเก็บสำเนาข้อมูลลง Supabase ของเราแล้วให้บริการผู้ใช้ เข้าข่าย "derived database" ที่ต้องเปิดเผยตาม share-alike หรือไม่ — **ควรถาม Open Food Facts โดยตรงก่อนเปิดใช้จริง** (ดู `docs/PROJECT_STATE.md` หัวข้อ 4)

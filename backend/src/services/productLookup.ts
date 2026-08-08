@@ -21,6 +21,7 @@ export async function searchSupabase(barcode: string): Promise<Product | null> {
     novaGroup: data.nova_group,
     trafficLight: data.traffic_light_color,
     allergensInProduct: data.allergens_in_product ?? [],
+    allergensVerified: data.allergens_verified ?? false,
     source: "supabase",
   };
 }
@@ -35,6 +36,11 @@ export async function searchOpenFoodFacts(barcode: string): Promise<Product | nu
 
   const p = json.product;
   const novaGroup = (p.nova_group ?? 4) as 1 | 2 | 3 | 4;
+  const allergenTags: string[] = p.allergens_tags ?? [];
+
+  // Open Food Facts ไม่ได้แยกสารก่อภูมิแพ้จากฉลากไทยให้เกือบทุกครั้ง
+  // ถ้า tags ว่าง ต้องถือว่า "ไม่ทราบ" ไม่ใช่ "ไม่มี" (ดู docs/PROJECT_STATE.md)
+  const allergensVerified = allergenTags.length > 0;
 
   return {
     barcode,
@@ -43,7 +49,8 @@ export async function searchOpenFoodFacts(barcode: string): Promise<Product | nu
     ingredients: p.ingredients_text ? p.ingredients_text.split(",").map((s: string) => s.trim()) : [],
     novaGroup,
     trafficLight: novaGroupToTrafficLight(novaGroup),
-    allergensInProduct: normalizeAllergenTags(p.allergens_tags),
+    allergensInProduct: normalizeAllergenTags(allergenTags),
+    allergensVerified,
     source: "openfoodfacts",
   };
 }
@@ -58,6 +65,7 @@ export async function saveToSupabase(product: Product): Promise<void> {
     nova_group: product.novaGroup,
     traffic_light_color: product.trafficLight,
     allergens_in_product: product.allergensInProduct,
+    allergens_verified: product.allergensVerified,
     source: product.source,
   });
 

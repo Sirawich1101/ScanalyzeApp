@@ -325,17 +325,37 @@ Two fields sound alike and mean completely different things:
 | `allergensInProduct` | **Every** allergen the product contains (always present, no login needed) | Displaying label info: "Contains: gluten, milk" |
 | `myAllergenMatches` | Only the allergens **this user** is allergic to, found in this product | ⚠️ **The only field allowed to drive a "you are allergic" warning** |
 
-`myAllergenMatches` has **three** states and each needs different UI:
+**Check `allergenCheckStatus` first**, then use `myAllergenMatches`:
 
-| Value | Means | Must show |
-| :--- | :--- | :--- |
-| `null` | Not logged in → **unknown** | "Log in to check your allergens" — **never show this as safe** |
-| `[]` | Checked, nothing matched | ✅ "No allergens of yours found" |
-| `["gluten"]` | Match found | ⚠️ "Contains your allergen: gluten" |
+| `allergenCheckStatus` | `myAllergenMatches` | Means | Must show |
+| :--- | :--- | :--- | :--- |
+| `"checked"` | `[]` | Really checked, no match | ✅ "No allergens of yours found" |
+| `"checked"` | `["gluten"]` | Match found | ⚠️ "Contains your allergen: gluten" |
+| `"not_logged_in"` | `null` | Not logged in | "Log in to check your allergens" — **never show as safe** |
+| `"source_unreliable"` | `null` | The data source didn't list allergens at all | ⚠️ "We couldn't verify allergens — please photograph the label" — **never show as safe** |
 
-> Why `null` and `[]` must look different: `[]` reads as *safe*. If `null` renders the same way, a logged-out user is told the food is fine when nothing was ever checked. **That is the one mistake this app cannot afford to ship.**
+> 🔴 **Why `source_unreliable` exists.** We measured 46 real Thai barcodes: only ~25% of the products found had
+> `allergens_tags` populated. Real example — Maggi soy sauce (`8850124065407`): the Thai ingredients text plainly
+> lists **wheat flour, egg, soybean, and sulfites**, but `allergens_tags` is `[]`.
+>
+> So `[]` must mean "checked and found nothing" **and nothing else**. Whenever the check couldn't really happen,
+> the backend sends `null`. If you render `null` the same as `[]`, someone with a soy allergy scans a bottle of
+> soy sauce and the app tells them it's fine. **That is the one mistake this app cannot afford to ship.**
 
 Sending the `Authorization` header (Section 4.2) is what turns `null` into a real answer.
+
+---
+
+## 8b. 📄 Required: credit Open Food Facts in the UI
+
+Product data comes from **Open Food Facts**, licensed under the **Open Database License (ODbL)**; their images are **CC BY-SA**. Attribution is a licence obligation, not a nicety — please build it in from the start rather than retrofitting it later.
+
+**Put in the app:**
+1. A visible credit with a link to **https://openfoodfacts.org** — on the result screen or an About page
+2. When showing a specific product, link to that product's page on Open Food Facts
+3. State that the data is licensed under ODbL
+
+Ask Sirawich where exactly this should sit if you're unsure — it's an open item in `PROJECT_STATE.md`.
 
 ---
 

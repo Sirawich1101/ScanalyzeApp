@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { AllergenCheckStatus } from "../types";
 
 /**
  * ดึง user id จาก Supabase access token ที่ frontend ส่งมาใน header
@@ -42,17 +43,29 @@ export function matchUserAllergens(allergensInProduct: string[], userAllergens: 
   return allergensInProduct.filter((allergen) => userSet.has(normalize(allergen)));
 }
 
+export interface AllergenCheck {
+  status: AllergenCheckStatus;
+  /** null เมื่อตรวจไม่ได้ — frontend ห้ามแสดงว่าปลอดภัยเมื่อเป็น null */
+  matches: string[] | null;
+}
+
 /**
- * คืนรายการสารที่ผู้ใช้แพ้และพบในสินค้านี้
- * คืน null = ยังไม่ล็อกอิน จึง "ไม่ทราบ" (ต่างจาก [] ที่แปลว่า "ตรวจแล้ว ไม่พบ")
+ * ตรวจว่าผู้ใช้แพ้อะไรในสินค้านี้บ้าง
+ *
+ * คืน matches เป็น [] เฉพาะกรณีที่ "ตรวจแล้วจริงๆ และไม่พบ" เท่านั้น
+ * กรณีอื่น (ไม่ได้ล็อกอิน / แหล่งข้อมูลไม่ระบุสารก่อภูมิแพ้) คืน null เสมอ
+ * เพื่อไม่ให้ frontend เผลอแสดงว่าปลอดภัยทั้งที่ยังไม่เคยตรวจ
  */
-export async function resolveMyAllergenMatches(
+export async function resolveAllergenCheck(
   authHeader: string | undefined,
-  allergensInProduct: string[]
-): Promise<string[] | null> {
+  allergensInProduct: string[],
+  allergensVerified: boolean
+): Promise<AllergenCheck> {
   const userId = await getUserIdFromRequest(authHeader);
-  if (!userId) return null;
+  if (!userId) return { status: "not_logged_in", matches: null };
+
+  if (!allergensVerified) return { status: "source_unreliable", matches: null };
 
   const userAllergens = await getUserAllergens(userId);
-  return matchUserAllergens(allergensInProduct, userAllergens);
+  return { status: "checked", matches: matchUserAllergens(allergensInProduct, userAllergens) };
 }

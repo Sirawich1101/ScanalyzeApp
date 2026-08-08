@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { saveToSupabase } from "../services/productLookup";
-import { resolveMyAllergenMatches } from "../lib/auth";
+import { resolveAllergenCheck } from "../lib/auth";
 import { novaGroupToTrafficLight, NovaGroup } from "../types";
 
 export const analyzeLabelRouter = Router();
@@ -39,14 +39,23 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
     const novaGroup = parsed.novaGroup as NovaGroup;
 
     const allergensInProduct: string[] = parsed.allergensInProduct ?? [];
-    const myAllergenMatches = await resolveMyAllergenMatches(req.headers.authorization, allergensInProduct);
+
+    // Gemini อ่านจากฉลากจริง จึงถือว่าเชื่อถือได้ ต่างจาก tags ของ Open Food Facts
+    const allergensVerified = true;
+    const allergenCheck = await resolveAllergenCheck(
+      req.headers.authorization,
+      allergensInProduct,
+      allergensVerified
+    );
 
     const response = {
       ingredients: parsed.ingredients ?? [],
       novaGroup,
       trafficLight: novaGroupToTrafficLight(novaGroup),
       allergensInProduct,
-      myAllergenMatches,
+      allergensVerified,
+      allergenCheckStatus: allergenCheck.status,
+      myAllergenMatches: allergenCheck.matches,
       rawText: parsed.rawText ?? "",
     };
 
@@ -59,6 +68,7 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
         novaGroup: response.novaGroup,
         trafficLight: response.trafficLight,
         allergensInProduct,
+        allergensVerified: true,
         source: "gemini",
       });
     }

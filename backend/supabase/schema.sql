@@ -9,6 +9,8 @@ create table if not exists products (
   nova_group smallint not null check (nova_group between 1 and 4),
   traffic_light_color text not null check (traffic_light_color in ('green', 'yellow', 'red')),
   allergens_in_product text[] default '{}',
+  -- false = แหล่งข้อมูลไม่ได้ระบุสารก่อภูมิแพ้ ห้ามตีความว่าไม่มี
+  allergens_verified boolean not null default false,
   source text not null check (source in ('supabase', 'openfoodfacts', 'gemini')),
   created_at timestamptz default now(),
   updated_at timestamptz default now()
