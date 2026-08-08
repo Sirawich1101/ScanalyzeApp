@@ -10,7 +10,7 @@
 
 | ถ้าคุณ... | อ่านไฟล์นี้ |
 | :--- | :--- |
-| **เพิ่งเข้าร่วมทีม / จะให้ AI ช่วยทำงาน** | [`docs/AI_START_HERE.md`](./docs/AI_START_HERE.md) ⭐ |
+| **เพิ่งเข้าร่วมทีม / จะให้ AI ช่วยทำงาน** | [`docs/AI_START_HERE.en.md`](./docs/AI_START_HERE.en.md) ⭐ (English — ฉบับเต็ม)<br>[`docs/AI_START_HERE.md`](./docs/AI_START_HERE.md) (ไทย — ฉบับย่อ) |
 | **อยากรู้ว่างานถึงไหนแล้ว** | [`docs/PROJECT_STATE.md`](./docs/PROJECT_STATE.md) |
 | **จะเรียก API ของ backend** | [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) |
 | **อยากรู้ Git workflow ของทีม** | [`COLLABORATION_GUIDE.md`](./COLLABORATION_GUIDE.md) |
