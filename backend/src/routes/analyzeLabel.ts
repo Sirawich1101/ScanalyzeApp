@@ -2,6 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { saveToSupabase } from "../services/productLookup";
+import { resolveMyAllergenMatches } from "../lib/auth";
 import { novaGroupToTrafficLight, NovaGroup } from "../types";
 
 export const analyzeLabelRouter = Router();
@@ -14,7 +15,7 @@ const PROMPT = `อ่านภาพฉลากอาหารนี้ (ภ�
 {
   "ingredients": string[],
   "novaGroup": 1 | 2 | 3 | 4,
-  "allergensFound": string[],
+  "allergensInProduct": string[],
   "rawText": string
 }`;
 
@@ -37,11 +38,15 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
     const parsed = JSON.parse(text);
     const novaGroup = parsed.novaGroup as NovaGroup;
 
+    const allergensInProduct: string[] = parsed.allergensInProduct ?? [];
+    const myAllergenMatches = await resolveMyAllergenMatches(req.headers.authorization, allergensInProduct);
+
     const response = {
       ingredients: parsed.ingredients ?? [],
       novaGroup,
       trafficLight: novaGroupToTrafficLight(novaGroup),
-      allergensFound: parsed.allergensFound ?? [],
+      allergensInProduct,
+      myAllergenMatches,
       rawText: parsed.rawText ?? "",
     };
 
@@ -53,7 +58,7 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
         ingredients: response.ingredients,
         novaGroup: response.novaGroup,
         trafficLight: response.trafficLight,
-        allergensFound: response.allergensFound,
+        allergensInProduct,
         source: "gemini",
       });
     }

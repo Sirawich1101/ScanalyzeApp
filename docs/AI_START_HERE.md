@@ -14,7 +14,8 @@
 ถามคำถามนี้ก่อนแนะนำอะไรทั้งสิ้น:
 1. **กดรับ invite ของ GitHub แล้วหรือยัง?** (repo เป็น private เข้าไม่ได้ถ้ายังไม่รับ)
 2. **มีโค้ดที่ทำไว้อยู่แล้วไหม?** ถ้ามี อยู่ที่ path ไหน เขียนด้วยอะไร
-3. **เคยไปแตะ Supabase มาหรือเปล่า?** สร้าง project ของตัวเองไว้ไหม (สำคัญมาก ดูหัวข้อ 4)
+3. **โค้ด login ที่ทำไว้ ชี้ไป Supabase project ไหน?** ของตัวเอง หรือของทีมแล้ว — และ URL/key อยู่ในไฟล์ `.env` หรือฮาร์ดโค้ดไว้ในโค้ด (สำคัญมาก ดูหัวข้อ 4)
+4. **ยิง request ไป backend ยังไง?** มีไฟล์รวมการเรียก API ไว้ที่เดียวไหม หรือกระจายอยู่ตามหน้าจอ
 
 ### 0.2 คุณอ่าน repo ได้จริงหรือเปล่า — ต้องรู้ตัว
 
@@ -108,34 +109,62 @@ git push -u origin backup/original-frontend
 
 ---
 
-## 4. 🔴 Supabase — จุดที่ชนกันได้ อ่านให้ดี
+## 4. 🔑 Supabase — ตกลงกันแล้ว ทำตามนี้
 
-Supabase เป็นงานของ **Sirawich** แต่ถ้าเพื่อนไปแตะมาแล้วก็ไม่ได้แปลว่าเสียเปล่า แค่ต้องจัดให้ถูกที่
+> ✅ **สถานะล่าสุด:** เพื่อนทำ **login ด้วย Supabase Auth เสร็จแล้ว** — ทีมยืนยันว่า **ถูกต้อง ใช้ต่อได้เลย ไม่ต้องรื้อ**
+> ทั้งสองคนจะทำงานบน **Supabase project เดียวกัน** โดย Sirawich เพิ่มเพื่อนเข้าเป็น member
 
-### กฎข้อ 1: ต้องมี Supabase project เดียวเท่านั้น
+### กฎข้อ 1: Supabase project เดียว ใช้ร่วมกัน
 
-ทั้งทีมใช้ **project เดียวกัน** ที่ Sirawich เป็นเจ้าของ
-- ถ้าเพื่อน**สร้าง project ของตัวเองไว้แล้ว** → **อย่าเพิ่งลบ** ให้แจ้ง Sirawich พร้อมบอก project ref (ตัวอักษรใน URL เช่น `abcdefgh`) แล้วหยุดเขียนข้อมูลลงตัวนั้น
-- Sirawich จะเชิญเพื่อนเข้า project กลางแทน (Supabase Dashboard → Organization → Members)
-- เหตุผล: ถ้ามี 2 ฐานข้อมูล ข้อมูลสินค้าจะแยกกันคนละที่ สแกนแล้วผลไม่ตรงกัน แก้ยากมากตอนหลัง
+- Sirawich เป็นเจ้าของ project และเพิ่มเพื่อนเข้าไป (Supabase Dashboard → Organization → **Members** → Invite)
+- **ถ้าเพื่อนเคยสร้าง project ของตัวเองไว้ตอนทำ login** → **อย่าลบ** แค่หยุดใช้ แล้วย้ายมาชี้ project กลาง
+- **การย้ายทำง่ายมาก: แก้แค่ค่าใน `.env` ไม่ต้องแตะโค้ดสักบรรทัด**
+  ```bash
+  # frontend/.env — เปลี่ยนแค่ 2 ค่านี้เป็นของ project กลาง
+  EXPO_PUBLIC_SUPABASE_URL=https://<project กลาง>.supabase.co
+  EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon key ของ project กลาง>
+  ```
+  ⚠️ ถ้าโค้ด login ฮาร์ดโค้ด URL/key ไว้ในไฟล์ ให้ย้ายมาอ่านจาก `process.env.EXPO_PUBLIC_*` ก่อน จะได้สลับ project ได้โดยไม่ต้องแก้โค้ดอีก
+- เหตุผลที่ต้องใช้ project เดียว: ถ้ามี 2 ฐานข้อมูล บัญชีผู้ใช้กับข้อมูลสินค้าจะอยู่คนละที่ ล็อกอินแล้วไม่เจอข้อมูลตัวเอง แก้ยากมากตอนหลัง
 
-### กฎข้อ 2: frontend ใช้ Supabase ได้แค่เรื่องเดียว
+### กฎข้อ 2: frontend ต่อ Supabase ตรงได้เฉพาะ "ล็อกอิน"
 
-| ใช้ทำอะไร | frontend ต่อ Supabase ตรงได้ไหม |
+| ใช้ทำอะไร | ต่อ Supabase ตรงได้ไหม |
 | :--- | :--- |
-| **Login / สมัครสมาชิก (Supabase Auth)** | ✅ ได้ ใช้ `supabase-js` ในแอปได้เลย |
-| ค้นหาสินค้า / ดึงข้อมูล NOVA / สารก่อภูมิแพ้ | ❌ **ห้าม** ต้องเรียกผ่าน backend API เท่านั้น |
+| **Login / สมัครสมาชิก / logout / ดู session** | ✅ **ได้** ใช้ `supabase-js` ในแอปได้เลย (ทำไปแล้ว) |
+| ค้นหาสินค้า / NOVA / สารก่อภูมิแพ้ | ❌ **ห้าม** ต้องเรียกผ่าน `POST /api/scan` |
 | บันทึกประวัติการสแกน | ❌ ห้าม ผ่าน backend |
+| บันทึกว่าผู้ใช้แพ้อะไร (`user_allergens`) | ⏸️ **ยังไม่ตกลง** ถ้าจะทำหน้านี้ **ถาม Sirawich ก่อน** (ดู `PROJECT_STATE.md` หัวข้อ 4) |
 
-**เหตุผล:** logic 3 ชั้น (Supabase → Open Food Facts → Gemini) อยู่ที่ backend ทั้งหมด ถ้า frontend ไปดึงตรงจะได้แค่ชั้นเดียว เจอสินค้าน้อยกว่ามาก และ logic จะกระจายอยู่ 2 ที่ แก้ทีต้องแก้สองรอบ
+**เหตุผล:** logic 3 ชั้น (Supabase → Open Food Facts → Gemini) อยู่ที่ backend ทั้งหมด ถ้า frontend ดึงตรงจะได้แค่ชั้นเดียว เจอสินค้าน้อยกว่ามาก และ logic จะกระจาย 2 ที่ แก้ทีต้องแก้สองรอบ
 
-> **ถ้าเพื่อนทำ login ด้วย supabase-js ไว้แล้ว → ใช้ได้เลย ไม่ต้องรื้อ** แค่ต้องเปลี่ยนไปชี้ project กลาง
-> **ถ้าเพื่อนทำหน้าค้นหาสินค้าที่ดึงจาก Supabase ตรงๆ ไว้ → ต้องเปลี่ยนมาเรียก `POST /api/scan` แทน** (UI ไม่ต้องรื้อ เปลี่ยนแค่ตรงที่ดึงข้อมูล)
+### กฎข้อ 3: ส่ง token ไปให้ backend ด้วยทุกครั้ง
 
-### กฎข้อ 3: key ที่ใช้ได้ในแอปมือถือ
+พอมี login แล้ว backend ต้องรู้ว่าใครเรียกมา เพื่อจะบอกได้ว่า "**คุณ**แพ้อะไรในสินค้านี้"
 
-- ✅ frontend ใช้ได้เฉพาะ **anon/publishable key** เท่านั้น
+```ts
+// ดึง token จาก session ที่ login ไว้ แล้วแนบไปกับทุก request ที่ยิงไป backend
+const { data } = await supabase.auth.getSession();
+const token = data.session?.access_token;
+
+await fetch(`${process.env.EXPO_PUBLIC_API_URL}/api/scan`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  },
+  body: JSON.stringify({ barcode }),
+});
+```
+
+- **ไม่ส่ง token ก็ยังใช้แอปได้** ข้อมูลสินค้ามาครบ แค่จะไม่รู้ว่าผู้ใช้แพ้อะไร
+- ❌ **ห้ามส่ง `user_id` ไปใน request body** backend ไม่รับ เพราะใครก็อ้างเป็นใครก็ได้ — ตัวตนมาจาก token เท่านั้น
+
+### กฎข้อ 4: key ที่ใช้ได้ในแอปมือถือ
+
+- ✅ frontend ใช้ได้เฉพาะ **anon / publishable key**
 - ❌ **ห้ามเอา `service_role` key ใส่ในแอปมือถือเด็ดขาด** — คนอื่นแกะแอปแล้วเห็นได้ จะเข้าถึงฐานข้อมูลได้ทั้งหมด key ตัวนี้อยู่ฝั่ง backend เท่านั้น
+- ตัวแปรที่ใช้: `EXPO_PUBLIC_SUPABASE_URL` และ `EXPO_PUBLIC_SUPABASE_ANON_KEY` (ดู `frontend/.env.example`) — **ใช้ชื่อนี้เท่านั้น** ถ้าตั้งชื่อเองทั้งสองฝั่งจะหลุดกัน
 
 ---
 
@@ -265,6 +294,25 @@ Base URL: อ่านจาก `process.env.EXPO_PUBLIC_API_URL` ในไฟ�
 > ⚠️ ค่า `192.168.1.23` ใน `.env.example` เป็น**ตัวอย่างปลอม** ต้องขอ IP จริงจาก Sirawich
 > และห้ามใช้ `localhost` เพราะมือถือกับ backend อยู่คนละเครื่อง
 
+**อย่าลืมแนบ token** ถ้าผู้ใช้ล็อกอินแล้ว (ดูกฎข้อ 3 ในหัวข้อ 4)
+
+### 🔴 สองฟิลด์นี้คนละความหมาย — พลาดตรงนี้แอปจะเตือนผิดคน
+
+| ฟิลด์ | ความหมาย | ใช้ทำอะไร |
+| :--- | :--- | :--- |
+| `allergensInProduct` | สารก่อภูมิแพ้ **ทั้งหมดที่สินค้ามี** (มีเสมอ ไม่ต้องล็อกอิน) | แสดงเป็นข้อมูลเฉยๆ เช่น "สินค้านี้มี: กลูเตน, นม" |
+| `myAllergenMatches` | สารที่ **ผู้ใช้คนนี้แพ้** และพบในสินค้านี้ | ⚠️ **ใช้ตัวนี้เท่านั้นในการเตือน "คุณแพ้"** |
+
+`myAllergenMatches` มี 3 สถานะ ต้องทำ UI แยกให้ครบ:
+
+| ค่า | แปลว่า | ต้องแสดง |
+| :--- | :--- | :--- |
+| `null` | ยังไม่ล็อกอิน = **ไม่ทราบ** | "เข้าสู่ระบบเพื่อตรวจสารที่คุณแพ้" — **ห้ามบอกว่าปลอดภัย** |
+| `[]` | ตรวจแล้ว ไม่พบ | ✅ "ไม่พบสารที่คุณแพ้" |
+| `["กลูเตน"]` | พบสารที่แพ้ | ⚠️ "คุณแพ้: กลูเตน" |
+
+> ที่ต้องแยก `null` กับ `[]` เพราะ `[]` อ่านว่า "ปลอดภัย" — ถ้าเอา `null` ไปแสดงว่าปลอดภัยด้วย คนที่ยังไม่ล็อกอินจะคิดว่ากินได้ทั้งที่ระบบยังไม่เคยตรวจให้เลย **นี่คือความผิดพลาดเดียวที่ยอมให้เกิดไม่ได้ในแอปนี้**
+
 ### `POST /api/scan` — ส่งบาร์โค้ดไปค้นหา
 
 Request: `{ "barcode": "8850188800010" }`
@@ -280,9 +328,10 @@ Request: `{ "barcode": "8850188800010" }`
     "ingredients": ["น้ำตาล", "แป้งสาลี"],
     "novaGroup": 4,
     "trafficLight": "red",
-    "allergensFound": ["กลูเตน", "นม"],
+    "allergensInProduct": ["กลูเตน", "นม"],
     "source": "supabase"
-  }
+  },
+  "myAllergenMatches": ["กลูเตน"]
 }
 ```
 
@@ -300,7 +349,8 @@ Request: `multipart/form-data` ฟิลด์ชื่อ `image` (ไฟล์
   "ingredients": ["น้ำตาล", "แป้งสาลี"],
   "novaGroup": 4,
   "trafficLight": "red",
-  "allergensFound": ["กลูเตน"],
+  "allergensInProduct": ["กลูเตน"],
+  "myAllergenMatches": ["กลูเตน"],
   "rawText": "ข้อความที่ AI อ่านได้จากภาพ"
 }
 ```
@@ -326,14 +376,24 @@ interface Product {
   ingredients: string[];
   novaGroup: NovaGroup;
   trafficLight: TrafficLight;
-  allergensFound: string[];   // ชื่อภาษาไทยเสมอ เช่น ["กลูเตน", "นม"]
+  allergensInProduct: string[];   // สารที่ "สินค้า" มี — ไม่ใช่สารที่ผู้ใช้แพ้
   source: "supabase" | "openfoodfacts" | "gemini";
 }
 
 interface ScanResponse {
   found: boolean;
   product?: Product;
+  myAllergenMatches?: string[] | null;   // null = ยังไม่ล็อกอิน
   message?: string;
+}
+
+interface AnalyzeLabelResponse {
+  ingredients: string[];
+  novaGroup: NovaGroup;
+  trafficLight: TrafficLight;
+  allergensInProduct: string[];
+  myAllergenMatches: string[] | null;
+  rawText: string;
 }
 
 interface ApiError {
@@ -348,7 +408,6 @@ interface ApiError {
 > → สร้าง mock function ที่คืนค่าตามฟอร์แมตข้างบนไปก่อน ทำ UI ให้เสร็จได้เลยไม่ต้องรอ
 > พอ backend พร้อมค่อยสลับไปเรียกของจริง (เปลี่ยนแค่ไฟล์เดียวถ้าแยก API layer ไว้ดีๆ)
 
----
 
 ## 8. จังหวะการทำงานประจำวัน
 

@@ -20,7 +20,7 @@ export async function searchSupabase(barcode: string): Promise<Product | null> {
     ingredients: data.ingredients ?? [],
     novaGroup: data.nova_group,
     trafficLight: data.traffic_light_color,
-    allergensFound: data.allergens_found ?? [],
+    allergensInProduct: data.allergens_in_product ?? [],
     source: "supabase",
   };
 }
@@ -43,7 +43,7 @@ export async function searchOpenFoodFacts(barcode: string): Promise<Product | nu
     ingredients: p.ingredients_text ? p.ingredients_text.split(",").map((s: string) => s.trim()) : [],
     novaGroup,
     trafficLight: novaGroupToTrafficLight(novaGroup),
-    allergensFound: normalizeAllergenTags(p.allergens_tags),
+    allergensInProduct: normalizeAllergenTags(p.allergens_tags),
     source: "openfoodfacts",
   };
 }
@@ -57,7 +57,7 @@ export async function saveToSupabase(product: Product): Promise<void> {
     ingredients: product.ingredients,
     nova_group: product.novaGroup,
     traffic_light_color: product.trafficLight,
-    allergens_found: product.allergensFound,
+    allergens_in_product: product.allergensInProduct,
     source: product.source,
   });
 

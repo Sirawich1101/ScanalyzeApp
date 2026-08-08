@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { searchSupabase, searchOpenFoodFacts, saveToSupabase } from "../services/productLookup";
+import { resolveMyAllergenMatches } from "../lib/auth";
 
 export const scanRouter = Router();
 
@@ -25,7 +26,10 @@ scanRouter.post("/scan", async (req, res) => {
       });
     }
 
-    return res.status(200).json({ found: true, product });
+    // ถ้าส่ง token มาด้วยจะได้รายการสารที่ "ผู้ใช้คนนี้" แพ้ ถ้าไม่ส่งจะได้ null
+    const myAllergenMatches = await resolveMyAllergenMatches(req.headers.authorization, product.allergensInProduct);
+
+    return res.status(200).json({ found: true, product, myAllergenMatches });
   } catch (err) {
     console.error("[scan]", err);
     return res.status(500).json({ error: "server_error", message: "เกิดข้อผิดพลาดในระบบ" });

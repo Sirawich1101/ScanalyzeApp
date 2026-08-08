@@ -8,7 +8,7 @@ create table if not exists products (
   ingredients text[] default '{}',
   nova_group smallint not null check (nova_group between 1 and 4),
   traffic_light_color text not null check (traffic_light_color in ('green', 'yellow', 'red')),
-  allergens_found text[] default '{}',
+  allergens_in_product text[] default '{}',
   source text not null check (source in ('supabase', 'openfoodfacts', 'gemini')),
   created_at timestamptz default now(),
   updated_at timestamptz default now()

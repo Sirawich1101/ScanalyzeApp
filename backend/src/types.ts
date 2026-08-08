@@ -1,6 +1,7 @@
 export type NovaGroup = 1 | 2 | 3 | 4;
 export type TrafficLight = "green" | "yellow" | "red";
 
+// ข้อมูลของ "ตัวสินค้า" ล้วนๆ ไม่ขึ้นกับว่าใครเป็นคนสแกน
 export interface Product {
   barcode: string;
   name: string;
@@ -8,7 +9,8 @@ export interface Product {
   ingredients: string[];
   novaGroup: NovaGroup;
   trafficLight: TrafficLight;
-  allergensFound: string[];
+  /** สารก่อภูมิแพ้ "ทั้งหมด" ที่สินค้านี้มี — ไม่ได้แปลว่าผู้ใช้แพ้ */
+  allergensInProduct: string[];
   source: "supabase" | "openfoodfacts" | "gemini";
 }
 
