@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { normalizeAllergenTags } from "../lib/allergens";
 import { Product, novaGroupToTrafficLight } from "../types";
 
 // Layer 1: ค้นใน Supabase ก่อน (ข้อมูลที่เคยบันทึกไว้แล้ว)
@@ -42,7 +43,7 @@ export async function searchOpenFoodFacts(barcode: string): Promise<Product | nu
     ingredients: p.ingredients_text ? p.ingredients_text.split(",").map((s: string) => s.trim()) : [],
     novaGroup,
     trafficLight: novaGroupToTrafficLight(novaGroup),
-    allergensFound: p.allergens_tags ?? [],
+    allergensFound: normalizeAllergenTags(p.allergens_tags),
     source: "openfoodfacts",
   };
 }

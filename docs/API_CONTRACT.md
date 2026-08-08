@@ -35,7 +35,8 @@ Base URL (prod): TBD หลัง deploy
 ```
 - `trafficLight`: `"green" | "yellow" | "red"`
 - `novaGroup`: `1 | 2 | 3 | 4`
-- `source`: `"supabase" | "openfoodfacts"`
+- `source`: `"supabase" | "openfoodfacts" | "gemini"`
+- `allergensFound`: ชื่อภาษาไทยเสมอ (backend แปลง tag `en:gluten` ของ Open Food Facts เป็น "กลูเตน" ให้แล้ว — ดู `backend/src/lib/allergens.ts`)
 
 ### Response — ไม่เจอสินค้า (200)
 ```json
