@@ -27,4 +27,4 @@ npx expo start
 
 ## Build เป็นแอปติดตั้งได้จริง (iOS)
 
-ดูขั้นตอนเต็มที่ [`../COLLABORATION_GUIDE.md`](../COLLABORATION_GUIDE.md#5-ทำแอปให้ดาวน์โหลดติดตั้งได้จริง-ios)
+ดูขั้นตอนเต็มที่ [`../docs/AI_START_HERE.en.md`](../docs/AI_START_HERE.en.md)

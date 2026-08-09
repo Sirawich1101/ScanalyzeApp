@@ -13,7 +13,6 @@
 | [`PROJECT_STATE.md`](./PROJECT_STATE.md) | **งานถึงไหนแล้ว** อะไรใช้ได้จริง อะไรแค่เขียนไว้ — อ่านก่อนเสมอ |
 | [`API_CONTRACT.md`](./API_CONTRACT.md) | สเปก API ระหว่าง frontend/backend (แหล่งความจริงเรื่อง technical) |
 | [`AI_START_HERE.en.md`](./AI_START_HERE.en.md) | คู่มือเข้าโปรเจกต์ฉบับเต็ม (ให้เพื่อน) |
-| [`../COLLABORATION_GUIDE.md`](../COLLABORATION_GUIDE.md) | Git workflow เต็ม |
 | [`../Scanalyze_Master_Plan.md`](../Scanalyze_Master_Plan.md) | แผนงาน 5 Phase |
 
 ---

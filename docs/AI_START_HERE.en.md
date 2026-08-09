@@ -37,7 +37,6 @@ The repo is **private**: `https://github.com/Sirawich1101/ScanalyzeApp`
 
 1. **`docs/PROJECT_STATE.md`** ← what is actually done right now. **Always read this first.**
 2. `docs/API_CONTRACT.md` ← the full backend API spec
-3. `COLLABORATION_GUIDE.md` ← full git workflow
 
 ---
 
@@ -356,6 +355,31 @@ Product data comes from **Open Food Facts**, licensed under the **Open Database 
 3. State that the data is licensed under ODbL
 
 Ask Sirawich where exactly this should sit if you're unsure — it's an open item in `PROJECT_STATE.md`.
+
+---
+
+## 8c. Connecting your phone to Sirawich's backend during development
+
+This trips everyone up: **your phone and his server are two different machines.**
+
+```
+[your iPhone]  ---- same Wi-Fi network ----  [Sirawich's laptop, backend on :4000]
+   Expo Go                                      Supabase / Gemini
+      |                                              |
+      +------------------ HTTP --------------------- +
+          via his LAN IP, e.g. http://192.168.1.23:4000
+```
+
+1. Sirawich runs `cd backend && npm run dev` on his machine
+2. He finds his LAN IP (macOS: System Settings → Wi-Fi → Details → IP Address) and sends it to you
+3. You set `EXPO_PUBLIC_API_URL=http://<his IP>:4000` in `frontend/.env`
+4. **You must both be on the same Wi-Fi** for this to work
+5. `npx expo start` → scan the QR with Expo Go → your app now reaches his server
+
+❌ **`localhost` will never work** — on your phone that means the phone itself, not his laptop.
+
+> Being on the same Wi-Fi gets annoying fast. Once the backend is deployed to a free host
+> (Render/Railway), you get a public URL and can work from anywhere. It's on the team's list.
 
 ---
 
