@@ -8,7 +8,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "check-barcodes": "ts-node scripts/check-barcodes.ts"
+    "check-barcodes": "ts-node scripts/check-barcodes.ts",
+    "seed": "ts-node scripts/seed-from-dump.ts"
   },
   "keywords": [],
   "author": "",

@@ -122,9 +122,13 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
   "allergensVerified": true,
   "allergenCheckStatus": "checked",
   "myAllergenMatches": ["กลูเตน"],
+  "novaReason": "พบวัตถุปรุงแต่งรส INS621 และสารแต่งกลิ่น",
+  "confidence": "high",
   "rawText": "ข้อความที่ AI อ่านได้จากภาพ"
 }
 ```
+- `novaReason`: เหตุผลที่ AI จัดกลุ่มนี้ — เอาไปแสดงให้ผู้ใช้เข้าใจได้ว่าทำไมถึงแดง
+- `confidence`: `"high" | "medium" | "low"` — ถ้า `"low"` **ควรบอกผู้ใช้ให้ถ่ายใหม่ให้ชัดขึ้น** อย่าแสดงผลเหมือนมั่นใจเต็มที่
 
 ### Error (4xx/5xx)
 ```json
@@ -168,10 +172,12 @@ interface AnalyzeLabelResponse {
   ingredients: string[];
   novaGroup: NovaGroup;
   trafficLight: TrafficLight;
+  novaReason: string;
   allergensInProduct: string[];
   allergensVerified: boolean;
   allergenCheckStatus: AllergenCheckStatus;
   myAllergenMatches: string[] | null;
+  confidence: "high" | "medium" | "low";
   rawText: string;
 }
 

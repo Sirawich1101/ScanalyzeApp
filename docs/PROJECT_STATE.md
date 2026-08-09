@@ -30,7 +30,9 @@ Frontend เพื่อนทำ **login เชื่อม Supabase เสร�
 | API Contract (`docs/API_CONTRACT.md`) | ✅ ตกลงแล้ว | frontend สร้าง UI ตามนี้ได้เลย |
 | Backend: เซิร์ฟเวอร์ Express + TS | ✅ รันได้ | `npm run dev` → `/health` ตอบ `{"ok":true}` |
 | Backend: `POST /api/scan` | ⚠️ โค้ดครบ แต่ยังใช้จริงไม่ได้ | เพราะ Supabase ยังไม่มีตาราง |
-| Backend: `POST /api/analyze-label` | ⚠️ โค้ดครบ แต่ยังใช้จริงไม่ได้ | **prompt ของ Gemini ยังเป็น TODO** ต้องรอเกณฑ์ UPF Score จากงานวิจัยทีม (master plan 3.3) |
+| Backend: `POST /api/analyze-label` | ⚠️ โค้ดครบ + prompt เขียนแล้ว แต่**ยังไม่เคยยิง Gemini จริง** | รอ `GEMINI_API_KEY` |
+| Backend: prompt ของ Gemini | ✅ เขียนแล้ว ใช้เกณฑ์ NOVA สากลไปก่อน | `backend/src/services/geminiPrompt.ts` — พอได้เกณฑ์ UPF ของทีมแล้วแก้แค่ค่า `UPF_CRITERIA` ตัวเดียว มีทั้งแบบอ่านรูปและแบบอ่านข้อความ |
+| Backend: สคริปต์ seed จาก data dump | ✅ เขียนแล้ว + ทดสอบแล้ว | `npm run seed -- --delta --dry-run` (รันได้เลยไม่ต้องมี key) |
 | Backend: แปลงชื่อสารก่อภูมิแพ้เป็นไทย | ✅ เสร็จ + เทสต์แล้ว | `en:gluten` → `กลูเตน` |
 | Backend: ตรวจ token + จับคู่สารที่ผู้ใช้แพ้ | ⚠️ **เขียนแล้ว ยังไม่เคยเทสต์กับ token จริง** | logic จับคู่เทสต์ผ่านแล้ว แต่ยังไม่เคยลองกับ Supabase JWT ของจริง (ยังเข้า project ไม่ได้) |
 | **Supabase project** | ✅ มีแล้ว — **ของเพื่อน** | `Scanalyze Scan Lab` ref `ytpaxuguulttpromgmoa` |
@@ -76,7 +78,8 @@ npm run check-barcodes -- 8851959131015 8850987130014 ...
 | :--- | :--- | :--- |
 | ~~Supabase project ใช้ตัวไหน~~ | ✅ **ตกลงแล้ว** — ใช้ **project ของเพื่อน** `Scanalyze Scan Lab` (`ytpaxuguulttpromgmoa`) Sirawich เข้าไปเป็น member<br>⚠️ **กลับด้านกับที่เคยเขียนไว้ตอนแรก** (เดิมวางไว้ว่า Sirawich เป็นเจ้าของ) — **อย่าเปลี่ยนกลับ** | — |
 | **หน้าตั้งค่า "ฉันแพ้อะไร" เขียนลงตารางยังไง** | ❗ ยังไม่ตกลง — ตาราง `user_allergens` ยังไม่มีทางเขียนข้อมูลเข้าไป จะให้ frontend เขียนตรง (ขัดกฎ) หรือเพิ่ม API ใหม่ **ต้องเคลียร์ก่อนเพื่อนทำหน้านี้** | Sirawich |
-| **สลับลำดับ Layer 2 ↔ Layer 3** | ❗ ผลวัดชี้ว่า Gemini ควรเป็นทางหลัก (ดูหัวข้อ 5) แต่ prompt ยังรอเกณฑ์ UPF อยู่ **ต้องตัดสินว่าจะเร่ง Gemini ก่อนหรือรอเกณฑ์** | Sirawich + อาจารย์ |
+| ~~สลับลำดับ Layer 2 ↔ Layer 3~~ | ✅ **ทำแล้ว** — เขียน prompt ด้วยเกณฑ์ NOVA สากลไปก่อน ไม่รอเกณฑ์ UPF ของทีม พอได้เกณฑ์แล้วแก้แค่ `UPF_CRITERIA` | — |
+| **เอา ingredients_text_th จาก OFF ส่งให้ Gemini อ่านเลยไหม** | ❗ เขียน `buildTextPrompt()` เตรียมไว้แล้วแต่**ยังไม่ได้ต่อเข้า `/api/scan`** — ถ้าต่อ ผู้ใช้จะได้คำตอบทันทีจากบาร์โค้ดโดยไม่ต้องถ่ายรูป ในกรณีที่ OFF มีข้อความส่วนผสมแต่ไม่มี allergens_tags (~75% ของสินค้าไทย) **แลกกับค่า API Gemini ต่อการสแกน** | Sirawich |
 | **แหล่งข้อมูลสารก่อภูมิแพ้** | ❗ `allergens_tags` เชื่อไม่ได้กับสินค้าไทย → ต้องตัดสินว่าจะให้ Gemini อ่าน `ingredients_text_th` ที่ OFF มีอยู่แล้ว (ไม่ต้องให้ผู้ใช้ถ่ายรูป) หรือให้ผู้ใช้ถ่ายรูปเสมอ | Sirawich |
 | **ODbL: เครดิต + share-alike** | ❗ ต้องใส่เครดิต Open Food Facts ในแอป (บังคับ) และ**ยังไม่ชัดว่าการ cache ลง Supabase เข้าข่าย derived database ที่ต้องเปิดเผยหรือไม่** ควรถาม OFF โดยตรงก่อนเปิดใช้จริง | Sirawich + อาจารย์ |
 | เกณฑ์ UPF Score / prompt Gemini | รอผลงานวิจัยทีม | Sirawich + อาจารย์ |
@@ -106,6 +109,9 @@ npm run check-barcodes -- 8851959131015 8850987130014 ...
 | ในกลุ่มที่เจอ มี `allergens_tags` | 6/24 = **25%** |
 
 **แปลผล:** ~76% ของการสแกนต้องตกไปที่ Layer 3 (Gemini อ่านฉลาก) → **Gemini คือทางหลัก ไม่ใช่ตัวสำรอง**
+
+**ยืนยันซ้ำด้วยวิธีที่ 2:** รันสคริปต์ seed กับ data dump จริง (`npm run seed -- --delta --dry-run`)
+ได้สินค้าไทย 16 รายการ ใช้ได้ 4 = **25%** — ตรงกับที่วัดผ่าน API (24%) ทั้งที่คนละวิธี
 
 ### 🔴 ช่องโหว่ความปลอดภัย: allergens_tags ของสินค้าไทยเชื่อไม่ได้
 

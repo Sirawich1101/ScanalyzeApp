@@ -3,21 +3,13 @@ import multer from "multer";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { saveToSupabase } from "../services/productLookup";
 import { resolveAllergenCheck } from "../lib/auth";
-import { novaGroupToTrafficLight, NovaGroup } from "../types";
+import { novaGroupToTrafficLight } from "../types";
+import { buildImagePrompt, parseGeminiResponse } from "../services/geminiPrompt";
 
 export const analyzeLabelRouter = Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY ?? "");
-
-// TODO(Phase 3.2): ปรับ prompt นี้ตามเกณฑ์ UPF Score ของงานวิจัยทีม (master plan 3.3)
-const PROMPT = `อ่านภาพฉลากอาหารนี้ (ภาษาไทย) แล้วตอบกลับเป็น JSON เท่านั้น ห้ามมีข้อความอื่น รูปแบบ:
-{
-  "ingredients": string[],
-  "novaGroup": 1 | 2 | 3 | 4,
-  "allergensInProduct": string[],
-  "rawText": string
-}`;
 
 analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, res) => {
   const file = req.file;
@@ -30,15 +22,13 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
   try {
     const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
     const result = await model.generateContent([
-      PROMPT,
+      buildImagePrompt(),
       { inlineData: { data: file.buffer.toString("base64"), mimeType: file.mimetype } },
     ]);
 
-    const text = result.response.text();
-    const parsed = JSON.parse(text);
-    const novaGroup = parsed.novaGroup as NovaGroup;
-
-    const allergensInProduct: string[] = parsed.allergensInProduct ?? [];
+    const parsed = parseGeminiResponse(result.response.text());
+    const novaGroup = parsed.novaGroup;
+    const allergensInProduct = parsed.allergensInProduct;
 
     // Gemini อ่านจากฉลากจริง จึงถือว่าเชื่อถือได้ ต่างจาก tags ของ Open Food Facts
     const allergensVerified = true;
@@ -49,14 +39,16 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
     );
 
     const response = {
-      ingredients: parsed.ingredients ?? [],
+      ingredients: parsed.ingredients,
       novaGroup,
       trafficLight: novaGroupToTrafficLight(novaGroup),
+      novaReason: parsed.novaReason,
       allergensInProduct,
       allergensVerified,
       allergenCheckStatus: allergenCheck.status,
       myAllergenMatches: allergenCheck.matches,
-      rawText: parsed.rawText ?? "",
+      confidence: parsed.confidence,
+      rawText: parsed.rawText,
     };
 
     if (barcode) {
