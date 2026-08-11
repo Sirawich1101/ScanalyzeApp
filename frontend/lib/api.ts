@@ -1,0 +1,137 @@
+/**
+ * ตัวเรียก API ของ backend — ทำตาม `docs/API_CONTRACT.md`
+ *
+ * กติกาสำคัญ 2 ข้อที่ห้ามพลาด
+ * 1. `myAllergenMatches` เป็น null ได้ และ null ≠ [] — ห้ามแปลงเป็น [] ตรงไหนก็ตาม
+ *    เพราะ [] แปลว่า "ตรวจแล้วไม่พบ" ส่วน null แปลว่า "ตรวจไม่ได้"
+ *    ถ้าแปลง แอปจะบอกคนแพ้ถั่วเหลืองว่าซอสถั่วเหลืองปลอดภัย (เคสจริง ดู docs/PROJECT_STATE.md)
+ * 2. `found: false` ไม่ใช่ error — เป็น response 200 ปกติ ให้เอา message ไปแสดงแล้วพาไปหน้าถ่ายรูป
+ */
+import { supabase } from "./supabase";
+import type { AnalyzeLabelResponse, ApiError, ScanResponse } from "./types";
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+/** error ที่มาจาก backend — message เป็นภาษาไทยพร้อมแสดงผลอยู่แล้ว */
+export class ApiRequestError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.code = code;
+  }
+}
+
+function requireApiUrl(): string {
+  if (!API_URL) {
+    throw new ApiRequestError(
+      "missing_api_url",
+      "ยังไม่ได้ตั้งค่า EXPO_PUBLIC_API_URL — ก๊อป frontend/.env.example เป็น .env แล้วใส่ IP ของเครื่อง backend"
+    );
+  }
+
+  return API_URL.replace(/\/+$/, "");
+}
+
+/**
+ * ใส่ token ให้เฉพาะตอนที่ล็อกอินอยู่
+ * ไม่ล็อกอินก็เรียก API ได้ปกติ backend จะคืน allergenCheckStatus เป็น "not_logged_in"
+ */
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function readError(response: Response): Promise<never> {
+  let body: Partial<ApiError> = {};
+  try {
+    body = (await response.json()) as Partial<ApiError>;
+  } catch {
+    // backend ตอบไม่ใช่ JSON (เช่นโดน proxy คั่น) — ใช้ข้อความสำรอง
+  }
+
+  throw new ApiRequestError(
+    body.error ?? "server_error",
+    body.message ?? `เกิดข้อผิดพลาดในระบบ (HTTP ${response.status})`
+  );
+}
+
+/** แปลง error ตอนต่อเน็ตไม่ติดให้เป็นข้อความที่ผู้ใช้อ่านรู้เรื่อง */
+function toNetworkError(err: unknown): never {
+  if (err instanceof ApiRequestError) throw err;
+
+  throw new ApiRequestError(
+    "network_error",
+    "ต่อกับเซิร์ฟเวอร์ไม่ได้ — เช็กว่ามือถือกับ backend อยู่ WiFi วงเดียวกัน และ EXPO_PUBLIC_API_URL เป็น IP ของเครื่อง (ห้ามใช้ localhost)"
+  );
+}
+
+/** `POST /api/scan` — ค้นหาสินค้าจากบาร์โค้ด */
+export async function scanBarcode(barcode: string): Promise<ScanResponse> {
+  const baseUrl = requireApiUrl();
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/scan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify({ barcode }),
+    });
+  } catch (err) {
+    toNetworkError(err);
+  }
+
+  if (!response.ok) await readError(response);
+
+  // found: false ก็มาทางนี้ ปล่อยให้หน้าจอตัดสินใจเอง
+  return (await response.json()) as ScanResponse;
+}
+
+export interface LabelImage {
+  /** uri ที่ได้จากกล้องหรือคลังรูป */
+  uri: string;
+  /** ชื่อไฟล์ เช่น "label.jpg" */
+  name?: string;
+  /** mime type เช่น "image/jpeg" */
+  type?: string;
+}
+
+/**
+ * `POST /api/analyze-label` — ส่งรูปฉลากให้ AI อ่าน
+ * @param barcode ใส่ถ้ามี — backend จะบันทึกผลกลับเข้า Supabase ผูกกับบาร์โค้ดนี้
+ */
+export async function analyzeLabel(
+  image: LabelImage,
+  barcode?: string
+): Promise<AnalyzeLabelResponse> {
+  const baseUrl = requireApiUrl();
+
+  const form = new FormData();
+  // ชื่อฟิลด์ต้องเป็น "image" เป๊ะๆ เพราะ backend ใช้ multer.single("image")
+  form.append("image", {
+    uri: image.uri,
+    name: image.name ?? "label.jpg",
+    type: image.type ?? "image/jpeg",
+  } as unknown as Blob);
+
+  if (barcode) form.append("barcode", barcode);
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/analyze-label`, {
+      method: "POST",
+      // ห้ามตั้ง Content-Type เอง ต้องปล่อยให้ fetch ใส่ boundary ของ multipart ให้
+      headers: await authHeaders(),
+      body: form,
+    });
+  } catch (err) {
+    toNetworkError(err);
+  }
+
+  if (!response.ok) await readError(response);
+
+  return (await response.json()) as AnalyzeLabelResponse;
+}
