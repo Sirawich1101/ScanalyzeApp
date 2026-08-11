@@ -4,14 +4,15 @@
 > ไฟล์นี้คือ "ความจริงล่าสุด" ที่คนมาทำต่อ (หรือ AI) อ่านแล้วรู้ทันทีว่าถึงไหนแล้ว
 > ไม่ต้องเขียนประวัติว่าใคร commit อะไร — `git log` มีอยู่แล้ว เขียนเฉพาะสิ่งที่ git บอกไม่ได้
 
-**อัปเดตล่าสุด:** 9 สิงหาคม 2569
+**อัปเดตล่าสุด:** 11 สิงหาคม 2569
 
 ---
 
 ## 1. สรุป 10 วินาที
 
 Backend มีโครงโค้ดครบและรันขึ้นได้ **แต่ยังต่อฐานข้อมูลไม่ได้จริง** (ยังไม่มีตาราง ยังไม่มี key)
-Frontend เพื่อนทำ **login เชื่อม Supabase เสร็จแล้ว** แต่ยังอยู่ในเครื่องเพื่อน **ยังไม่ push ขึ้น GitHub**
+Frontend **push ขึ้น GitHub แล้ว** (Expo + TypeScript, มี 5 หน้า: landing → login → about-you → health-goal → health-concerns)
+⚠️ **แต่หน้า login ยังเป็น UI เปล่า ยังไม่ได้เรียก Supabase Auth จริง** — ที่เคยเขียนว่า "login เสร็จแล้ว" ในไฟล์นี้ไม่ตรงกับโค้ดที่ push มา
 ยังไม่มีอะไร deploy ยังไม่มีแอปให้ดาวน์โหลด
 
 **🔴 ตัวบล็อกใหญ่สุดตอนนี้:** Sirawich ยังไม่ได้เข้า Supabase project ของเพื่อน → Phase 1 เริ่มไม่ได้เลย
@@ -37,10 +38,14 @@ Frontend เพื่อนทำ **login เชื่อม Supabase เสร�
 | Backend: ตรวจ token + จับคู่สารที่ผู้ใช้แพ้ | ⚠️ **เขียนแล้ว ยังไม่เคยเทสต์กับ token จริง** | logic จับคู่เทสต์ผ่านแล้ว แต่ยังไม่เคยลองกับ Supabase JWT ของจริง (ยังเข้า project ไม่ได้) |
 | **Supabase project** | ✅ มีแล้ว — **ของเพื่อน** | `Scanalyze Scan Lab` ref `ytpaxuguulttpromgmoa` |
 | **Sirawich เข้า Supabase project** | ❌ **ยังไม่ได้เข้า — บล็อกทุกอย่าง** | ต้องได้สิทธิ์ **Owner/Administrator** (Developer ไม่พอ) |
-| **Frontend: login ด้วย Supabase Auth** | 🟡 **เพื่อนทำเสร็จแล้ว แต่ยังอยู่ในเครื่อง ยังไม่ push** | ต้อง push ขึ้น branch + เปิด PR |
+| Frontend: โครง Expo + TypeScript | ✅ push แล้ว + ผ่าน typecheck/lint/expo-doctor | SDK 54, expo-router, strict TS, `npm run typecheck` และ `npm run lint` ผ่านทั้งคู่ |
+| **Frontend: login ด้วย Supabase Auth** | 🔴 **ยังไม่ได้ทำจริง — มีแต่ช่องกรอกอีเมล** | กด Log In แล้วเด้งไปหน้าถัดไปเลย ไม่เคยเรียก `supabase.auth.*` ปุ่ม Google/Facebook/Apple ยังไม่ผูกอะไร → แปลว่าตอนนี้ยังไม่มี access token ส่งให้ backend ทุก scan จะได้ `not_logged_in` |
+| Frontend: `lib/supabase.ts` อ่านค่าจาก `.env` | ✅ ย้ายแล้ว | เดิมฮาร์ดโค้ด URL + publishable key ไว้ในไฟล์ ตอนนี้ใช้ `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` และ throw ถ้าไม่มี |
+| Frontend: types + ตัวเรียก API | ✅ มีแล้ว ยังไม่มีหน้าจอเรียกใช้ | `frontend/lib/types.ts` (ตรงกับ `docs/API_CONTRACT.md`) และ `frontend/lib/api.ts` (`scanBarcode`, `analyzeLabel` + แนบ Bearer token อัตโนมัติถ้าล็อกอินอยู่) |
+| Frontend: ชื่อสารก่อภูมิแพ้ตรงกับ backend | ✅ แก้แล้ว | เดิมเก็บ `"Milk"`/`"Wheat"` ซึ่งไม่มีวันตรงกับ `"นม"`/`"กลูเตน"` ที่ backend ใช้ → ตอนนี้เก็บชื่อไทยตาม `frontend/lib/allergens.ts` |
 | **Supabase: สร้างตารางจริง** | ❌ **ยังไม่ทำ** | `backend/supabase/schema.sql` เขียนไว้แล้วแต่**ยังไม่ได้รัน** ตาราง products/user_allergens/scan_history ยังไม่มี |
 | **Backend: ไฟล์ `.env`** | ❌ **ยังไม่มี** | รอ `service_role` key จาก project เพื่อน |
-| **Frontend: หน้าจอสแกน/แสดงผล** | ❌ ยังไม่มี | ตอนนี้มีแค่ login |
+| **Frontend: หน้าจอสแกน/แสดงผล** | ❌ ยังไม่มี | ยังไม่ได้ติดตั้ง `expo-camera` และยังไม่มีหน้าอ่านบาร์โค้ด/แสดงผล — จบ onboarding แล้วเด้งกลับหน้า landing (ยังไม่มีหน้า home) |
 | Deploy backend ขึ้น cloud | ❌ ยังไม่ทำ | ตอนนี้เทสต์ได้เฉพาะ WiFi วงเดียวกัน |
 | Build แอป iOS ติดตั้งจริง | ❌ ยังไม่ทำ | ต้องมี Apple Developer Account ก่อน |
 
@@ -66,9 +71,13 @@ npm run check-barcodes -- 8851959131015 8850987130014 ...
 → ส่ง IP เครื่องตัวเองให้เพื่อนใส่ `EXPO_PUBLIC_API_URL`
 
 **เพื่อน (frontend) — ทำขนานได้เลย ไม่ต้องรอ:**
-→ **push โค้ด login ที่ทำไว้ขึ้น GitHub** (ตาม `docs/AI_START_HERE.en.md`) อย่าเก็บไว้ในเครื่อง
-→ ย้าย Supabase URL/key มาอ่านจาก `.env` ถ้ายังฮาร์ดโค้ดอยู่
-→ ทำหน้าสแกน + หน้าแสดงผล โดย mock ข้อมูลตาม `docs/API_CONTRACT.md` ไปก่อน
+→ ~~push โค้ดขึ้น GitHub~~ ✅ ทำแล้ว
+→ ~~ย้าย Supabase URL/key มาอ่านจาก `.env`~~ ✅ ทำแล้ว — **ต้องสร้าง `frontend/.env` เองก่อนรัน** (`cp .env.example .env` แล้วใส่ anon key) ไม่งั้นแอป throw ตั้งแต่เปิด
+→ **ทำ login ให้เรียก Supabase Auth จริง** — ตอนนี้กด Log In แล้วเด้งไปเฉยๆ ยังไม่ได้ล็อกอิน
+   ต้องตกลงก่อนว่าจะใช้วิธีไหน (magic link / รหัสผ่าน / OAuth) เพราะถ้าใช้ magic link ต้องตั้ง redirect URL ใน Supabase Dashboard ให้ตรงกับ scheme `scanalyze://` ด้วย
+→ ทำหน้าสแกน + หน้าแสดงผล — เรียกผ่าน `frontend/lib/api.ts` ได้เลย (`scanBarcode` / `analyzeLabel`) types อยู่ใน `frontend/lib/types.ts`
+   🔴 ตอนแสดงผล **ต้องเช็ก `allergenCheckStatus` ก่อนเสมอ** และ `myAllergenMatches === null` ห้ามแสดงว่าปลอดภัย
+→ ติดตั้ง `expo-camera` สำหรับอ่านบาร์โค้ด (`npx expo install expo-camera`)
 
 ---
 
@@ -77,7 +86,7 @@ npm run check-barcodes -- 8851959131015 8850987130014 ...
 | เรื่อง | สถานะ | ใครตัดสิน |
 | :--- | :--- | :--- |
 | ~~Supabase project ใช้ตัวไหน~~ | ✅ **ตกลงแล้ว** — ใช้ **project ของเพื่อน** `Scanalyze Scan Lab` (`ytpaxuguulttpromgmoa`) Sirawich เข้าไปเป็น member<br>⚠️ **กลับด้านกับที่เคยเขียนไว้ตอนแรก** (เดิมวางไว้ว่า Sirawich เป็นเจ้าของ) — **อย่าเปลี่ยนกลับ** | — |
-| **หน้าตั้งค่า "ฉันแพ้อะไร" เขียนลงตารางยังไง** | ❗ ยังไม่ตกลง — ตาราง `user_allergens` ยังไม่มีทางเขียนข้อมูลเข้าไป จะให้ frontend เขียนตรง (ขัดกฎ) หรือเพิ่ม API ใหม่ **ต้องเคลียร์ก่อนเพื่อนทำหน้านี้** | Sirawich |
+| **หน้าตั้งค่า "ฉันแพ้อะไร" เขียนลงตารางยังไง** | ❗ **ยังไม่ตกลง — ค้างอยู่ที่เดิม** ตาราง `user_allergens` ยังไม่มีทางเขียนข้อมูลเข้าไป จะให้ frontend เขียนตรง (ขัดกฎ) หรือเพิ่ม API ใหม่<br>ระหว่างรอ: หน้า health-concerns เก็บลง AsyncStorage ในเครื่องไปก่อน (`frontend/lib/profile.ts`) และเก็บเป็น**ชื่อไทยตาม canonical แล้ว** → ตัดสินใจทางไหนก็ซิงก์ขึ้นได้เลยไม่ต้องแปลงข้อมูลใหม่<br>⚠️ ข้อมูลประกอบการตัดสินใจ: `backend/supabase/schema.sql` **ยังไม่มี RLS policy สักอัน** ถ้าเลือกให้ frontend เขียนตรงด้วย publishable key ใครถือ key ก็อ่าน/แก้แถวของคนอื่นได้ทั้งตาราง — ต้องเขียน RLS ก่อนเสมอ | Sirawich |
 | ~~สลับลำดับ Layer 2 ↔ Layer 3~~ | ✅ **ทำแล้ว** — เขียน prompt ด้วยเกณฑ์ NOVA สากลไปก่อน ไม่รอเกณฑ์ UPF ของทีม พอได้เกณฑ์แล้วแก้แค่ `UPF_CRITERIA` | — |
 | **เอา ingredients_text_th จาก OFF ส่งให้ Gemini อ่านเลยไหม** | ❗ เขียน `buildTextPrompt()` เตรียมไว้แล้วแต่**ยังไม่ได้ต่อเข้า `/api/scan`** — ถ้าต่อ ผู้ใช้จะได้คำตอบทันทีจากบาร์โค้ดโดยไม่ต้องถ่ายรูป ในกรณีที่ OFF มีข้อความส่วนผสมแต่ไม่มี allergens_tags (~75% ของสินค้าไทย) **แลกกับค่า API Gemini ต่อการสแกน** | Sirawich |
 | **แหล่งข้อมูลสารก่อภูมิแพ้** | ❗ `allergens_tags` เชื่อไม่ได้กับสินค้าไทย → ต้องตัดสินว่าจะให้ Gemini อ่าน `ingredients_text_th` ที่ OFF มีอยู่แล้ว (ไม่ต้องให้ผู้ใช้ถ่ายรูป) หรือให้ผู้ใช้ถ่ายรูปเสมอ | Sirawich |
