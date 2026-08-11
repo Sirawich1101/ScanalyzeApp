@@ -1,9 +1,26 @@
 import { Link, useRouter } from "expo-router";
-import { useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { loadProfile, saveProfile } from "@/lib/profile";
+
+const GENDERS = [
+  { id: "female", label: "Female" },
+  { id: "male", label: "Male" },
+  { id: "other", label: "Other" },
+];
+
+const ACTIVITY_LEVELS = [
+  { id: "sedentary", label: "Sedentary", hint: "Little to no exercise" },
+  { id: "light", label: "Lightly Active", hint: "1–3 days a week" },
+  { id: "moderate", label: "Moderately Active", hint: "3–5 days a week" },
+  { id: "very", label: "Very Active", hint: "6–7 days a week" },
+];
 
 export default function AboutYou() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
   const [height, setHeight] = useState("");
@@ -11,22 +28,75 @@ export default function AboutYou() {
   const [targetWeight, setTargetWeight] = useState("");
   const [activityLevel, setActivityLevel] = useState("");
 
+  // ดึงค่าที่เคยกรอกไว้กลับมาแสดง ไม่งั้นเข้าหน้านี้ซ้ำแล้วช่องจะว่างเปล่าเหมือนไม่เคยบันทึก
+  useEffect(() => {
+    loadProfile().then((profile) => {
+      setAge(profile.age ?? "");
+      setGender(profile.gender ?? "");
+      setHeight(profile.heightCm ?? "");
+      setCurrentWeight(profile.currentWeightKg ?? "");
+      setTargetWeight(profile.targetWeightKg ?? "");
+      setActivityLevel(profile.activityLevel ?? "");
+    });
+  }, []);
+
+  async function handleContinue() {
+    try {
+      await saveProfile({
+        age,
+        gender,
+        heightCm: height,
+        currentWeightKg: currentWeight,
+        targetWeightKg: targetWeight,
+        activityLevel,
+      });
+    } catch (err) {
+      // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
+      console.warn("[about-you] บันทึกข้อมูลไม่สำเร็จ", err);
+    }
+    router.push("/health-goal");
+  }
+
   return (
-    <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss}>
-      <View style={styles.container}>
+    // ต้องเป็น ScrollView: ช่องกรอก + ตัวเลือก สูงเกินจอเครื่องเล็ก ของเดิมเป็น View เฉยๆ
+    // ทำให้กดปุ่ม Continue ไม่ได้ และคีย์บอร์ดบังช่องล่างๆ
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + 20 }]}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
+    >
       <Text style={styles.title}>Tell us about yourself</Text>
       <Text style={styles.subtitle}>This helps us provide better recommendations</Text>
       <View style={styles.divider} />
 
-      <View style={styles.row}>
-        <View style={styles.halfBox}>
-          <Text style={styles.label}>Age</Text>
-          <TextInput style={styles.smallInput} keyboardType="numeric" value={age} onChangeText={setAge} />
-        </View>
-        <View style={styles.halfBox}>
-          <Text style={styles.label}>Gender</Text>
-          <TextInput style={styles.smallInput} value={gender} onChangeText={setGender} />
-        </View>
+      <Text style={styles.label}>Age</Text>
+      <TextInput
+        style={styles.input}
+        keyboardType="numeric"
+        value={age}
+        onChangeText={setAge}
+        placeholder="e.g. 20"
+      />
+
+      <Text style={styles.label}>Gender</Text>
+      <View style={styles.optionRow}>
+        {GENDERS.map((option) => {
+          const isSelected = gender === option.id;
+          return (
+            <Pressable
+              key={option.id}
+              style={[styles.choice, styles.choiceInRow, isSelected && styles.choiceSelected]}
+              // กดซ้ำที่อันเดิม = ยกเลิก เผื่อผู้ใช้ไม่อยากระบุ
+              onPress={() => setGender(isSelected ? "" : option.id)}
+            >
+              <Text style={[styles.choiceText, isSelected && styles.choiceTextSelected]}>
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       <View style={styles.card}>
@@ -54,32 +124,56 @@ export default function AboutYou() {
       </View>
 
       <Text style={styles.label}>Activity Level</Text>
-      <TextInput style={styles.input} value={activityLevel} onChangeText={setActivityLevel} />
+      <View style={styles.optionGrid}>
+        {ACTIVITY_LEVELS.map((option) => {
+          const isSelected = activityLevel === option.id;
+          return (
+            <Pressable
+              key={option.id}
+              style={[styles.choice, styles.choiceInGrid, isSelected && styles.choiceSelected]}
+              onPress={() => setActivityLevel(isSelected ? "" : option.id)}
+            >
+              <Text style={[styles.choiceText, isSelected && styles.choiceTextSelected]}>
+                {option.label}
+              </Text>
+              <Text style={[styles.choiceHint, isSelected && styles.choiceTextSelected]}>
+                {option.hint}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
-      <Pressable style={styles.continueButton} onPress={() => router.push("/health-goal")}>
+      <Pressable style={styles.continueButton} onPress={handleContinue}>
         <Text style={styles.continueText}>Continue</Text>
       </Pressable>
 
-      <Link href="/health-goal" style={styles.skip}>
+      <Link href="/health-goal" style={[styles.skip, { top: insets.top + 8 }]}>
         <Text>Skip</Text>
       </Link>
-    </View>
-  </Pressable>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAF4EE", padding: 20, paddingTop: 60 },
+  screen: { flex: 1, backgroundColor: "#FAF4EE" },
+  container: { padding: 20, paddingBottom: 40 },
   title: { fontSize: 28, fontWeight: "bold", color: "#2C5759", marginBottom: 8 },
   subtitle: { fontSize: 13, marginBottom: 16 },
   divider: { height: 1, backgroundColor: "#000", marginBottom: 20, opacity: 0.15 },
-  row: { flexDirection: "row", gap: 16, marginBottom: 16 },
-  halfBox: { flex: 1 },
   label: { fontSize: 15, marginBottom: 8, fontWeight: "500" },
-  smallInput: {
+  optionRow: { flexDirection: "row", gap: 10, marginBottom: 20 },
+  optionGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 24 },
+  choice: {
     backgroundColor: "#fff", borderWidth: 2, borderColor: "rgba(0,0,0,0.1)",
-    borderRadius: 20, padding: 12,
+    borderRadius: 20, paddingVertical: 12, paddingHorizontal: 10, alignItems: "center",
   },
+  choiceInRow: { flex: 1 },
+  choiceInGrid: { width: "48%" },
+  choiceSelected: { backgroundColor: "#2C5759", borderColor: "#2C5759" },
+  choiceText: { fontSize: 14, fontWeight: "500", textAlign: "center" },
+  choiceHint: { fontSize: 11, opacity: 0.7, textAlign: "center", marginTop: 2 },
+  choiceTextSelected: { color: "#fff" },
   card: {
     backgroundColor: "#fff", borderWidth: 2, borderColor: "rgba(0,0,0,0.1)",
     borderRadius: 20, padding: 16, marginBottom: 16,
@@ -95,12 +189,12 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: "#fff", borderWidth: 2, borderColor: "rgba(0,0,0,0.1)",
-    borderRadius: 20, padding: 14, marginBottom: 24,
+    borderRadius: 20, padding: 14, marginBottom: 20,
   },
   continueButton: {
     backgroundColor: "#2C5759", borderRadius: 10, paddingVertical: 16,
     alignItems: "center", marginBottom: 16,
   },
   continueText: { color: "#fff", fontWeight: "500", fontSize: 16 },
-  skip: { position: "absolute", top: 20, right: 20, zIndex: 10 },
+  skip: { position: "absolute", right: 20, zIndex: 10 },
 });

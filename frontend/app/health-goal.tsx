@@ -1,6 +1,9 @@
 import { Link, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { loadProfile, saveProfile } from "@/lib/profile";
 
 const GOALS = [
   { id: "lose_weight", title: "Lose Weight", subtitle: "Reduce calorie intake", color: "#FFC9C9" },
@@ -13,22 +16,52 @@ const GOALS = [
 
 export default function HealthGoal() {
   const router = useRouter();
-  const [selected, setSelected] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
+  const [selected, setSelected] = useState<string[]>([]);
+
+  // ดึงเป้าหมายที่เคยเลือกไว้กลับมาแสดง
+  // (รองรับข้อมูลเก่าที่เคยเก็บได้อันเดียวในฟิลด์ healthGoal ด้วย)
+  useEffect(() => {
+    loadProfile().then((profile) => {
+      setSelected(profile.healthGoals ?? (profile.healthGoal ? [profile.healthGoal] : []));
+    });
+  }, []);
+
+  function toggleGoal(id: string) {
+    setSelected((current) =>
+      current.includes(id) ? current.filter((g) => g !== id) : [...current, id]
+    );
+  }
+
+  async function handleContinue() {
+    try {
+      await saveProfile({ healthGoals: selected });
+    } catch (err) {
+      // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
+      console.warn("[health-goal] บันทึกข้อมูลไม่สำเร็จ", err);
+    }
+    router.push("/health-concerns");
+  }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>What's your health goal?</Text>
-      <Text style={styles.subtitle}>Help us personalize your food recommendations</Text>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + 20 }]}
+    >
+      <Text style={styles.title}>What&apos;s your health goal?</Text>
+      <Text style={styles.subtitle}>
+        Help us personalize your food recommendations — pick as many as you like
+      </Text>
       <View style={styles.divider} />
 
       <View style={styles.grid}>
         {GOALS.map((goal) => {
-          const isSelected = selected === goal.id;
+          const isSelected = selected.includes(goal.id);
           return (
             <Pressable
               key={goal.id}
               style={[styles.card, isSelected && styles.cardSelected]}
-              onPress={() => setSelected(goal.id)}
+              onPress={() => toggleGoal(goal.id)}
             >
               <View style={[styles.iconBox, { backgroundColor: goal.color }]} />
               <Text style={styles.cardTitle}>{goal.title}</Text>
@@ -39,23 +72,27 @@ export default function HealthGoal() {
       </View>
 
       <Pressable
-        style={[styles.continueButton, { opacity: selected ? 1 : 0.5 }]}
-        disabled={!selected}
-        onPress={() => router.push("/health-concerns")}
+        style={[styles.continueButton, { opacity: selected.length > 0 ? 1 : 0.5 }]}
+        disabled={selected.length === 0}
+        onPress={handleContinue}
       >
-        <Text style={styles.continueText}>Continue</Text>
+        <Text style={styles.continueText}>
+          {selected.length > 0 ? `Continue (${selected.length})` : "Continue"}
+        </Text>
       </Pressable>
 
-      <Link href="/health-concerns" style={styles.skip}>
+      <Link href="/health-concerns" style={[styles.skip, { top: insets.top + 8 }]}>
         <Text>Skip</Text>
       </Link>
-    
-  </ScrollView>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAF4EE", padding: 20, paddingTop: 60 },
+  screen: { flex: 1, backgroundColor: "#FAF4EE" },
+  // ห้ามใส่ flex: 1 ใน contentContainerStyle ของ ScrollView
+  // เพราะจะบีบเนื้อหาให้สูงเท่าจอพอดี ทำให้เลื่อนไม่ได้ (ของเดิมเป็นแบบนั้น การ์ด 6 ใบเลยตกขอบ)
+  container: { padding: 20, paddingBottom: 40 },
   title: { fontSize: 28, fontWeight: "bold", color: "#2C5759", marginBottom: 8 },
   subtitle: { fontSize: 13, marginBottom: 16 },
   divider: { height: 1, backgroundColor: "#000", marginBottom: 20, opacity: 0.15 },
@@ -64,11 +101,11 @@ const styles = StyleSheet.create({
     width: "48%", backgroundColor: "#fff", borderWidth: 2, borderColor: "rgba(0,0,0,0.1)",
     borderRadius: 20, padding: 16, marginBottom: 16, alignItems: "center",
   },
-  cardSelected: { borderColor: "#2C5759" },
+  cardSelected: { borderColor: "#2C5759", backgroundColor: "#F0F5F3" },
   iconBox: { width: 65, height: 63, borderRadius: 20, marginBottom: 10 },
   cardTitle: { fontSize: 15, fontWeight: "500", marginBottom: 4, textAlign: "center" },
   cardSubtitle: { fontSize: 13, fontWeight: "300", textAlign: "center" },
   continueButton: { backgroundColor: "#2C5759", borderRadius: 10, paddingVertical: 16, alignItems: "center", marginBottom: 16 },
   continueText: { color: "#fff", fontWeight: "500", fontSize: 16 },
-  skip: { position: "absolute", top: 20, right: 20, zIndex: 10 },
+  skip: { position: "absolute", right: 20, zIndex: 10 },
 });
