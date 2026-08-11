@@ -1,14 +1,24 @@
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function Login() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState("");
-  
 
   return (
-    <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss}>
-      <View style={styles.container}>
+    // ใช้ ScrollView เหมือนหน้าอื่น: เนื้อหายาว (ช่องกรอก + ปุ่ม 4 ปุ่ม + ข้อความเงื่อนไข)
+    // อาจล้นจอเครื่องเล็ก ส่วน keyboardShouldPersistTaps="handled" ทำให้แตะที่ว่างแล้ว
+    // คีย์บอร์ดยุบเหมือนเดิม โดยที่ยังกดปุ่มได้ปกติ (แทน <Pressable onPress={Keyboard.dismiss}> ของเดิม)
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + 40 }]}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
+    >
       <Text style={styles.title}>Log In to Scanalyze</Text>
       <Text style={styles.label}>Email</Text>
       <TextInput
@@ -21,14 +31,18 @@ export default function Login() {
         keyboardType="email-address"
       />
 
-      <Link href="/about-you" asChild>
-        <Pressable
-          style={[styles.loginButton, { backgroundColor: email ? "#2C5759" : "#C7C7C7" }]}
-          disabled={!email}
-        >
-          <Text style={styles.loginButtonText}>Log In</Text>
-        </Pressable>
-      </Link>
+      {/*
+        เดิมใช้ <Link asChild> ครอบ <Pressable disabled> ซึ่งทำให้หน้านี้พังบนเว็บ
+        เปลี่ยนมาสั่ง router.push() ตรงๆ แทน — และตอนต่อ Supabase Auth จริง
+        ก็ต้องใช้แบบนี้อยู่ดี เพราะการล็อกอินเป็น async รอผลก่อนค่อยเปลี่ยนหน้า
+      */}
+      <Pressable
+        style={[styles.loginButton, { backgroundColor: email ? "#2C5759" : "#C7C7C7" }]}
+        disabled={!email}
+        onPress={() => router.push("/about-you")}
+      >
+        <Text style={styles.loginButtonText}>Log In</Text>
+      </Pressable>
 
       <View style={styles.dividerRow}>
         <View style={styles.line} />
@@ -49,17 +63,15 @@ export default function Login() {
       <Text style={styles.terms}>
         By continuing, you are agreeing to our Terms of Service and Privacy Policy.
       </Text>
-    </View>
-  </Pressable>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: "#FAF4EE" },
   container: {
-    flex: 1,
-    backgroundColor: "#FAF4EE",
     padding: 20,
-    paddingTop: 100,
+    paddingBottom: 40,
   },
   title: {
     fontSize: 28,
@@ -87,7 +99,8 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   loginButtonText: {
-    color: "#2C5759",
+    // เดิมเป็น #2C5759 ซึ่งเป็นสีเดียวกับพื้นปุ่ม ทำให้ตัวหนังสือ "Log In" มองไม่เห็น
+    color: "#fff",
     fontSize: 15,
     fontWeight: "bold",
   },
