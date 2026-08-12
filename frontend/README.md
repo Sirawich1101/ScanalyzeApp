@@ -29,4 +29,4 @@ npx expo start
 
 ## Build เป็นแอปติดตั้งได้จริง (iOS)
 
-ดูขั้นตอนเต็มที่ [`../docs/AI_START_HERE.en.md`](../docs/AI_START_HERE.en.md)
+ดูขั้นตอนเต็มที่ [`../docs/AI_START_HERE.md`](../docs/AI_START_HERE.md)

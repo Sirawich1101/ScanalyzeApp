@@ -72,7 +72,8 @@ backend/           Express API, Supabase schema, data scripts
   src/routes/        POST /api/scan, POST /api/analyze-label
   src/services/      3-layer lookup, Gemini prompt
   scripts/           coverage measurement, dump-based seeding
-docs/              API contract, project status, onboarding guide
+  tests/             allergen vocabulary and matching
+docs/              onboarding guide, API contract, project status, master plan
 ```
 
 ## Getting started
@@ -120,7 +121,7 @@ Authentication is optional — scanning works logged out. Sending a Supabase acc
 
 Current state, blockers, and next steps live in [`docs/PROJECT_STATE.md`](./docs/PROJECT_STATE.md), updated in every pull request so it reflects what actually runs rather than what was planned.
 
-New contributors — and their AI assistants — should start with [`docs/AI_START_HERE.en.md`](./docs/AI_START_HERE.en.md).
+New contributors — and their AI assistants — should start with [`docs/AI_START_HERE.md`](./docs/AI_START_HERE.md).
 
 ## Team
 
