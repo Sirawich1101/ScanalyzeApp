@@ -1,0 +1,17 @@
+// ใช้ตรวจชนิดข้อมูล "อย่างเดียว" — ไม่เกี่ยวกับการ build
+//
+// ทำไมต้องมีไฟล์แยก:
+// tsconfig.json หลักตั้ง rootDir = "src" เพราะ `npm run build` ต้องได้ dist/index.js
+// (ไม่ใช่ dist/src/index.js ไม่งั้น `npm start` พัง)
+// ถ้าเอา scripts/ กับ tests/ ไปใส่ include ของไฟล์นั้นตรงๆ tsc จะฟ้อง TS6059
+// ว่าไฟล์อยู่นอก rootDir → build พังทันที
+//
+// ไฟล์นี้จึงตั้ง rootDir = "." + noEmit เพื่อครอบทุกโฟลเดอร์โดยไม่แตะการ build
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "."
+  },
+  "include": ["src", "scripts", "tests"]
+}
