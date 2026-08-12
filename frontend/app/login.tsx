@@ -2,16 +2,39 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { supabase } from "../lib/supabase";
 
 export default function Login() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [linkSent, setLinkSent] = useState(false);
+  
+  const handleLogin = async () => {
+    setError("");
+    setLoading(true);
+
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        emailRedirectTo: "scanalyze://login",
+      },
+    });
+
+    setLoading(false);
+
+    if (error) {
+      setError(error.message);
+      return;
+    }
+
+    setLinkSent(true);
+  };
+
 
   return (
-    // ใช้ ScrollView เหมือนหน้าอื่น: เนื้อหายาว (ช่องกรอก + ปุ่ม 4 ปุ่ม + ข้อความเงื่อนไข)
-    // อาจล้นจอเครื่องเล็ก ส่วน keyboardShouldPersistTaps="handled" ทำให้แตะที่ว่างแล้ว
-    // คีย์บอร์ดยุบเหมือนเดิม โดยที่ยังกดปุ่มได้ปกติ (แทน <Pressable onPress={Keyboard.dismiss}> ของเดิม)
     <ScrollView
       style={styles.screen}
       contentContainerStyle={[styles.container, { paddingTop: insets.top + 40 }]}
@@ -20,29 +43,37 @@ export default function Login() {
       automaticallyAdjustKeyboardInsets
     >
       <Text style={styles.title}>Log In to Scanalyze</Text>
-      <Text style={styles.label}>Email</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        placeholderTextColor="rgba(0,0,0,0.5)"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
 
-      {/*
-        เดิมใช้ <Link asChild> ครอบ <Pressable disabled> ซึ่งทำให้หน้านี้พังบนเว็บ
-        เปลี่ยนมาสั่ง router.push() ตรงๆ แทน — และตอนต่อ Supabase Auth จริง
-        ก็ต้องใช้แบบนี้อยู่ดี เพราะการล็อกอินเป็น async รอผลก่อนค่อยเปลี่ยนหน้า
-      */}
-      <Pressable
-        style={[styles.loginButton, { backgroundColor: email ? "#2C5759" : "#C7C7C7" }]}
-        disabled={!email}
-        onPress={() => router.push("/about-you")}
-      >
-        <Text style={styles.loginButtonText}>Log In</Text>
-      </Pressable>
+      {linkSent ? (
+        // ส่งลิงก์สำเร็จ - บอกผู้ใช้ให้ไปเช็คอีเมล
+        <Text style={styles.successText}>
+          Check your email! We sent a login link to {email}.
+        </Text>
+      ) : (
+        <>
+          <Text style={styles.label}>Email</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Email"
+            placeholderTextColor="rgba(0,0,0,0.5)"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            editable={!loading}
+          />
+
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+          <Pressable
+            style={[styles.loginButton, { backgroundColor: email && !loading ? "#2C5759" : "#C7C7C7" }]}
+            disabled={!email || loading}
+            onPress={handleLogin}
+          >
+            <Text style={styles.loginButtonText}>{loading ? "Sending..." : "Log In"}</Text>
+          </Pressable>
+        </>
+      )}
 
       <View style={styles.dividerRow}>
         <View style={styles.line} />
@@ -99,10 +130,20 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   loginButtonText: {
-    // เดิมเป็น #2C5759 ซึ่งเป็นสีเดียวกับพื้นปุ่ม ทำให้ตัวหนังสือ "Log In" มองไม่เห็น
     color: "#fff",
     fontSize: 15,
     fontWeight: "bold",
+  },
+  errorText: {
+    color: "#E85D4E",
+    fontSize: 13,
+    marginBottom: 12,
+  },
+  successText: {
+    fontSize: 15,
+    color: "#2C5759",
+    marginBottom: 24,
+    lineHeight: 22,
   },
   dividerRow: {
     flexDirection: "row",
