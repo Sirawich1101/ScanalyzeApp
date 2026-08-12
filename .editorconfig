@@ -1,0 +1,19 @@
+# กันสองเครื่องแก้ไฟล์เดียวกันแล้วได้ diff เต็มไปด้วยการเปลี่ยน whitespace
+# https://editorconfig.org — VS Code ต้องลง extension "EditorConfig for VS Code"
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+# markdown ใช้ช่องว่างท้ายบรรทัด 2 ตัวเป็นการขึ้นบรรทัดใหม่
+trim_trailing_whitespace = false
+
+[*.sql]
+indent_size = 2

@@ -1,0 +1,72 @@
+# ตรวจอัตโนมัติทุกครั้งที่ push และทุก PR
+#
+# ทำไมถึงสำคัญกับทีมนี้เป็นพิเศษ:
+# สองคนทำงานคนละโฟลเดอร์ (Sirawich = backend, เพื่อน = frontend)
+# ปกติจะไม่เห็นเลยว่าอีกฝั่งทำอะไรพัง จนกว่าจะ merge
+# ที่ผ่านมา `npm run lint` เคยพังค้างอยู่บน main โดยไม่มีใครรู้ ก็เพราะไม่มีอะไรเฝ้า
+#
+# แยกเป็น 2 job เพื่อให้เห็นชัดว่าฝั่งไหนพัง และรันขนานกันได้
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+# push ซ้ำติดๆ กันบน branch เดิม ให้ยกเลิกรอบเก่าทิ้ง ไม่ต้องรอให้รันจบ
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend — typecheck & test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+
+      # ครอบ src/ + scripts/ + tests/ — ดูเหตุผลที่ต้องใช้ config แยกใน tsconfig.typecheck.json
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      # กันกรณีที่ typecheck ผ่านแต่ build จริงพัง (คนละ config กัน)
+      - name: Build
+        run: npm run build
+
+  frontend:
+    name: Frontend — typecheck & lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
