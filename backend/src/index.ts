@@ -1,8 +1,12 @@
 import "dotenv/config";
+// ต้องอยู่ก่อน import อื่นทั้งหมด — ดูเหตุผลในไฟล์นั้น (เกี่ยวกับลำดับการรัน import)
+import "./config/assert-env";
+
 import express from "express";
 import cors from "cors";
 import { scanRouter } from "./routes/scan";
 import { analyzeLabelRouter } from "./routes/analyzeLabel";
+import { serverPort } from "./config/env";
 
 const app = express();
 app.use(cors());
@@ -12,5 +16,5 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 app.use("/api", scanRouter);
 app.use("/api", analyzeLabelRouter);
 
-const port = process.env.PORT ?? 4000;
+const port = serverPort();
 app.listen(port, () => console.log(`Scanalyze backend running on http://localhost:${port}`));

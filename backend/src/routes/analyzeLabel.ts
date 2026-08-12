@@ -5,11 +5,23 @@ import { saveToSupabase } from "../services/productLookup";
 import { resolveAllergenCheck } from "../lib/auth";
 import { novaGroupToTrafficLight } from "../types";
 import { buildImagePrompt, parseGeminiResponse } from "../services/geminiPrompt";
+import { requireEnv } from "../config/env";
 
 export const analyzeLabelRouter = Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY ?? "");
+// สร้างตอนเรียกครั้งแรก ไม่ใช่ตอน import
+// เพราะ requireEnv จะ throw ถ้าไม่มี key ซึ่งไม่ควรเกิดตอนโหลดโมดูล
+// (assertServerEnv ใน index.ts ดักให้ตั้งแต่ตอน start อยู่แล้ว นี่คือด่านสำรอง)
+let genAI: GoogleGenerativeAI | undefined;
+
+function geminiClient(): GoogleGenerativeAI {
+  if (!genAI) {
+    genAI = new GoogleGenerativeAI(requireEnv(["GEMINI_API_KEY"]).GEMINI_API_KEY);
+  }
+
+  return genAI;
+}
 
 analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, res) => {
   const file = req.file;
@@ -20,7 +32,7 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
   }
 
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = geminiClient().getGenerativeModel({ model: "gemini-2.5-flash" });
     const result = await model.generateContent([
       buildImagePrompt(),
       { inlineData: { data: file.buffer.toString("base64"), mimeType: file.mimetype } },
