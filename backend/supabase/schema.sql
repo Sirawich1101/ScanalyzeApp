@@ -1,4 +1,4 @@
--- Scanalyze — Supabase schema (Phase 1 ใน Scanalyze_Master_Plan.md)
+-- Scanalyze — Supabase schema (Phase 1 ใน docs/MASTER_PLAN.md)
 -- วิธีใช้: เปิด Supabase Dashboard → SQL Editor → วางไฟล์นี้ทั้งหมด → Run
 
 create table if not exists products (

@@ -3,7 +3,7 @@
 ระบบหลังบ้าน (Node.js + TypeScript) — ดูแลโดย Sirawich
 
 หน้าที่: รับ request จาก frontend → ค้นหา/วิเคราะห์สินค้า (Supabase → Open Food Facts → Gemini AI) → ส่งผลกลับ
-ดูรายละเอียด flow เต็มที่ [`../Scanalyze_Master_Plan.md`](../Scanalyze_Master_Plan.md)
+ดูรายละเอียด flow เต็มที่ [`../docs/MASTER_PLAN.md`](../docs/MASTER_PLAN.md)
 
 ## เริ่มต้น (ครั้งแรก)
 
