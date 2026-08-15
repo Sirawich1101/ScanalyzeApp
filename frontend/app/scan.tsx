@@ -4,7 +4,10 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useLanguage } from "@/lib/i18n";
+
 export default function Scan() {
+  const { t } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
@@ -19,11 +22,10 @@ export default function Scan() {
   if (!permission.granted) {
     return (
       <View style={[styles.screen, styles.centerContent]}>
-        <Text style={styles.permissionText}>
-          Scanalyze needs camera access to scan product barcodes.
-        </Text>
+        <Text style={styles.permissionTitle}>{t("scanPermissionTitle")}</Text>
+        <Text style={styles.permissionText}>{t("scanPermissionBody")}</Text>
         <Pressable style={styles.permissionButton} onPress={requestPermission}>
-          <Text style={styles.permissionButtonText}>Grant Camera Access</Text>
+          <Text style={styles.permissionButtonText}>{t("scanPermissionButton")}</Text>
         </Pressable>
       </View>
     );
@@ -34,10 +36,13 @@ export default function Scan() {
     if (scanned) return;
     setScanned(true);
 
-    // TODO: connect OpenFoodFacts API lookup using this barcode (data)
-    console.log("Scanned barcode:", data);
+    // ⚠️ ขั้นต่อไปต้องเรียก scanBarcode(data) จาก @/lib/api ซึ่งยิงไปที่ POST /api/scan
+    // **ห้าม** ยิง Open Food Facts ตรงจากแอป — กติกาทีมระบุไว้ใน docs/AI_START_HERE.md หัวข้อ 5.4
+    // เพราะ logic ค้นหา 3 ชั้นอยู่ที่ backend ถ้ายิงตรงจะเห็นแค่ Layer 2 (~24% ของสินค้าไทย)
+    // และ logic จะแตกเป็นสองที่
+    console.log("[scan] barcode:", data);
 
-    // For now, just go back - next step will navigate to Product Analysis instead
+    // ยังไม่มีหน้าแสดงผล — กลับหน้าเดิมไปก่อน
     router.back();
   };
 
@@ -53,14 +58,20 @@ export default function Scan() {
       />
 
       <View style={[styles.overlay, { paddingTop: insets.top + 16 }]}>
-        <Pressable style={styles.closeButton} onPress={() => router.back()}>
+        <Pressable
+          style={styles.closeButton}
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel={t("scanCancel")}
+          hitSlop={12}
+        >
           <Text style={styles.closeButtonText}>✕</Text>
         </Pressable>
       </View>
 
       <View style={styles.viewfinderContainer}>
         <View style={styles.viewfinder} />
-        <Text style={styles.hintText}>Center the barcode in the frame</Text>
+        <Text style={styles.hintText}>{t("scanHint")}</Text>
       </View>
     </View>
   );
@@ -76,8 +87,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 24,
   },
-  permissionText: {
+  permissionTitle: {
     color: "#fff",
+    fontSize: 19,
+    fontWeight: "700",
+    lineHeight: 30,
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  permissionText: {
+    color: "rgba(255,255,255,0.8)",
+    lineHeight: 24,
     fontSize: 16,
     textAlign: "center",
     marginBottom: 24,

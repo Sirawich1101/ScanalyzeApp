@@ -86,6 +86,18 @@ export const en = {
   add: "Add",
   tapTagToRemove: "Tap a tag to remove it",
 
+  // หน้า home + การสแกน
+  homeGreeting: "Ready to scan?",
+  homeSubtitle: "Point your camera at a product barcode",
+  scanButton: "Scan",
+  scanHint: "Center the barcode in the frame",
+  scanPermissionTitle: "Camera access needed",
+  scanPermissionBody: "Scanalyze needs your camera to read product barcodes.",
+  scanPermissionButton: "Allow Camera",
+  scanCancel: "Cancel",
+  scanNotConnected: "Backend not connected yet — scanned barcode:",
+  dataCredit: "Product data from Open Food Facts, used under the ODbL licence.",
+
   // ปุ่มเปลี่ยนภาษา
   languageName: "English",
 } as const;
@@ -160,6 +172,17 @@ export const th: Record<TranslationKey, string> = {
   addAllergenPlaceholder: "เช่น งา",
   add: "เพิ่ม",
   tapTagToRemove: "แตะที่แท็กเพื่อลบ",
+
+  homeGreeting: "พร้อมสแกนแล้ว",
+  homeSubtitle: "เล็งกล้องไปที่บาร์โค้ดบนสินค้า",
+  scanButton: "สแกน",
+  scanHint: "วางบาร์โค้ดให้อยู่ในกรอบ",
+  scanPermissionTitle: "ขออนุญาตใช้กล้อง",
+  scanPermissionBody: "Scanalyze ต้องใช้กล้องเพื่ออ่านบาร์โค้ดบนสินค้า",
+  scanPermissionButton: "อนุญาตให้ใช้กล้อง",
+  scanCancel: "ยกเลิก",
+  scanNotConnected: "ยังไม่ได้ต่อกับเซิร์ฟเวอร์ — บาร์โค้ดที่สแกนได้:",
+  dataCredit: "ข้อมูลสินค้าจาก Open Food Facts ใช้ภายใต้สัญญาอนุญาต ODbL",
 
   languageName: "ไทย",
 };

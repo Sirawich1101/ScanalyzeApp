@@ -68,7 +68,7 @@ export default function HealthConcerns() {
       // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
       console.warn("[health-concerns] บันทึกข้อมูลไม่สำเร็จ", err);
     }
-    router.push("/");
+    router.replace("/home");
   }
 
   return (
@@ -173,7 +173,7 @@ export default function HealthConcerns() {
         <Text style={styles.continueText}>{t("continue")}</Text>
       </Pressable>
 
-      <Link href="/" style={[styles.skip, { top: insets.top + 8 }]}>
+      <Link href="/home" style={[styles.skip, { top: insets.top + 8 }]}>
         <Text>{t("skip")}</Text>
       </Link>
     </ScrollView>
