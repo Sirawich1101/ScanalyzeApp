@@ -3,7 +3,11 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/lib/i18n";
+
 export default function Login() {
+  const { t } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState("");
@@ -19,11 +23,15 @@ export default function Login() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      <Text style={styles.title}>Log In to Scanalyze</Text>
-      <Text style={styles.label}>Email</Text>
+      <View style={styles.toggleRow}>
+        <LanguageToggle variant="compact" />
+      </View>
+
+      <Text style={styles.title}>{t("loginTitle")}</Text>
+      <Text style={styles.label}>{t("email")}</Text>
       <TextInput
         style={styles.input}
-        placeholder="Email"
+        placeholder={t("email")}
         placeholderTextColor="rgba(0,0,0,0.5)"
         value={email}
         onChangeText={setEmail}
@@ -41,34 +49,33 @@ export default function Login() {
         disabled={!email}
         onPress={() => router.push("/about-you")}
       >
-        <Text style={styles.loginButtonText}>Log In</Text>
+        <Text style={styles.loginButtonText}>{t("logIn")}</Text>
       </Pressable>
 
       <View style={styles.dividerRow}>
         <View style={styles.line} />
-        <Text style={styles.orText}>Or</Text>
+        <Text style={styles.orText}>{t("or")}</Text>
         <View style={styles.line} />
       </View>
 
       <Pressable style={styles.socialButton}>
-        <Text style={styles.socialButtonText}>Continue with Google</Text>
+        <Text style={styles.socialButtonText}>{t("continueWithGoogle")}</Text>
       </Pressable>
       <Pressable style={styles.socialButton}>
-        <Text style={styles.socialButtonText}>Continue with Facebook</Text>
+        <Text style={styles.socialButtonText}>{t("continueWithFacebook")}</Text>
       </Pressable>
       <Pressable style={styles.socialButton}>
-        <Text style={styles.socialButtonText}>Continue with Apple</Text>
+        <Text style={styles.socialButtonText}>{t("continueWithApple")}</Text>
       </Pressable>
 
-      <Text style={styles.terms}>
-        By continuing, you are agreeing to our Terms of Service and Privacy Policy.
-      </Text>
+      <Text style={styles.terms}>{t("terms")}</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FAF4EE" },
+  toggleRow: { flexDirection: "row", marginBottom: 16 },
   container: {
     padding: 20,
     paddingBottom: 40,

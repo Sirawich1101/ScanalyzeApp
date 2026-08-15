@@ -90,3 +90,41 @@ export function toCanonicalAllergens(selectedIds: string[]): CanonicalAllergen[]
 
   return Array.from(new Set(names));
 }
+
+/**
+ * ชื่ออังกฤษของสารก่อภูมิแพ้ทั้ง 14 ชนิด
+ *
+ * ใช้ตอนผู้ใช้เลือกภาษาอังกฤษแล้วต้องแสดงผลที่ backend คืนมา
+ * (backend คืนชื่อไทยเสมอ — ดู docs/API_CONTRACT.md)
+ *
+ * ⚠️ ใช้ "แสดงผล" เท่านั้น ห้ามเอาไปเก็บหรือส่งกลับให้ backend
+ * เพราะ matchUserAllergens() ฝั่ง backend เทียบข้อความไทยตรงๆ
+ */
+const CANONICAL_EN: Record<CanonicalAllergen, string> = {
+  กลูเตน: "Gluten",
+  นม: "Milk",
+  ไข่: "Eggs",
+  ถั่วเปลือกแข็ง: "Tree Nuts",
+  ถั่วลิสง: "Peanuts",
+  ถั่วเหลือง: "Soy",
+  ปลา: "Fish",
+  "สัตว์น้ำเปลือกแข็ง (กุ้ง/ปู)": "Crustaceans",
+  หอย: "Molluscs",
+  งา: "Sesame",
+  ซัลไฟต์: "Sulphites",
+  ขึ้นฉ่าย: "Celery",
+  มัสตาร์ด: "Mustard",
+  ลูพิน: "Lupin",
+};
+
+/**
+ * แปลงชื่อสารก่อภูมิแพ้ที่ backend คืนมา ให้ตรงกับภาษาที่ผู้ใช้เลือก
+ *
+ * ชื่อที่ไม่รู้จัก (เช่นผู้ใช้พิมพ์เอง หรือ Gemini อ่านได้ชื่อนอกรายการ)
+ * จะคืนค่าเดิมกลับไป — ดีกว่าทิ้งข้อมูลสารก่อภูมิแพ้ทิ้ง
+ */
+export function displayAllergen(name: string, language: "en" | "th"): string {
+  if (language === "th") return name;
+
+  return CANONICAL_EN[name as CanonicalAllergen] ?? name;
+}

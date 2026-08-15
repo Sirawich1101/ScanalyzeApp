@@ -3,10 +3,13 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { ALLERGEN_OPTIONS, toCanonicalAllergens } from "@/lib/allergens";
+import { useLanguage } from "@/lib/i18n";
 import { loadProfile, saveProfile } from "@/lib/profile";
 
 export default function HealthConcerns() {
+  const { t, language } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
@@ -78,37 +81,41 @@ export default function HealthConcerns() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      <Text style={styles.title}>Health Concerns</Text>
-      <Text style={styles.subtitle}>What matters most to you?</Text>
+      <View style={styles.toggleRow}>
+        <LanguageToggle variant="compact" />
+      </View>
+
+      <Text style={styles.title}>{t("healthConcernsTitle")}</Text>
+      <Text style={styles.subtitle}>{t("healthConcernsSubtitle")}</Text>
       <View style={styles.divider} />
 
       <Pressable
         style={[styles.infoCard, selectedPreferences.includes("reduce_upf") && styles.infoCardSelected]}
         onPress={() => togglePreference("reduce_upf")}
       >
-        <Text style={styles.infoTitle}>Reduce UPF</Text>
-        <Text style={styles.infoSubtitle}>Focus on minimally processed foods</Text>
+        <Text style={styles.infoTitle}>{t("reduceUpf")}</Text>
+        <Text style={styles.infoSubtitle}>{t("reduceUpfHint")}</Text>
       </Pressable>
       <Pressable
         style={[styles.infoCard, selectedPreferences.includes("avoid_sugar") && styles.infoCardSelected]}
         onPress={() => togglePreference("avoid_sugar")}
       >
-        <Text style={styles.infoTitle}>Avoid Sugar</Text>
-        <Text style={styles.infoSubtitle}>Track added sugars and sweeteners</Text>
+        <Text style={styles.infoTitle}>{t("avoidSugar")}</Text>
+        <Text style={styles.infoSubtitle}>{t("avoidSugarHint")}</Text>
       </Pressable>
       <Pressable
         style={[styles.infoCard, selectedPreferences.includes("weight_calories") && styles.infoCardSelected]}
         onPress={() => togglePreference("weight_calories")}
       >
-        <Text style={styles.infoTitle}>Weight/ Calories</Text>
-        <Text style={styles.infoSubtitle}>Monitor caloric content</Text>
+        <Text style={styles.infoTitle}>{t("weightCalories")}</Text>
+        <Text style={styles.infoSubtitle}>{t("weightCaloriesHint")}</Text>
       </Pressable>
 
       <View style={styles.allergenCard}>
-        <Text style={styles.infoTitle}>Allergen Alerts</Text>
-        <Text style={styles.infoSubtitle}>Get warnings about specific allergens</Text>
+        <Text style={styles.infoTitle}>{t("allergenAlerts")}</Text>
+        <Text style={styles.infoSubtitle}>{t("allergenAlertsHint")}</Text>
         <View style={styles.allergenDivider} />
-        <Text style={styles.commonLabel}>Common Allergens</Text>
+        <Text style={styles.commonLabel}>{t("commonAllergens")}</Text>
         <View style={styles.pillGrid}>
           {ALLERGEN_OPTIONS.map((option) => {
             const isSelected = selectedAllergens.includes(option.id);
@@ -119,7 +126,7 @@ export default function HealthConcerns() {
                 onPress={() => toggleAllergen(option.id)}
               >
                 <Text style={[styles.pillText, isSelected && styles.pillTextSelected]}>
-                  {option.labelEn}
+                  {language === "th" ? option.labelTh : option.labelEn}
                 </Text>
               </Pressable>
             );
@@ -127,7 +134,7 @@ export default function HealthConcerns() {
         </View>
 
         <View style={styles.allergenDivider} />
-        <Text style={styles.commonLabel}>Not listed above? Add your own</Text>
+        <Text style={styles.commonLabel}>{t("addYourOwn")}</Text>
 
         {customAllergens.length > 0 && (
           <View style={styles.chipWrap}>
@@ -145,7 +152,7 @@ export default function HealthConcerns() {
             style={styles.addInput}
             value={customInput}
             onChangeText={setCustomInput}
-            placeholder="e.g. Sesame"
+            placeholder={t("addAllergenPlaceholder")}
             placeholderTextColor="rgba(0,0,0,0.4)"
             autoCapitalize="none"
             returnKeyType="done"
@@ -156,18 +163,18 @@ export default function HealthConcerns() {
             disabled={!customInput.trim()}
             onPress={addCustomAllergen}
           >
-            <Text style={styles.addButtonText}>Add</Text>
+            <Text style={styles.addButtonText}>{t("add")}</Text>
           </Pressable>
         </View>
-        <Text style={styles.addHint}>Tap a tag to remove it</Text>
+        <Text style={styles.addHint}>{t("tapTagToRemove")}</Text>
       </View>
 
       <Pressable style={styles.continueButton} onPress={handleContinue}>
-        <Text style={styles.continueText}>Continue</Text>
+        <Text style={styles.continueText}>{t("continue")}</Text>
       </Pressable>
 
       <Link href="/" style={[styles.skip, { top: insets.top + 8 }]}>
-        <Text>Skip</Text>
+        <Text>{t("skip")}</Text>
       </Link>
     </ScrollView>
   );
@@ -175,6 +182,7 @@ export default function HealthConcerns() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FAF4EE" },
+  toggleRow: { flexDirection: "row", marginBottom: 16 },
   container: { padding: 20, paddingBottom: 40 },
   title: { fontSize: 28, fontWeight: "bold", color: "#2C5759", marginBottom: 8 },
   subtitle: { fontSize: 13, marginBottom: 16 },
