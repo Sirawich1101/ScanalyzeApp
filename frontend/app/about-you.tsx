@@ -3,22 +3,25 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/lib/i18n";
 import { loadProfile, saveProfile } from "@/lib/profile";
 
 const GENDERS = [
-  { id: "female", label: "Female" },
-  { id: "male", label: "Male" },
-  { id: "other", label: "Other" },
-];
+  { id: "female", labelKey: "genderFemale" },
+  { id: "male", labelKey: "genderMale" },
+  { id: "other", labelKey: "genderOther" },
+] as const;
 
 const ACTIVITY_LEVELS = [
-  { id: "sedentary", label: "Sedentary", hint: "Little to no exercise" },
-  { id: "light", label: "Lightly Active", hint: "1–3 days a week" },
-  { id: "moderate", label: "Moderately Active", hint: "3–5 days a week" },
-  { id: "very", label: "Very Active", hint: "6–7 days a week" },
-];
+  { id: "sedentary", labelKey: "activitySedentary", hintKey: "activitySedentaryHint" },
+  { id: "light", labelKey: "activityLight", hintKey: "activityLightHint" },
+  { id: "moderate", labelKey: "activityModerate", hintKey: "activityModerateHint" },
+  { id: "very", labelKey: "activityVery", hintKey: "activityVeryHint" },
+] as const;
 
 export default function AboutYou() {
+  const { t } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [age, setAge] = useState("");
@@ -67,20 +70,24 @@ export default function AboutYou() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      <Text style={styles.title}>Tell us about yourself</Text>
-      <Text style={styles.subtitle}>This helps us provide better recommendations</Text>
+      <View style={styles.toggleRow}>
+        <LanguageToggle variant="compact" />
+      </View>
+
+      <Text style={styles.title}>{t("aboutYouTitle")}</Text>
+      <Text style={styles.subtitle}>{t("aboutYouSubtitle")}</Text>
       <View style={styles.divider} />
 
-      <Text style={styles.label}>Age</Text>
+      <Text style={styles.label}>{t("age")}</Text>
       <TextInput
         style={styles.input}
         keyboardType="numeric"
         value={age}
         onChangeText={setAge}
-        placeholder="e.g. 20"
+        placeholder={t("agePlaceholder")}
       />
 
-      <Text style={styles.label}>Gender</Text>
+      <Text style={styles.label}>{t("gender")}</Text>
       <View style={styles.optionRow}>
         {GENDERS.map((option) => {
           const isSelected = gender === option.id;
@@ -92,7 +99,7 @@ export default function AboutYou() {
               onPress={() => setGender(isSelected ? "" : option.id)}
             >
               <Text style={[styles.choiceText, isSelected && styles.choiceTextSelected]}>
-                {option.label}
+                {t(option.labelKey)}
               </Text>
             </Pressable>
           );
@@ -100,7 +107,7 @@ export default function AboutYou() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.label}>Height</Text>
+        <Text style={styles.label}>{t("height")}</Text>
         <View style={styles.inputRow}>
           <TextInput style={styles.mainInput} keyboardType="numeric" value={height} onChangeText={setHeight} />
           <View style={styles.unitBox}><Text>cm</Text></View>
@@ -108,7 +115,7 @@ export default function AboutYou() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.label}>Current Weight</Text>
+        <Text style={styles.label}>{t("currentWeight")}</Text>
         <View style={styles.inputRow}>
           <TextInput style={styles.mainInput} keyboardType="numeric" value={currentWeight} onChangeText={setCurrentWeight} />
           <View style={styles.unitBox}><Text>kg</Text></View>
@@ -116,14 +123,14 @@ export default function AboutYou() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.label}>Target Weight</Text>
+        <Text style={styles.label}>{t("targetWeight")}</Text>
         <View style={styles.inputRow}>
           <TextInput style={styles.mainInput} keyboardType="numeric" value={targetWeight} onChangeText={setTargetWeight} />
           <View style={styles.unitBox}><Text>kg</Text></View>
         </View>
       </View>
 
-      <Text style={styles.label}>Activity Level</Text>
+      <Text style={styles.label}>{t("activityLevel")}</Text>
       <View style={styles.optionGrid}>
         {ACTIVITY_LEVELS.map((option) => {
           const isSelected = activityLevel === option.id;
@@ -134,10 +141,10 @@ export default function AboutYou() {
               onPress={() => setActivityLevel(isSelected ? "" : option.id)}
             >
               <Text style={[styles.choiceText, isSelected && styles.choiceTextSelected]}>
-                {option.label}
+                {t(option.labelKey)}
               </Text>
               <Text style={[styles.choiceHint, isSelected && styles.choiceTextSelected]}>
-                {option.hint}
+                {t(option.hintKey)}
               </Text>
             </Pressable>
           );
@@ -145,11 +152,11 @@ export default function AboutYou() {
       </View>
 
       <Pressable style={styles.continueButton} onPress={handleContinue}>
-        <Text style={styles.continueText}>Continue</Text>
+        <Text style={styles.continueText}>{t("continue")}</Text>
       </Pressable>
 
       <Link href="/health-goal" style={[styles.skip, { top: insets.top + 8 }]}>
-        <Text>Skip</Text>
+        <Text>{t("skip")}</Text>
       </Link>
     </ScrollView>
   );
@@ -157,6 +164,7 @@ export default function AboutYou() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FAF4EE" },
+  toggleRow: { flexDirection: "row", marginBottom: 16 },
   container: { padding: 20, paddingBottom: 40 },
   title: { fontSize: 28, fontWeight: "bold", color: "#2C5759", marginBottom: 8 },
   subtitle: { fontSize: 13, marginBottom: 16 },

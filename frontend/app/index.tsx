@@ -1,23 +1,37 @@
 import { Link } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/lib/i18n";
 
 export default function Index() {
+  const { t } = useLanguage();
+  const insets = useSafeAreaInsets();
+
   return (
     <View style={styles.container}>
-      <Text style={styles.logo}>Scanalyze</Text>
-      <Text style={styles.tagline}>Scan smarter. Eat better.</Text>
+      <View style={styles.center}>
+        <Text style={styles.logo}>Scanalyze</Text>
+        <Text style={styles.tagline}>{t("tagline")}</Text>
 
-      <Link href="/login" asChild>
-        <Pressable style={styles.joinButton}>
-          <Text style={styles.joinButtonText}>Join for free</Text>
-        </Pressable>
-      </Link>
+        <Link href="/login" asChild>
+          <Pressable style={styles.joinButton}>
+            <Text style={styles.joinButtonText}>{t("joinForFree")}</Text>
+          </Pressable>
+        </Link>
 
-      <Link href="/login" asChild>
-        <Pressable>
-          <Text style={styles.loginText}>Login</Text>
-        </Pressable>
-      </Link>
+        <Link href="/login" asChild>
+          <Pressable>
+            <Text style={styles.loginText}>{t("login")}</Text>
+          </Pressable>
+        </Link>
+      </View>
+
+      {/* ล่างสุดของหน้าแรก ตาม mockup */}
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 24 }]}>
+        <LanguageToggle />
+      </View>
     </View>
   );
 }
@@ -25,10 +39,13 @@ export default function Index() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
     backgroundColor: "#FBF6EE",
     padding: 24,
+  },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
   },
   logo: {
     fontSize: 32,
@@ -38,8 +55,10 @@ const styles = StyleSheet.create({
   },
   tagline: {
     fontSize: 14,
+    lineHeight: 22, // เผื่อวรรณยุกต์ไทยไม่ให้ตัวอักษรถูกตัดบน
     color: "#2A4F4F",
     marginBottom: 60,
+    textAlign: "center",
   },
   joinButton: {
     backgroundColor: "#2A4F4F",
@@ -56,5 +75,8 @@ const styles = StyleSheet.create({
   loginText: {
     color: "#2A4F4F",
     fontSize: 14,
+  },
+  footer: {
+    alignItems: "center",
   },
 });

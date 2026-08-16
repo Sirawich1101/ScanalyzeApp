@@ -3,18 +3,21 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/lib/i18n";
 import { loadProfile, saveProfile } from "@/lib/profile";
 
 const GOALS = [
-  { id: "lose_weight", title: "Lose Weight", subtitle: "Reduce calorie intake", color: "#FFC9C9" },
-  { id: "build_muscle", title: "Build Muscle", subtitle: "Increase protein intake", color: "#D3F0FF" },
-  { id: "maintain_health", title: "Maintain Health", subtitle: "Balanced nutrition", color: "#E6FFE4" },
-  { id: "improve_energy", title: "Improve Energy", subtitle: "Boost vitality", color: "#FAFFDE" },
-  { id: "better_sleep", title: "Better Sleep", subtitle: "Quality rest", color: "#DDD7FE" },
-  { id: "disease_prevention", title: "Disease Prevention", subtitle: "Long-term wellness", color: "#FED7FD" },
-];
+  { id: "lose_weight", titleKey: "goalLoseWeight", hintKey: "goalLoseWeightHint", color: "#FFC9C9" },
+  { id: "build_muscle", titleKey: "goalBuildMuscle", hintKey: "goalBuildMuscleHint", color: "#D3F0FF" },
+  { id: "maintain_health", titleKey: "goalMaintainHealth", hintKey: "goalMaintainHealthHint", color: "#E6FFE4" },
+  { id: "improve_energy", titleKey: "goalImproveEnergy", hintKey: "goalImproveEnergyHint", color: "#FAFFDE" },
+  { id: "better_sleep", titleKey: "goalBetterSleep", hintKey: "goalBetterSleepHint", color: "#DDD7FE" },
+  { id: "disease_prevention", titleKey: "goalDiseasePrevention", hintKey: "goalDiseasePreventionHint", color: "#FED7FD" },
+] as const;
 
 export default function HealthGoal() {
+  const { t } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<string[]>([]);
@@ -48,10 +51,12 @@ export default function HealthGoal() {
       style={styles.screen}
       contentContainerStyle={[styles.container, { paddingTop: insets.top + 20 }]}
     >
-      <Text style={styles.title}>What&apos;s your health goal?</Text>
-      <Text style={styles.subtitle}>
-        Help us personalize your food recommendations — pick as many as you like
-      </Text>
+      <View style={styles.toggleRow}>
+        <LanguageToggle variant="compact" />
+      </View>
+
+      <Text style={styles.title}>{t("healthGoalTitle")}</Text>
+      <Text style={styles.subtitle}>{t("healthGoalSubtitle")}</Text>
       <View style={styles.divider} />
 
       <View style={styles.grid}>
@@ -64,8 +69,8 @@ export default function HealthGoal() {
               onPress={() => toggleGoal(goal.id)}
             >
               <View style={[styles.iconBox, { backgroundColor: goal.color }]} />
-              <Text style={styles.cardTitle}>{goal.title}</Text>
-              <Text style={styles.cardSubtitle}>{goal.subtitle}</Text>
+              <Text style={styles.cardTitle}>{t(goal.titleKey)}</Text>
+              <Text style={styles.cardSubtitle}>{t(goal.hintKey)}</Text>
             </Pressable>
           );
         })}
@@ -77,12 +82,12 @@ export default function HealthGoal() {
         onPress={handleContinue}
       >
         <Text style={styles.continueText}>
-          {selected.length > 0 ? `Continue (${selected.length})` : "Continue"}
+          {selected.length > 0 ? `${t("continue")} (${selected.length})` : t("continue")}
         </Text>
       </Pressable>
 
       <Link href="/health-concerns" style={[styles.skip, { top: insets.top + 8 }]}>
-        <Text>Skip</Text>
+        <Text>{t("skip")}</Text>
       </Link>
     </ScrollView>
   );
@@ -90,6 +95,7 @@ export default function HealthGoal() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FAF4EE" },
+  toggleRow: { flexDirection: "row", marginBottom: 16 },
   // ห้ามใส่ flex: 1 ใน contentContainerStyle ของ ScrollView
   // เพราะจะบีบเนื้อหาให้สูงเท่าจอพอดี ทำให้เลื่อนไม่ได้ (ของเดิมเป็นแบบนั้น การ์ด 6 ใบเลยตกขอบ)
   container: { padding: 20, paddingBottom: 40 },
