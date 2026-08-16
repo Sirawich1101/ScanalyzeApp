@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AllergenAlert } from "../components/AllergenAlert";
 import { ApiRequestError, scanBarcode } from "../lib/api";
 import type { ScanResponse } from "../lib/types";
 
@@ -94,6 +95,12 @@ export default function Scan() {
             <Text style={styles.permissionText}>
               Source: {result.product.source}
             </Text>
+            <View style={styles.allergenAlertWrapper}>
+              <AllergenAlert
+                allergenCheckStatus={result.allergenCheckStatus}
+                myAllergenMatches={result.myAllergenMatches}
+              />
+            </View>
             <Pressable style={styles.permissionButton} onPress={handleScanAgain}>
               <Text style={styles.permissionButtonText}>Scan Another</Text>
             </Pressable>
@@ -147,6 +154,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: "center",
     marginBottom: 24,
+  },
+  allergenAlertWrapper: {
+    width: "100%",
+    marginBottom: 12,
   },
   resultTitle: {
     color: "#fff",
