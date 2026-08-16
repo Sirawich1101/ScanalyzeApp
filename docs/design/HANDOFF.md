@@ -1,14 +1,14 @@
 # Scanalyze — engineering handoff
 
 Target: Expo SDK 54+ · React Native · TypeScript · iOS 26.
-Source of truth for tokens: [`theme.ts`](./theme.ts). Source of truth for layout: `Scanalyze Reskin.dc.html`.
+Source of truth for tokens: [`theme.ts`](./theme.ts). Source of truth for layout: [`scanalyze-reskin.html`](./scanalyze-reskin.html).
 Canvas 393 × 852 pt · safe top 59 · safe bottom 34 · 4pt base grid · screen margin 20 · section gap 28 · card padding 16.
 
 ---
 
 ## 1. theme.ts
 
-See [`handoff/theme.ts`](./theme.ts). Exports: `theme` (default), `colorsFor(appearance)`, `typeFor(script, role, weight?)`, `elevationSurface(level, colors)`, `concentric(outer, padding)`, plus types `Theme`, `ColorTokens`, `TypeRole`, `TypeStyle`, `RNShadow`, `Appearance`.
+See [`theme.ts`](./theme.ts). Exports: `theme` (default), `colorsFor(appearance)`, `typeFor(script, role, weight?)`, `elevationSurface(level, colors)`, `concentric(outer, padding)`, plus types `Theme`, `ColorTokens`, `TypeRole`, `TypeStyle`, `RNShadow`, `Appearance`.
 
 Two notes that will bite if ignored:
 
