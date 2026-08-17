@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AllergenAlert } from "../components/AllergenAlert";
 import { ApiRequestError, scanBarcode } from "../lib/api";
 import type { ScanResponse } from "../lib/types";
 
@@ -41,6 +40,10 @@ export default function Scan() {
 
     try {
       const response = await scanBarcode(data);
+      if (response.found && response.product) {
+        router.push({ pathname: "/product-analysis", params: { barcode: data } });
+        return;
+      }
       setResult(response);
     } catch (err) {
       const message = err instanceof ApiRequestError ? err.message : "เกิดข้อผิดพลาดที่ไม่รู้จัก";
@@ -80,27 +83,6 @@ export default function Scan() {
             <Text style={styles.permissionText}>
               {result.message ?? "Product not found in our database."}
             </Text>
-            <Pressable style={styles.permissionButton} onPress={handleScanAgain}>
-              <Text style={styles.permissionButtonText}>Scan Another</Text>
-            </Pressable>
-          </>
-        ) : null}
-
-        {!loading && result?.found && result.product ? (
-          <>
-            <Text style={styles.resultTitle}>{result.product.name}</Text>
-            <Text style={styles.permissionText}>
-              NOVA Group {result.product.novaGroup} · {result.product.trafficLight.toUpperCase()}
-            </Text>
-            <Text style={styles.permissionText}>
-              Source: {result.product.source}
-            </Text>
-            <View style={styles.allergenAlertWrapper}>
-              <AllergenAlert
-                allergenCheckStatus={result.allergenCheckStatus}
-                myAllergenMatches={result.myAllergenMatches}
-              />
-            </View>
             <Pressable style={styles.permissionButton} onPress={handleScanAgain}>
               <Text style={styles.permissionButtonText}>Scan Another</Text>
             </Pressable>
@@ -154,17 +136,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: "center",
     marginBottom: 24,
-  },
-  allergenAlertWrapper: {
-    width: "100%",
-    marginBottom: 12,
-  },
-  resultTitle: {
-    color: "#fff",
-    fontSize: 22,
-    fontWeight: "bold",
-    textAlign: "center",
-    marginBottom: 12,
   },
   permissionButton: {
     backgroundColor: "#2C5759",
