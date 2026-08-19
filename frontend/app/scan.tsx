@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiRequestError, scanBarcode } from "../lib/api";
@@ -10,6 +10,7 @@ export default function Scan() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
+  const hasScannedRef = useRef(false);
   const [scanned, setScanned] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ScanResponse | null>(null);
@@ -33,7 +34,8 @@ export default function Scan() {
   }
 
   const handleBarcodeScanned = async ({ data }: { data: string }) => {
-    if (scanned) return;
+    if (hasScannedRef.current) return;
+    hasScannedRef.current = true;
     setScanned(true);
     setLoading(true);
     setError("");
@@ -41,7 +43,7 @@ export default function Scan() {
     try {
       const response = await scanBarcode(data);
       if (response.found && response.product) {
-        router.push({ pathname: "/product-analysis", params: { barcode: data } });
+        router.replace({ pathname: "/product-analysis", params: { barcode: data } });
         return;
       }
       setResult(response);
@@ -54,6 +56,7 @@ export default function Scan() {
   };
 
   const handleScanAgain = () => {
+    hasScannedRef.current = false;
     setScanned(false);
     setResult(null);
     setError("");
@@ -104,7 +107,7 @@ export default function Scan() {
         barcodeScannerSettings={{
           barcodeTypes: ["ean13", "ean8"],
         }}
-        onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
+        onBarcodeScanned={hasScannedRef.current ? undefined : handleBarcodeScanned}
       />
 
       <View style={[styles.overlay, { paddingTop: insets.top + 16 }]}>

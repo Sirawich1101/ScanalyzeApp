@@ -24,6 +24,12 @@ export default function Index() {
           <Text style={styles.loginText}>Test: Open Scanner</Text>
         </Pressable>
       </Link>
+
+      <Link href="/home" asChild>
+        <Pressable>
+          <Text style={styles.loginText}>Test: Open Home</Text>
+        </Pressable>
+      </Link>
     </View>
   );
 }
