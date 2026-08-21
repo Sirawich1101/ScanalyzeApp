@@ -120,6 +120,12 @@ export default function Scan() {
         <View style={styles.viewfinder} />
         <Text style={styles.hintText}>Center the barcode in the frame</Text>
       </View>
+
+      <View style={[styles.modeToggleRow, { paddingBottom: insets.bottom + 24 }]}>
+        <Pressable style={styles.modeToggleButton} onPress={() => router.replace("/label-scan")}>
+          <Text style={styles.modeToggleButtonText}>No barcode? Scan the label instead</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -197,5 +203,18 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 14,
     marginTop: 16,
+  },
+  modeToggleRow: {
+    alignItems: "center",
+  },
+  modeToggleButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  modeToggleButtonText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "600",
+    textDecorationLine: "underline",
   },
 });
