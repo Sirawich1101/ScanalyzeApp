@@ -1,29 +1,50 @@
-import { Link, useRouter } from "expo-router";
+/**
+ * HANDOFF §4, screen 04 — Health Goal
+ * nav (Skip) → title Large → 4 → subhead → 18 → hairline → 20 → 6 goal tiles, 2-up grid gap 12
+ * → sticky Continue bar (12/20/34) | NavBar, Card ×6, Button | default · selected · pressed
+ *
+ * No back button here — this is the first onboarding screen after auth (see app/login.tsx's
+ * push target). Screen 05 "Tell us about yourself" has "back + Skip" nav per HANDOFF, which only
+ * makes sense with this screen before it — the prior v1 wiring had 05 before 04; resequenced to
+ * match HANDOFF's own back-button logic (2569-08-21).
+ *
+ * Icons per HANDOFF §6: target/dumbbell/heart/bolt/moon/cross.case (cross.case: mockup uses a
+ * shield-plus, HANDOFF keeps cross.case — not re-litigated here).
+ */
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import type { SFSymbol } from "expo-symbols";
 
-import { LanguageToggle } from "@/components/LanguageToggle";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { ListRowIconTile } from "@/components/ui/ListRow";
+import { NavBar } from "@/components/ui/NavBar";
 import { useLanguage } from "@/lib/i18n";
+import type { TranslationKey } from "@/lib/i18n/translations";
 import { loadProfile, saveProfile } from "@/lib/profile";
+import { useAppearance } from "@/lib/theme/AppearanceProvider";
+import { space } from "@/lib/theme/tokens";
+import { useType } from "@/lib/theme/useType";
 
-const GOALS = [
-  { id: "lose_weight", titleKey: "goalLoseWeight", hintKey: "goalLoseWeightHint", color: "#FFC9C9" },
-  { id: "build_muscle", titleKey: "goalBuildMuscle", hintKey: "goalBuildMuscleHint", color: "#D3F0FF" },
-  { id: "maintain_health", titleKey: "goalMaintainHealth", hintKey: "goalMaintainHealthHint", color: "#E6FFE4" },
-  { id: "improve_energy", titleKey: "goalImproveEnergy", hintKey: "goalImproveEnergyHint", color: "#FAFFDE" },
-  { id: "better_sleep", titleKey: "goalBetterSleep", hintKey: "goalBetterSleepHint", color: "#DDD7FE" },
-  { id: "disease_prevention", titleKey: "goalDiseasePrevention", hintKey: "goalDiseasePreventionHint", color: "#FED7FD" },
-] as const;
+const GOALS: { id: string; titleKey: TranslationKey; hintKey: TranslationKey; icon: SFSymbol }[] = [
+  { id: "lose_weight", titleKey: "goalLoseWeight", hintKey: "goalLoseWeightHint", icon: "target" },
+  { id: "build_muscle", titleKey: "goalBuildMuscle", hintKey: "goalBuildMuscleHint", icon: "dumbbell" },
+  { id: "maintain_health", titleKey: "goalMaintainHealth", hintKey: "goalMaintainHealthHint", icon: "heart" },
+  { id: "improve_energy", titleKey: "goalImproveEnergy", hintKey: "goalImproveEnergyHint", icon: "bolt" },
+  { id: "better_sleep", titleKey: "goalBetterSleep", hintKey: "goalBetterSleepHint", icon: "moon" },
+  { id: "disease_prevention", titleKey: "goalDiseasePrevention", hintKey: "goalDiseasePreventionHint", icon: "cross.case" },
+];
 
 export default function HealthGoal() {
   const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<string[]>([]);
 
-  // ดึงเป้าหมายที่เคยเลือกไว้กลับมาแสดง
-  // (รองรับข้อมูลเก่าที่เคยเก็บได้อันเดียวในฟิลด์ healthGoal ด้วย)
   useEffect(() => {
     loadProfile().then((profile) => {
       setSelected(profile.healthGoals ?? (profile.healthGoal ? [profile.healthGoal] : []));
@@ -31,9 +52,7 @@ export default function HealthGoal() {
   }, []);
 
   function toggleGoal(id: string) {
-    setSelected((current) =>
-      current.includes(id) ? current.filter((g) => g !== id) : [...current, id]
-    );
+    setSelected((current) => (current.includes(id) ? current.filter((g) => g !== id) : [...current, id]));
   }
 
   async function handleContinue() {
@@ -43,75 +62,68 @@ export default function HealthGoal() {
       // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
       console.warn("[health-goal] บันทึกข้อมูลไม่สำเร็จ", err);
     }
-    router.push("/health-concerns");
+    router.push("/about-you");
   }
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[styles.container, { paddingTop: insets.top + 20 }]}
-    >
-      <View style={styles.toggleRow}>
-        <LanguageToggle variant="compact" />
-      </View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
+      <NavBar
+        variant="root"
+        largeTitle
+        transparent
+        title={t("healthGoalTitle")}
+        trailing={<Button title={t("skip")} variant="text" onPress={() => router.push("/about-you")} />}
+      />
 
-      <Text style={styles.title}>{t("healthGoalTitle")}</Text>
-      <Text style={styles.subtitle}>{t("healthGoalSubtitle")}</Text>
-      <View style={styles.divider} />
-
-      <View style={styles.grid}>
-        {GOALS.map((goal) => {
-          const isSelected = selected.includes(goal.id);
-          return (
-            <Pressable
-              key={goal.id}
-              style={[styles.card, isSelected && styles.cardSelected]}
-              onPress={() => toggleGoal(goal.id)}
-            >
-              <View style={[styles.iconBox, { backgroundColor: goal.color }]} />
-              <Text style={styles.cardTitle}>{t(goal.titleKey)}</Text>
-              <Text style={styles.cardSubtitle}>{t(goal.hintKey)}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Pressable
-        style={[styles.continueButton, { opacity: selected.length > 0 ? 1 : 0.5 }]}
-        disabled={selected.length === 0}
-        onPress={handleContinue}
-      >
-        <Text style={styles.continueText}>
-          {selected.length > 0 ? `${t("continue")} (${selected.length})` : t("continue")}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl }}>
+        <Text style={[type("subhead"), { color: colors.text2, marginTop: space.xs }]}>
+          {t("healthGoalSubtitle")}
         </Text>
-      </Pressable>
+        <View style={[styles.hairline, { backgroundColor: colors.hairline, marginTop: 18, marginBottom: space.xl }]} />
 
-      <Link href="/health-concerns" style={[styles.skip, { top: insets.top + 8 }]}>
-        <Text>{t("skip")}</Text>
-      </Link>
-    </ScrollView>
+        <View style={styles.grid}>
+          {GOALS.map((goal) => {
+            const isSelected = selected.includes(goal.id);
+            return (
+              <View key={goal.id} style={styles.tile}>
+                <Card variant={isSelected ? "brand" : "default"} selected={isSelected} onPress={() => toggleGoal(goal.id)}>
+                  <ListRowIconTile icon={goal.icon} hue={colors.brandPrimary} />
+                  <Text style={[type("headline"), { color: colors.text1, marginTop: space.sm }]}>
+                    {t(goal.titleKey)}
+                  </Text>
+                  <Text style={[type("footnote"), { color: colors.text2, marginTop: 2 }]}>{t(goal.hintKey)}</Text>
+                </Card>
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      <View
+        style={[
+          styles.stickyBar,
+          {
+            paddingHorizontal: space.xl,
+            paddingBottom: Math.max(insets.bottom, space.md),
+            borderTopColor: colors.hairline,
+            backgroundColor: colors.canvas,
+          },
+        ]}
+      >
+        <Button
+          title={selected.length > 0 ? `${t("continue")} (${selected.length})` : t("continue")}
+          variant="primary"
+          disabled={selected.length === 0}
+          onPress={handleContinue}
+        />
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#FAF4EE" },
-  toggleRow: { flexDirection: "row", marginBottom: 16 },
-  // ห้ามใส่ flex: 1 ใน contentContainerStyle ของ ScrollView
-  // เพราะจะบีบเนื้อหาให้สูงเท่าจอพอดี ทำให้เลื่อนไม่ได้ (ของเดิมเป็นแบบนั้น การ์ด 6 ใบเลยตกขอบ)
-  container: { padding: 20, paddingBottom: 40 },
-  title: { fontSize: 28, fontWeight: "bold", color: "#2C5759", marginBottom: 8 },
-  subtitle: { fontSize: 13, marginBottom: 16 },
-  divider: { height: 1, backgroundColor: "#000", marginBottom: 20, opacity: 0.15 },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginBottom: 24 },
-  card: {
-    width: "48%", backgroundColor: "#fff", borderWidth: 2, borderColor: "rgba(0,0,0,0.1)",
-    borderRadius: 20, padding: 16, marginBottom: 16, alignItems: "center",
-  },
-  cardSelected: { borderColor: "#2C5759", backgroundColor: "#F0F5F3" },
-  iconBox: { width: 65, height: 63, borderRadius: 20, marginBottom: 10 },
-  cardTitle: { fontSize: 15, fontWeight: "500", marginBottom: 4, textAlign: "center" },
-  cardSubtitle: { fontSize: 13, fontWeight: "300", textAlign: "center" },
-  continueButton: { backgroundColor: "#2C5759", borderRadius: 10, paddingVertical: 16, alignItems: "center", marginBottom: 16 },
-  continueText: { color: "#fff", fontWeight: "500", fontSize: 16 },
-  skip: { position: "absolute", right: 20, zIndex: 10 },
+  hairline: { height: 1 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
+  tile: { width: "47%" },
+  stickyBar: { paddingTop: space.md, borderTopWidth: 1 },
 });

@@ -31,16 +31,19 @@ export function Chip({ label, selected, onPress, disabled }: ChipProps) {
       style={({ pressed }) => [
         styles.base,
         {
-          backgroundColor: selected ? colors.brandSurface : colors.surface1,
+          backgroundColor: selected ? colors.brandSurface : colors.surface2,
           borderColor: selected ? colors.brandPrimary : colors.hairline,
           opacity: disabled ? 0.38 : pressed ? 0.92 : 1,
         },
       ]}
     >
-      <Text style={[type("subhead"), { color: selected ? colors.brandPrimary : colors.text1 }]} numberOfLines={1}>
+      <Text
+        style={[type("subhead", "600"), { color: selected ? colors.brandPrimary : colors.text1 }]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
-      {selected ? <Icon name="checkmark" size={14} color={colors.brandPrimary} /> : null}
+      {selected ? <Icon name="checkmark" size={15} color={colors.brandPrimary} /> : null}
     </Pressable>
   );
 }
@@ -54,6 +57,6 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
-    borderWidth: 2,
+    borderWidth: 1,
   },
 });

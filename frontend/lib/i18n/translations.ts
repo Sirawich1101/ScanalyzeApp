@@ -22,21 +22,32 @@ export const en = {
   skip: "Skip",
 
   // หน้าเข้าสู่ระบบ
+  close: "Close",
   loginTitle: "Log In to Scanalyze",
+  createAccountTitle: "Create an Account",
   email: "Email",
   logIn: "Log In",
+  signUp: "Sign up",
   or: "Or",
   continueWithGoogle: "Continue with Google",
   continueWithFacebook: "Continue with Facebook",
   continueWithApple: "Continue with Apple",
-  terms: "By continuing, you are agreeing to our Terms of Service and Privacy Policy.",
+  // แยกเป็น 3 ท่อนเพราะ reskin ทำ Terms of Service / Privacy Policy เป็นลิงก์ขีดเส้นใต้
+  // แยกจากข้อความรอบข้าง — ต้องคง <Text> ซ้อนกันได้ ตัวเดียวรวมทำแบบนั้นไม่ได้
+  legalPrefix: "By continuing, you are agreeing to our ",
+  termsOfService: "Terms of Service",
+  legalAnd: " and ",
+  privacyPolicy: "Privacy Policy",
 
   // หน้าข้อมูลส่วนตัว
   aboutYouTitle: "Tell us about yourself",
   aboutYouSubtitle: "This helps us provide better recommendations",
   age: "Age",
-  agePlaceholder: "e.g. 20",
+  agePlaceholder: "Years",
   gender: "Gender",
+  // ไม่มีในกลอสซารีที่ล็อกไว้ (thai-copy-glossary.md) — ใช้คำแปลตรงตัวจาก reskin เอง
+  // เพราะเป็นคำกลางไม่มีความเสี่ยงเรื่องศัพท์เฉพาะ (ต่างจาก Calories/Carbs ที่ต้องล็อก)
+  select: "Select",
   genderFemale: "Female",
   genderMale: "Male",
   genderOther: "Other",
@@ -55,7 +66,7 @@ export const en = {
 
   // หน้าเป้าหมายสุขภาพ
   healthGoalTitle: "What's your health goal?",
-  healthGoalSubtitle: "Help us personalize your food recommendations — pick as many as you like",
+  healthGoalSubtitle: "Help us personalize your food recommendations",
   goalLoseWeight: "Lose Weight",
   goalLoseWeightHint: "Reduce calorie intake",
   goalBuildMuscle: "Build Muscle",
@@ -81,10 +92,6 @@ export const en = {
   allergenAlerts: "Allergen Alerts",
   allergenAlertsHint: "Get warnings about specific allergens",
   commonAllergens: "Common Allergens",
-  addYourOwn: "Not listed above? Add your own",
-  addAllergenPlaceholder: "e.g. Sesame",
-  add: "Add",
-  tapTagToRemove: "Tap a tag to remove it",
 
   // หน้า home + การสแกน
   homeGreeting: "Ready to scan?",
@@ -96,6 +103,10 @@ export const en = {
   scanPermissionButton: "Allow Camera",
   scanCancel: "Cancel",
   scanNotConnected: "Backend not connected yet — scanned barcode:",
+  // ⚠️ ODbL บังคับให้แสดงเครดิตนี้ — ห้ามลบทิ้งเฉยๆ ตอนย้ายไปหน้าไหนก็ตาม
+  // v1 app/home.tsx เคยโชว์ตรงนี้ แต่ reskin หน้า 07 Home ไม่มีที่ว่างให้ข้อความนี้เลย
+  // ต้องย้ายไปโชว์ที่จอ 10/11 Product Analysis แทน (จุดที่ข้อมูลสินค้าจาก OFF ถูกแสดงจริง)
+  // ตอนสร้าง Group 4 — ดู docs/API_CONTRACT.md หัวข้อ "ข้อกำหนดการใช้ข้อมูล Open Food Facts"
   dataCredit: "Product data from Open Food Facts, used under the ODbL licence.",
 
   // ปุ่มเปลี่ยนภาษา
@@ -112,20 +123,28 @@ export const th: Record<TranslationKey, string> = {
   continue: "ถัดไป",
   skip: "ข้าม",
 
+  close: "ปิด",
   loginTitle: "เข้าสู่ระบบ Scanalyze",
+  createAccountTitle: "สร้างบัญชี",
   email: "อีเมล",
   logIn: "เข้าสู่ระบบ",
+  signUp: "สมัครสมาชิก",
   or: "หรือ",
-  continueWithGoogle: "ดำเนินการต่อด้วย Google",
+  // แต่ละ provider ใช้ชื่อไทยที่เจ้าของ brand เขาแปลเองมาแล้ว ไม่ใช่แปล "Continue with X" ตรงๆ
+  continueWithGoogle: "ลงชื่อเข้าใช้ด้วย Google",
   continueWithFacebook: "ดำเนินการต่อด้วย Facebook",
-  continueWithApple: "ดำเนินการต่อด้วย Apple",
-  terms: "การใช้งานต่อถือว่าคุณยอมรับเงื่อนไขการให้บริการและนโยบายความเป็นส่วนตัวของเรา",
+  continueWithApple: "ลงชื่อเข้าใช้ด้วย Apple",
+  legalPrefix: "การใช้งานต่อถือว่าคุณยอมรับ",
+  termsOfService: "ข้อกำหนดในการให้บริการ",
+  legalAnd: "และ",
+  privacyPolicy: "นโยบายความเป็นส่วนตัว",
 
-  aboutYouTitle: "บอกเราเกี่ยวกับคุณหน่อย",
-  aboutYouSubtitle: "ข้อมูลนี้ช่วยให้เราแนะนำได้ตรงกับคุณมากขึ้น",
+  aboutYouTitle: "บอกเราเกี่ยวกับคุณ",
+  aboutYouSubtitle: "ช่วยให้เราแนะนำได้แม่นยำขึ้น",
   age: "อายุ",
-  agePlaceholder: "เช่น 20",
+  agePlaceholder: "ปี",
   gender: "เพศ",
+  select: "เลือก",
   genderFemale: "หญิง",
   genderMale: "ชาย",
   genderOther: "อื่นๆ",
@@ -142,36 +161,32 @@ export const th: Record<TranslationKey, string> = {
   activityVery: "ออกกำลังกายหนัก",
   activityVeryHint: "6–7 วันต่อสัปดาห์",
 
-  healthGoalTitle: "เป้าหมายสุขภาพของคุณคืออะไร?",
-  healthGoalSubtitle: "เลือกได้มากกว่า 1 ข้อ เพื่อให้เราแนะนำอาหารได้ตรงกับคุณ",
+  healthGoalTitle: "เป้าหมายสุขภาพของคุณคืออะไร",
+  healthGoalSubtitle: "เพื่อแนะนำอาหารให้ตรงกับคุณ",
   goalLoseWeight: "ลดน้ำหนัก",
-  goalLoseWeightHint: "ลดแคลอรีที่ได้รับ",
+  goalLoseWeightHint: "ลดพลังงานที่ได้รับ",
   goalBuildMuscle: "เพิ่มกล้ามเนื้อ",
   goalBuildMuscleHint: "เพิ่มโปรตีน",
-  goalMaintainHealth: "รักษาสุขภาพ",
+  goalMaintainHealth: "ดูแลสุขภาพ",
   goalMaintainHealthHint: "โภชนาการสมดุล",
   goalImproveEnergy: "เพิ่มพลังงาน",
-  goalImproveEnergyHint: "รู้สึกกระปรี้กระเปร่า",
+  goalImproveEnergyHint: "สดชื่นตลอดวัน",
   goalBetterSleep: "นอนหลับดีขึ้น",
   goalBetterSleepHint: "พักผ่อนมีคุณภาพ",
   goalDiseasePrevention: "ป้องกันโรค",
-  goalDiseasePreventionHint: "สุขภาพดีระยะยาว",
+  goalDiseasePreventionHint: "สุขภาพระยะยาว",
 
   healthConcernsTitle: "สิ่งที่คุณใส่ใจ",
-  healthConcernsSubtitle: "อะไรสำคัญกับคุณที่สุด?",
-  reduceUpf: "ลดอาหารแปรรูปสูง",
-  reduceUpfHint: "เน้นอาหารที่ผ่านการแปรรูปน้อย",
+  healthConcernsSubtitle: "อะไรสำคัญกับคุณที่สุด",
+  reduceUpf: "ลดอาหารแปรรูปขั้นสูง",
+  reduceUpfHint: "เน้นอาหารแปรรูปน้อย",
   avoidSugar: "เลี่ยงน้ำตาล",
-  avoidSugarHint: "ดูน้ำตาลที่เติมและสารให้ความหวาน",
-  weightCalories: "น้ำหนัก / แคลอรี",
-  weightCaloriesHint: "ดูปริมาณแคลอรี",
+  avoidSugarHint: "ติดตามน้ำตาลและสารให้ความหวาน",
+  weightCalories: "น้ำหนัก/พลังงาน",
+  weightCaloriesHint: "ดูปริมาณพลังงาน",
   allergenAlerts: "แจ้งเตือนสารก่อภูมิแพ้",
-  allergenAlertsHint: "เตือนเมื่อพบสารที่คุณแพ้",
+  allergenAlertsHint: "เตือนเมื่อพบสารที่คุณระบุ",
   commonAllergens: "สารก่อภูมิแพ้ที่พบบ่อย",
-  addYourOwn: "ไม่มีในรายการ? เพิ่มเอง",
-  addAllergenPlaceholder: "เช่น งา",
-  add: "เพิ่ม",
-  tapTagToRemove: "แตะที่แท็กเพื่อลบ",
 
   homeGreeting: "พร้อมสแกนแล้ว",
   homeSubtitle: "เล็งกล้องไปที่บาร์โค้ดบนสินค้า",

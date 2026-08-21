@@ -12,10 +12,14 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    "IBMPlexSansThaiLooped-Regular": require("../assets/fonts/IBMPlexSansThaiLooped-Regular.ttf"),
-    "IBMPlexSansThaiLooped-Medium": require("../assets/fonts/IBMPlexSansThaiLooped-Medium.ttf"),
-    "IBMPlexSansThaiLooped-SemiBold": require("../assets/fonts/IBMPlexSansThaiLooped-SemiBold.ttf"),
-    "IBMPlexSansThaiLooped-Bold": require("../assets/fonts/IBMPlexSansThaiLooped-Bold.ttf"),
+    // IBM Plex Sans Thai Looped drops the mai-ek tone mark on สระ-ue combinations
+    // (e.g. "เพื่อ" renders as "เพือ") — confirmed reproducible across cold launches
+    // in the real production code path. Swapped to Anuphan (same Cadson Demak
+    // metrics family, loopless sibling, OFL) which renders the same strings intact.
+    "Anuphan-Regular": require("../assets/fonts/Anuphan-Regular.ttf"),
+    "Anuphan-Medium": require("../assets/fonts/Anuphan-Medium.ttf"),
+    "Anuphan-SemiBold": require("../assets/fonts/Anuphan-SemiBold.ttf"),
+    "Anuphan-Bold": require("../assets/fonts/Anuphan-Bold.ttf"),
   });
 
   useEffect(() => {

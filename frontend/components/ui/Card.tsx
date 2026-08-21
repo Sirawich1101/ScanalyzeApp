@@ -22,9 +22,19 @@ export interface CardProps {
   padding?: number;
   onPress?: () => void;
   loading?: boolean;
+  /** Selection affordance for tile grids (e.g. HANDOFF §4 screen 04's "selected" state) —
+   * same visual language as Chip's selected state: brandBorder ring over whatever variant fill. */
+  selected?: boolean;
 }
 
-export function Card({ children, variant = "default", padding = layout.cardPadding, onPress, loading }: CardProps) {
+export function Card({
+  children,
+  variant = "default",
+  padding = layout.cardPadding,
+  onPress,
+  loading,
+  selected,
+}: CardProps) {
   const { colors } = useAppearance();
 
   const backgroundColor =
@@ -45,8 +55,8 @@ export function Card({ children, variant = "default", padding = layout.cardPaddi
       backgroundColor,
       borderRadius: radius.card,
       padding,
-      borderWidth: variant === "inset" ? 1 : 0,
-      borderColor: colors.hairline,
+      borderWidth: selected ? 2 : variant === "inset" ? 1 : 0,
+      borderColor: selected ? colors.brandBorder : colors.hairline,
     },
     variant === "default" ? elevation.E1.rn : null,
   ];

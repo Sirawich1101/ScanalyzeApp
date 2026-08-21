@@ -13,13 +13,15 @@ import { useType } from "@/lib/theme/useType";
 export interface UnitFieldProps {
   value: string;
   unit: string;
+  placeholder?: string;
   onChange?: (next: string) => void;
   disabled?: boolean;
 }
 
 const UNIT_COLUMN_WIDTH = 76;
+const FIELD_HEIGHT = 48;
 
-export function UnitField({ value, unit, onChange, disabled }: UnitFieldProps) {
+export function UnitField({ value, unit, placeholder, onChange, disabled }: UnitFieldProps) {
   const { colors } = useAppearance();
   const type = useType();
   const [focused, setFocused] = useState(false);
@@ -29,6 +31,8 @@ export function UnitField({ value, unit, onChange, disabled }: UnitFieldProps) {
       <TextInput
         value={value}
         onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={colors.text3}
         editable={!disabled}
         keyboardType="numeric"
         onFocus={() => setFocused(true)}
@@ -45,7 +49,7 @@ export function UnitField({ value, unit, onChange, disabled }: UnitFieldProps) {
         ]}
       />
       <View style={[styles.unitColumn, { backgroundColor: colors.surface2 }]}>
-        <Text style={[type("subhead"), { color: colors.text2 }]}>{unit}</Text>
+        <Text style={[type("subhead", "600"), { color: colors.text1 }]}>{unit}</Text>
       </View>
     </View>
   );
@@ -53,9 +57,10 @@ export function UnitField({ value, unit, onChange, disabled }: UnitFieldProps) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: space.sm, alignItems: "stretch" },
-  field: { flex: 1, height: 52, borderRadius: radius.input, paddingHorizontal: space.lg },
+  field: { flex: 1, height: FIELD_HEIGHT, borderRadius: radius.input, paddingHorizontal: space.lg },
   unitColumn: {
     width: UNIT_COLUMN_WIDTH,
+    height: FIELD_HEIGHT,
     borderRadius: radius.input,
     alignItems: "center",
     justifyContent: "center",

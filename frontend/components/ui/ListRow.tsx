@@ -11,7 +11,7 @@ import type { SFSymbol } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
-import { radius, space } from "@/lib/theme/tokens";
+import { radius, space, withAlpha } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
 
 import { Icon } from "./Icon";
@@ -84,16 +84,28 @@ export function ListRowIconTile({ icon, hue }: { icon: SFSymbol; hue: string }) 
   );
 }
 
-/** trailing: จุดสถานะ + pill ข้อความสั้นๆ (เช่น สี NOVA + "4") */
+/**
+ * trailing: จุดสถานะ + pill ข้อความสั้นๆ (เช่น สี NOVA + "4")
+ * Reskin (screen 07 Home): pill bg/border/text are all tinted from dotColor itself
+ * (color-mix 14%/30% against the row's own surface-1 background — visually identical
+ * to compositing dotColor at that alpha directly over surface-1, which is exactly
+ * what withAlpha() gives here), not a generic surface-2/text-2 pill. 26pt fixed height,
+ * bold, lineHeight 24 to vertically centre — a fixed non-ramp value, not from type().
+ */
 export function ListRowDotPill({ dotColor, label }: { dotColor: string; label: string }) {
-  const { colors } = useAppearance();
   const type = useType();
+  const { fontFamily, fontSize } = type("footnote", "700");
 
   return (
     <View style={tileStyles.dotPillRow}>
       <View style={[tileStyles.dot, { backgroundColor: dotColor }]} />
-      <View style={[tileStyles.pill, { backgroundColor: colors.surface2 }]}>
-        <Text style={[type("caption"), { color: colors.text2 }]}>{label}</Text>
+      <View
+        style={[
+          tileStyles.pill,
+          { backgroundColor: withAlpha(dotColor, 0.14), borderWidth: 1, borderColor: withAlpha(dotColor, 0.3) },
+        ]}
+      >
+        <Text style={{ fontFamily, fontWeight: "700", fontSize, lineHeight: 24, color: dotColor }}>{label}</Text>
       </View>
     </View>
   );
@@ -109,18 +121,10 @@ export function ListRowScorePair({ left, right }: { left: ReactNode; right: Reac
   );
 }
 
-function withAlpha(hex: string, alpha: number): string {
-  const clean = hex.replace("#", "");
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
 const tileStyles = StyleSheet.create({
   tile: { width: 44, height: 44, borderRadius: radius.tile, alignItems: "center", justifyContent: "center" },
   dotPillRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  pill: { paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.pill },
+  pill: { height: 26, paddingHorizontal: space.sm, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   scorePair: { flexDirection: "row", alignItems: "center", gap: space.xs },
 });

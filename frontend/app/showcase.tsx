@@ -247,6 +247,9 @@ function CardSection() {
       <Card loading>
         <Text>hidden while loading</Text>
       </Card>
+      <Card variant="brand" selected>
+        <Text style={[type("body"), { color: colors.brandPrimary }]}>Selected (brandBorder ring) — HANDOFF §4</Text>
+      </Card>
     </Section>
   );
 }

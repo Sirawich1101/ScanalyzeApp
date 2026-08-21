@@ -41,6 +41,18 @@ const ANDROID_ICON: Partial<Record<SFSymbol, AndroidSymbol>> = {
   "square.grid.3x3": "grid_view",
   eye: "visibility",
   "eye.slash": "visibility_off",
+  // เพิ่มตอนสร้างจอ 04 Health Goal — ตาม HANDOFF §6
+  target: "target",
+  dumbbell: "fitness_center", // ไม่มีตัวตรง ใช้สัญลักษณ์ฟิตเนสแทน
+  moon: "bedtime",
+  "cross.case": "medical_services",
+  // applelogo (จอ 02/03): ไม่มี mapping ตั้งใจ — Material Symbols ไม่มีโลโก้ Apple ให้ใช้
+  // (เป็นเครื่องหมายการค้า) ปล่อยให้ fallback กรอบประ่ตามพฤติกรรมเดิมของไฟล์นี้
+  // เพิ่มตอนสร้างจอ 06 Health Concerns
+  shield: "shield",
+  cube: "widgets", // ไม่มีตัวตรง ใช้สัญลักษณ์กล่อง/บล็อกแทน
+  gauge: "speed",
+  "exclamationmark.triangle": "warning",
 };
 
 export interface IconProps {

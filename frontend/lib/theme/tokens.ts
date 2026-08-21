@@ -192,11 +192,15 @@ export type GlassSurface = keyof typeof material.surfaces;
 
 export const fonts = {
   latin: { regular: 'System', medium: 'System', semibold: 'System', bold: 'System' }, // SF Pro
+  // Swapped from IBM Plex Sans Thai Looped: it drops the mai-ek tone mark on
+  // สระ-ue combinations (e.g. "เพื่อ" → "เพือ"), confirmed reproducible in the
+  // real production code path. Anuphan (same Cadson Demak metrics family,
+  // loopless sibling, OFL) renders the same strings with the mark intact.
   thai: {
-    regular: 'IBMPlexSansThaiLooped-Regular',
-    medium: 'IBMPlexSansThaiLooped-Medium',
-    semibold: 'IBMPlexSansThaiLooped-SemiBold',
-    bold: 'IBMPlexSansThaiLooped-Bold',
+    regular: 'Anuphan-Regular',
+    medium: 'Anuphan-Medium',
+    semibold: 'Anuphan-SemiBold',
+    bold: 'Anuphan-Bold',
   },
 } as const;
 
@@ -333,6 +337,20 @@ export const theme = {
 
 export type Theme = typeof theme;
 export const colorsFor = (a: Appearance): ColorTokens => palette[a];
+
+/**
+ * Reskin's outlined-secondary buttons (Login/Signup provider buttons) use a literal
+ * `color-mix(in srgb, var(--b700) 45%, transparent)` border — brandPrimary at 45% alpha.
+ * That's a different value than the brandBorder token in light mode (brandBorder is an
+ * opaque hex there), so it can't be swapped for the token; compute it from the hex instead.
+ */
+export const withAlpha = (hex: string, alpha: number): string => {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+};
 /**
  * Resolves size, line height, tracking AND the concrete font face.
  * Pass weight to override (e.g. an active tab label): the family is re-resolved

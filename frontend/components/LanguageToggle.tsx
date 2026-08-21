@@ -2,15 +2,22 @@
  * ปุ่มสลับภาษา ไทย ⇄ อังกฤษ
  *
  * มี 2 แบบ:
- *   full    — แสดงชื่อภาษาเต็ม ใช้ที่ล่างสุดของหน้าแรก (ตาม mockup)
+ *   full    — แสดงชื่อภาษาเต็ม ใช้ที่ล่างสุดของหน้าแรก (ตาม mockup) — HANDOFF §4 "language control 44h"
  *   compact — ตัวย่อ ใช้มุมบนของหน้า onboarding ที่พื้นที่จำกัด
  *
  * ปุ่มแสดง "ภาษาที่ใช้อยู่ตอนนี้" ไม่ใช่ภาษาที่จะเปลี่ยนไป
  * (แบบเดียวกับที่แอปส่วนใหญ่ทำ — ผู้ใช้อ่านแล้วรู้ว่าตอนนี้อยู่ภาษาอะไร)
+ *
+ * ใช้ theme tokens ของ v2 (ไม่ใช่สีตรงๆ ของ v1 เดิม) — ไอคอน globe แทน "◍" เดิม
+ * ใช้ Icon("globe") ตาม HANDOFF §6: "Language | globe"
  */
 import { Pressable, StyleSheet, Text } from "react-native";
 
+import { Icon } from "@/components/ui/Icon";
 import { useLanguage } from "@/lib/i18n";
+import { useAppearance } from "@/lib/theme/AppearanceProvider";
+import { a11y, radius, space } from "@/lib/theme/tokens";
+import { useType } from "@/lib/theme/useType";
 
 interface Props {
   variant?: "full" | "compact";
@@ -18,62 +25,54 @@ interface Props {
 
 export function LanguageToggle({ variant = "full" }: Props) {
   const { language, t, toggleLanguage } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
 
   const label = variant === "full" ? t("languageName") : language.toUpperCase();
+  const iconSize = variant === "full" ? 18 : 14;
 
   return (
     <Pressable
       onPress={toggleLanguage}
-      style={variant === "full" ? styles.full : styles.compact}
+      style={[
+        styles.base,
+        variant === "full" ? styles.full : styles.compact,
+        {
+          minHeight: a11y.minTapTarget,
+          borderRadius: radius.pill,
+          borderColor: colors.hairline,
+          backgroundColor: variant === "full" ? "transparent" : colors.surface1,
+        },
+      ]}
       hitSlop={10}
       accessibilityRole="button"
       // บอก screen reader ว่ากดแล้วจะเกิดอะไร ไม่ใช่แค่อ่านชื่อภาษาปัจจุบัน
-      accessibilityLabel={
-        language === "th" ? "เปลี่ยนเป็นภาษาอังกฤษ" : "Switch to Thai"
-      }
+      accessibilityLabel={language === "th" ? "เปลี่ยนเป็นภาษาอังกฤษ" : "Switch to Thai"}
     >
-      <Text style={variant === "full" ? styles.fullText : styles.compactText}>{label}</Text>
-      <Text style={variant === "full" ? styles.fullIcon : styles.compactIcon}>◍</Text>
+      <Text style={[variant === "full" ? type("subhead") : type("caption"), { color: colors.text2 }]}>
+        {label}
+      </Text>
+      <Icon name="globe" size={iconSize} color={colors.text2} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  full: {
+  base: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    justifyContent: "center",
   },
-  fullText: {
-    fontSize: 15,
-    fontWeight: "500",
-    color: "rgba(0,0,0,0.55)",
-  },
-  fullIcon: {
-    fontSize: 17,
-    color: "rgba(0,0,0,0.55)",
+  full: {
+    gap: space.sm,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    borderWidth: 0,
   },
   compact: {
-    flexDirection: "row",
-    alignItems: "center",
     gap: 5,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: "rgba(44,87,89,0.25)",
-    backgroundColor: "rgba(255,255,255,0.7)",
-  },
-  compactText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#2C5759",
-    letterSpacing: 0.3,
-  },
-  compactIcon: {
-    fontSize: 13,
-    color: "#2C5759",
+    paddingVertical: space.xs,
+    paddingHorizontal: space.sm,
+    borderWidth: 1,
   },
 });

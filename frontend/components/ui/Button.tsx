@@ -22,11 +22,15 @@ export interface ButtonProps {
   disabled?: boolean;
   loading?: boolean;
   icon?: SFSymbol;
+  /** Escape hatch for the rare screen-specific exception (e.g. HANDOFF screen 01's
+   * Login: reskin's own note calls it out as "a real 52pt text button", not the
+   * variant's usual 44h). Defaults to the variant's standard height. */
+  height?: number;
 }
 
 const HEIGHT: Record<ButtonVariant, number> = { primary: 56, secondary: 50, text: 44 };
 
-export function Button({ title, onPress, variant = "primary", disabled, loading, icon }: ButtonProps) {
+export function Button({ title, onPress, variant = "primary", disabled, loading, icon, height }: ButtonProps) {
   const { colors } = useAppearance();
   const type = useType();
   const [focused, setFocused] = useState(false);
@@ -48,7 +52,7 @@ export function Button({ title, onPress, variant = "primary", disabled, loading,
       style={({ pressed }) => [
         styles.base,
         {
-          height: HEIGHT[variant],
+          height: height ?? HEIGHT[variant],
           backgroundColor: bg,
           borderRadius: radius.button,
           borderWidth: variant === "secondary" ? 1 : 0,
