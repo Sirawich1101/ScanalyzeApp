@@ -42,7 +42,12 @@ export default function RootLayout() {
       <AppearanceProvider>
         {/* ทุกหน้าวาดหัวข้อของตัวเองอยู่แล้ว ถ้าเปิด header ของ Stack ไว้
             จะขึ้นแถบชื่อไฟล์ ("index", "about-you", ...) ทับซ้อนกับหัวข้อในหน้า */}
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false }}>
+          {/* HANDOFF screen 08 — modal card over Home, dimmed+scrimmed, not a full new
+              screen. transparentModal keeps Home mounted/visible behind it natively,
+              instead of adjust-goals.tsx having to re-render a fake copy of Home itself. */}
+          <Stack.Screen name="adjust-goals" options={{ presentation: "transparentModal", animation: "fade" }} />
+        </Stack>
       </AppearanceProvider>
     </LanguageProvider>
   );

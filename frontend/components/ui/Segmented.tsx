@@ -27,9 +27,16 @@ export interface SegmentedProps {
   index: number;
   onChange: (index: number) => void;
   disabled?: boolean;
+  /** Default: items split the track evenly (flex:1 each) — right for same-length labels
+   * spanning full width (e.g. Product Analysis's Simple/Explain/Deep Dive). The reskin's
+   * Scanner mode pill instead sizes each tab to its own text ("Barcode Scan" vs the much
+   * longer "AI Meal Scan"/Thai equivalents) — equal-width there truncates the longer label
+   * under numberOfLines=1 instead of letting the pill grow. Set true for that content-sized
+   * behaviour. */
+  fitContent?: boolean;
 }
 
-export function Segmented({ items, index, onChange, disabled }: SegmentedProps) {
+export function Segmented({ items, index, onChange, disabled, fitContent }: SegmentedProps) {
   const { colors } = useAppearance();
   const type = useType();
   const [widths, setWidths] = useState<number[]>(() => items.map(() => 0));
@@ -63,7 +70,13 @@ export function Segmented({ items, index, onChange, disabled }: SegmentedProps) 
   }));
 
   return (
-    <View style={[styles.track, { backgroundColor: colors.surface2, opacity: disabled ? 0.38 : 1 }]}>
+    <View
+      style={[
+        styles.track,
+        { backgroundColor: colors.surface2, opacity: disabled ? 0.38 : 1 },
+        fitContent && { alignSelf: "center" },
+      ]}
+    >
       <Animated.View
         pointerEvents="none"
         style={[
@@ -86,7 +99,11 @@ export function Segmented({ items, index, onChange, disabled }: SegmentedProps) 
             disabled={disabled}
             accessibilityRole="tab"
             accessibilityState={{ selected, disabled: !!disabled }}
-            style={({ pressed }) => [styles.item, pressed && !disabled ? { opacity: 0.85 } : null]}
+            style={({ pressed }) => [
+              styles.item,
+              fitContent && styles.itemFitContent,
+              pressed && !disabled ? { opacity: 0.85 } : null,
+            ]}
           >
             <Text
               style={[type("subhead"), { color: selected ? colors.brandPrimary : colors.text3, fontWeight: selected ? "600" : "400" }]}
@@ -127,5 +144,9 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingVertical: space.sm,
     zIndex: 1,
+  },
+  itemFitContent: {
+    flex: 0,
+    paddingHorizontal: space.lg,
   },
 });

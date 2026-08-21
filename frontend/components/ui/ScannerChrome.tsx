@@ -11,6 +11,7 @@
  */
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { useLanguage } from "@/lib/i18n";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { space } from "@/lib/theme/tokens";
 import { GlassSurface } from "@/lib/theme/GlassSurface";
@@ -47,24 +48,31 @@ export function ScannerChrome({
   status = "idle",
 }: ScannerChromeProps) {
   const { colors } = useAppearance();
+  const { t } = useLanguage();
   const statusKey = STATUS_COLOR[status];
   const shutterRing = statusKey ? (colors[statusKey as "success" | "danger"] as string) : "rgba(255,255,255,0.9)";
 
   return (
     <View style={styles.overlay} pointerEvents="box-none">
-      <GlassSurface surface="scannerTopRow" style={styles.topRow}>
-        {onClose ? <IconButton icon="xmark" onPress={onClose} /> : <View style={{ width: 24 }} />}
-        <View style={{ flex: 1 }} />
-        <IconButton icon={torch ? "bolt" : "bolt.slash"} onPress={onTorchToggle} />
-      </GlassSurface>
+      {/* topRow + segmented sit together near the top (reskin: only 12pt apart) — a single
+          space-between group, not 3, so segmented doesn't drift to the screen's vertical
+          centre the way an even 3-way space-between would place it. */}
+      <View>
+        <GlassSurface surface="scannerTopRow" style={styles.topRow}>
+          {onClose ? <IconButton icon="xmark" onPress={onClose} /> : <View style={{ width: 24 }} />}
+          <View style={{ flex: 1 }} />
+          <IconButton icon={torch ? "bolt" : "bolt.slash"} onPress={onTorchToggle} />
+        </GlassSurface>
 
-      <GlassSurface surface="scannerSegmented" style={styles.segmentedWrap}>
-        <Segmented
-          items={[{ label: "Barcode" }, { label: "AI Meal" }]}
-          index={mode === "barcode" ? 0 : 1}
-          onChange={(i) => onModeChange(i === 0 ? "barcode" : "aiMeal")}
-        />
-      </GlassSurface>
+        <GlassSurface surface="scannerSegmented" style={[styles.segmentedWrap, { marginTop: space.md }]}>
+          <Segmented
+            items={[{ label: t("scanBarcodeMode") }, { label: t("scanAiMealMode") }]}
+            index={mode === "barcode" ? 0 : 1}
+            onChange={(i) => onModeChange(i === 0 ? "barcode" : "aiMeal")}
+            fitContent
+          />
+        </GlassSurface>
+      </View>
 
       <GlassSurface surface="scannerControls" style={styles.controlRow}>
         <ControlButton size={52} onPress={onPickPhoto} icon="photo" />
