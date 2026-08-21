@@ -49,7 +49,7 @@ export default function Scan() {
   return (
     <View style={styles.screen}>
       <CameraView
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         facing="back"
         barcodeScannerSettings={{
           barcodeTypes: ["ean13", "ean8"],

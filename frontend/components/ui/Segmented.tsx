@@ -1,0 +1,131 @@
+/**
+ * HANDOFF §3 — Segmented
+ * 2–5 ช่อง, track แบบ capsule สี surface-2, thumb (ตัวเลื่อน) surface-1 + E2
+ * badge = ป้าย PRO บนช่องนั้นเฉยๆ ไม่ได้แปลว่ามี paywall flow (HANDOFF บอกไว้ตรงๆ — ยังไม่ทำ flow นั้น)
+ * state: default · selected · pressed · disabled
+ *
+ * ตัวเลื่อนใช้ motion.standard จาก theme.ts ตรงๆ (duration 350, dampingRatio .86)
+ * ไม่ได้กะเวลาขึ้นเอง
+ */
+import { useState } from "react";
+import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+
+import { useAppearance } from "@/lib/theme/AppearanceProvider";
+import { elevation, motion, radius, space } from "@/lib/theme/tokens";
+import { useType } from "@/lib/theme/useType";
+
+import { Icon } from "./Icon";
+
+export interface SegmentedItem {
+  label: string;
+  badge?: boolean;
+}
+
+export interface SegmentedProps {
+  items: SegmentedItem[];
+  index: number;
+  onChange: (index: number) => void;
+  disabled?: boolean;
+}
+
+export function Segmented({ items, index, onChange, disabled }: SegmentedProps) {
+  const { colors } = useAppearance();
+  const type = useType();
+  const [widths, setWidths] = useState<number[]>(() => items.map(() => 0));
+
+  const thumbX = useSharedValue(0);
+  const thumbW = useSharedValue(0);
+
+  function measureItem(i: number, e: LayoutChangeEvent) {
+    const { x, width } = e.nativeEvent.layout;
+    setWidths((prev) => {
+      const next = [...prev];
+      next[i] = width;
+      return next;
+    });
+    if (i === index) {
+      thumbX.value = withSpring(x, { duration: motion.standard.reanimated.duration, dampingRatio: motion.standard.reanimated.dampingRatio });
+      thumbW.value = withSpring(width, { duration: motion.standard.reanimated.duration, dampingRatio: motion.standard.reanimated.dampingRatio });
+    }
+  }
+
+  function select(i: number, x: number, width: number) {
+    if (disabled) return;
+    onChange(i);
+    thumbX.value = withSpring(x, { duration: motion.standard.reanimated.duration, dampingRatio: motion.standard.reanimated.dampingRatio });
+    thumbW.value = withSpring(width, { duration: motion.standard.reanimated.duration, dampingRatio: motion.standard.reanimated.dampingRatio });
+  }
+
+  const thumbStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: thumbX.value }],
+    width: thumbW.value,
+  }));
+
+  return (
+    <View style={[styles.track, { backgroundColor: colors.surface2, opacity: disabled ? 0.38 : 1 }]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.thumb,
+          thumbStyle,
+          { backgroundColor: colors.surface1 },
+          elevation.E2.rn,
+        ]}
+      />
+      {items.map((item, i) => {
+        const selected = i === index;
+        return (
+          <Pressable
+            key={item.label}
+            onLayout={(e) => measureItem(i, e)}
+            onPress={() => {
+              const x = widths.slice(0, i).reduce((a, b) => a + b, 0);
+              select(i, x, widths[i] ?? 0);
+            }}
+            disabled={disabled}
+            accessibilityRole="tab"
+            accessibilityState={{ selected, disabled: !!disabled }}
+            style={({ pressed }) => [styles.item, pressed && !disabled ? { opacity: 0.85 } : null]}
+          >
+            <Text
+              style={[type("subhead"), { color: selected ? colors.brandPrimary : colors.text3, fontWeight: selected ? "600" : "400" }]}
+              numberOfLines={1}
+            >
+              {item.label}
+            </Text>
+            {item.badge ? <Icon name="crown" size={12} color={colors.brandPrimary} /> : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  track: {
+    flexDirection: "row",
+    borderRadius: radius.pill,
+    padding: 4,
+    position: "relative",
+    // ไม่มีบรรทัดนี้ track จะหดตามเนื้อหา (shrink-to-fit) แทนที่จะยืดเต็มพื้นที่ที่ parent ให้
+    // เจอจริงตอนทดสอบ: ป้าย "Barcode" ถูกตัดเหลือ "Barco…" เพราะ track กว้างแค่ ~118px
+    alignSelf: "stretch",
+  },
+  thumb: {
+    position: "absolute",
+    top: 4,
+    bottom: 4,
+    left: 0,
+    borderRadius: radius.pill,
+  },
+  item: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.xs,
+    paddingVertical: space.sm,
+    zIndex: 1,
+  },
+});

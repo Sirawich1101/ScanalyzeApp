@@ -90,3 +90,12 @@ export function useLanguage(): LanguageContextValue {
 
   return context;
 }
+
+/**
+ * ทางลัดสำหรับจอที่ต้องการแค่แปลข้อความ ไม่ต้องยุ่งกับ language/setLanguage
+ *   const t = useT();
+ *   <Text>{t("joinForFree")}</Text>
+ */
+export function useT(): LanguageContextValue["t"] {
+  return useLanguage().t;
+}

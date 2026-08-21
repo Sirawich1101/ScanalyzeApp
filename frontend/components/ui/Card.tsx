@@ -1,0 +1,71 @@
+/**
+ * HANDOFF §3 — Card
+ * variant: default (surface-1 + E1) · brand (brandSurface tint) · inset (surface-2 + hairline, ไม่มีเงา)
+ * state:   default · pressed (ต้องมี onPress ถึงกดได้) · loading (โครง skeleton)
+ *
+ * หมายเหตุ: HANDOFF ระบุ prop ไว้แค่ `tint?` ตัวเดียว แต่ variants มี 3 แบบ (brand ก็ tint แบบหนึ่ง
+ * inset ก็อีกแบบ) บูลีนตัวเดียวไม่พอ เลยขยายเป็น `variant` แทน ยังคุม 3 แบบเดิมครบตามที่ระบุไว้
+ */
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+
+import { useAppearance } from "@/lib/theme/AppearanceProvider";
+import { elevation, layout, radius } from "@/lib/theme/tokens";
+
+import { Skeleton } from "./Skeleton";
+
+export type CardVariant = "default" | "brand" | "inset";
+
+export interface CardProps {
+  children: ReactNode;
+  variant?: CardVariant;
+  padding?: number;
+  onPress?: () => void;
+  loading?: boolean;
+}
+
+export function Card({ children, variant = "default", padding = layout.cardPadding, onPress, loading }: CardProps) {
+  const { colors } = useAppearance();
+
+  const backgroundColor =
+    variant === "brand" ? colors.brandSurface : variant === "inset" ? colors.surface2 : colors.surface1;
+
+  const content = loading ? (
+    <View style={{ gap: 8 }}>
+      <Skeleton width="60%" height={16} />
+      <Skeleton width="90%" height={14} />
+    </View>
+  ) : (
+    children
+  );
+
+  const baseStyle = [
+    styles.base,
+    {
+      backgroundColor,
+      borderRadius: radius.card,
+      padding,
+      borderWidth: variant === "inset" ? 1 : 0,
+      borderColor: colors.hairline,
+    },
+    variant === "default" ? elevation.E1.rn : null,
+  ];
+
+  if (!onPress) {
+    return <View style={baseStyle}>{content}</View>;
+  }
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={loading}
+      style={({ pressed }) => [...baseStyle, pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] }]}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {},
+});
