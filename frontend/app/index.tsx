@@ -25,6 +25,12 @@ export default function Index() {
         </Pressable>
       </Link>
 
+      <Link href="/about-you" asChild>
+        <Pressable>
+          <Text style={styles.loginText}>Test: Open Onboarding</Text>
+        </Pressable>
+      </Link>
+
       <Link href="/home" asChild>
         <Pressable>
           <Text style={styles.loginText}>Test: Open Home</Text>

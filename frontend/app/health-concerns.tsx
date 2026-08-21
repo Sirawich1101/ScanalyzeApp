@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SaveErrorBanner } from "@/components/SaveErrorBanner";
+import { StepIndicator } from "@/components/StepIndicator";
 import { ALLERGEN_OPTIONS, toCanonicalAllergens } from "@/lib/allergens";
 import { loadProfile, saveProfile } from "@/lib/profile";
 
@@ -13,6 +15,7 @@ export default function HealthConcerns() {
   const [selectedPreferences, setSelectedPreferences] = useState<string[]>([]);
   const [customAllergens, setCustomAllergens] = useState<string[]>([]);
   const [customInput, setCustomInput] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
 
   // ดึงค่าที่เคยเลือกไว้กลับมาแสดง ไม่งั้นผู้ใช้เข้าหน้านี้ซ้ำจะเห็นปุ่มว่างเปล่า
   // แล้วเข้าใจผิดว่าที่ตั้งค่าสารก่อภูมิแพ้ไว้หายไป — เรื่องนี้เป็นข้อมูลด้านความปลอดภัย
@@ -61,11 +64,13 @@ export default function HealthConcerns() {
         customAllergens,
         preferences: selectedPreferences,
       });
+      router.push("/");
     } catch (err) {
-      // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
+      // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ — แจ้งเตือนสั้นๆ แล้วไปต่อ
       console.warn("[health-concerns] บันทึกข้อมูลไม่สำเร็จ", err);
+      setSaveFailed(true);
+      setTimeout(() => router.push("/"), 1500);
     }
-    router.push("/");
   }
 
   return (
@@ -78,9 +83,12 @@ export default function HealthConcerns() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
+      <StepIndicator step={3} total={3} />
       <Text style={styles.title}>Health Concerns</Text>
       <Text style={styles.subtitle}>What matters most to you?</Text>
       <View style={styles.divider} />
+
+      <SaveErrorBanner visible={saveFailed} />
 
       <Pressable
         style={[styles.infoCard, selectedPreferences.includes("reduce_upf") && styles.infoCardSelected]}
@@ -169,6 +177,13 @@ export default function HealthConcerns() {
       <Link href="/" style={[styles.skip, { top: insets.top + 8 }]}>
         <Text>Skip</Text>
       </Link>
+
+      <Pressable
+        style={[styles.backButton, { top: insets.top + 8 }]}
+        onPress={() => router.back()}
+      >
+        <Text style={styles.backButtonText}>‹</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -221,4 +236,10 @@ const styles = StyleSheet.create({
   continueButton: { backgroundColor: "#2C5759", borderRadius: 10, paddingVertical: 16, alignItems: "center", marginBottom: 16 },
   continueText: { color: "#fff", fontWeight: "500", fontSize: 16 },
   skip: { position: "absolute", right: 20, zIndex: 10 },
+  backButton: {
+    position: "absolute", left: 20, zIndex: 10,
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: "rgba(0,0,0,0.06)", alignItems: "center", justifyContent: "center",
+  },
+  backButtonText: { fontSize: 18, color: "#2C5759" },
 });
