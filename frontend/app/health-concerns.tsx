@@ -30,7 +30,7 @@ import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { loadProfile, saveProfile } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
-import { space } from "@/lib/theme/tokens";
+import { elevation, radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
 
 // Hues are literal reskin hex values, not design tokens — screen-specific accent colors
@@ -39,6 +39,16 @@ const CONCERN_ROWS: { id: string; titleKey: TranslationKey; hintKey: Translation
   { id: "reduce_upf", titleKey: "reduceUpf", hintKey: "reduceUpfHint", icon: "shield", hue: "#2E7268" },
   { id: "avoid_sugar", titleKey: "avoidSugar", hintKey: "avoidSugarHint", icon: "cube", hue: "#C4548F" },
   { id: "weight_calories", titleKey: "weightCalories", hintKey: "weightCaloriesHint", icon: "gauge", hue: "#3E7BD8" },
+];
+
+// 2-per-row like Health Goal's grid, for the same reason: explicit rows give real cross-axis
+// stretch, so a chip that wraps to 2 lines (e.g. Shellfish's Thai label) still matches its
+// row-mate's height instead of leaving it visibly shorter.
+const ALLERGEN_ROWS = [
+  [ALLERGEN_OPTIONS[0], ALLERGEN_OPTIONS[1]],
+  [ALLERGEN_OPTIONS[2], ALLERGEN_OPTIONS[3]],
+  [ALLERGEN_OPTIONS[4], ALLERGEN_OPTIONS[5]],
+  [ALLERGEN_OPTIONS[6], ALLERGEN_OPTIONS[7]],
 ];
 
 export default function HealthConcerns() {
@@ -97,16 +107,28 @@ export default function HealthConcerns() {
         <View style={{ height: 1, backgroundColor: colors.hairline, marginTop: 10, marginBottom: space.md }} />
 
         <View style={{ gap: space.sm }}>
+          {/* Reskin wraps each row in its own surface-1 + E1 card (10px/16px padding) — ListRow
+              itself has no background, just an 8px built-in vertical padding meant for plain-list
+              contexts (e.g. Sheet pickers). Card padding here is 2 (=10-8) so the two don't stack
+              into double padding. */}
           {CONCERN_ROWS.map((row) => (
-            <ListRow
+            <View
               key={row.id}
-              title={t(row.titleKey)}
-              subtitle={t(row.hintKey)}
-              leading={<ListRowIconTile icon={row.icon} hue={row.hue} />}
-            />
+              style={[
+                { backgroundColor: colors.surface1, borderRadius: radius.card, paddingVertical: 2, paddingHorizontal: 16 },
+                elevation.E1.rn,
+              ]}
+            >
+              <ListRow title={t(row.titleKey)} subtitle={t(row.hintKey)} leading={<ListRowIconTile icon={row.icon} hue={row.hue} />} />
+            </View>
           ))}
 
-          <View>
+          <View
+            style={[
+              { backgroundColor: colors.surface1, borderRadius: radius.card, paddingTop: 2, paddingHorizontal: 16, paddingBottom: 14 },
+              elevation.E1.rn,
+            ]}
+          >
             <ListRow
               title={t("allergenAlerts")}
               subtitle={t("allergenAlertsHint")}
@@ -116,14 +138,22 @@ export default function HealthConcerns() {
             <Text style={[type("caption"), { color: colors.text3, marginBottom: space.xs }]}>
               {t("commonAllergens")}
             </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {ALLERGEN_OPTIONS.map((option) => (
-                <View key={option.id} style={{ width: "48.5%" }}>
-                  <Chip
-                    label={language === "th" ? option.labelTh : option.labelEn}
-                    selected={selectedAllergens.includes(option.id)}
-                    onPress={() => toggleAllergen(option.id)}
-                  />
+            {/* Explicit rows, not a flex-wrap grid — same reason as Health Goal's tiles: RN
+                doesn't equalize cross-axis size across wrapped lines, so a chip that wraps to
+                2 lines (Chip now allows that per typography rule 7) wouldn't stretch its
+                row-mate to match without a real row + flex:1. */}
+            <View style={{ gap: 6 }}>
+              {ALLERGEN_ROWS.map((row, i) => (
+                <View key={i} style={{ flexDirection: "row", gap: 6 }}>
+                  {row.map((option) => (
+                    <Chip
+                      key={option.id}
+                      style={{ flex: 1 }}
+                      label={language === "th" ? option.labelTh : option.labelEn}
+                      selected={selectedAllergens.includes(option.id)}
+                      onPress={() => toggleAllergen(option.id)}
+                    />
+                  ))}
                 </View>
               ))}
             </View>
