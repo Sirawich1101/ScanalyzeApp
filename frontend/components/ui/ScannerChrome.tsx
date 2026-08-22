@@ -9,11 +9,13 @@
  * (หน้าจอ 09 ตัวจริงมี CameraView อยู่แล้วใน app/scan.tsx — component นี้คือชั้น chrome
  * ที่ยังไม่ได้เอาไปต่อกับหน้าจอจริง เพราะ Phase นี้ยังไม่แตะ 14 หน้าจอ)
  */
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useLanguage } from "@/lib/i18n";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { space } from "@/lib/theme/tokens";
+import { useType } from "@/lib/theme/useType";
 import { GlassSurface } from "@/lib/theme/GlassSurface";
 
 import { Icon } from "./Icon";
@@ -49,18 +51,22 @@ export function ScannerChrome({
 }: ScannerChromeProps) {
   const { colors } = useAppearance();
   const { t } = useLanguage();
+  const type = useType();
+  const insets = useSafeAreaInsets();
   const statusKey = STATUS_COLOR[status];
   const shutterRing = statusKey ? (colors[statusKey as "success" | "danger"] as string) : "rgba(255,255,255,0.9)";
 
   return (
-    <View style={styles.overlay} pointerEvents="box-none">
+    // reskin: every top control starts at 59pt, below the Dynamic Island (Defect 3) — insets.top
+    // gives that same clearance instead of the glass row rendering flush under the status bar.
+    <View style={[styles.overlay, { paddingTop: insets.top }]} pointerEvents="box-none">
       {/* topRow + segmented sit together near the top (reskin: only 12pt apart) — a single
           space-between group, not 3, so segmented doesn't drift to the screen's vertical
           centre the way an even 3-way space-between would place it. */}
       <View>
         <GlassSurface surface="scannerTopRow" style={styles.topRow}>
           {onClose ? <IconButton icon="xmark" onPress={onClose} /> : <View style={{ width: 24 }} />}
-          <View style={{ flex: 1 }} />
+          <Text style={[type("body", "600"), styles.topRowTitle]}>{t("scannerTitle")}</Text>
           <IconButton icon={torch ? "bolt" : "bolt.slash"} onPress={onTorchToggle} />
         </GlassSurface>
 
@@ -74,11 +80,15 @@ export function ScannerChrome({
         </GlassSurface>
       </View>
 
-      <GlassSurface surface="scannerControls" style={styles.controlRow}>
+      {/* reskin: no shared glass bar behind the cluster — photo/flip are each their own 52pt
+          glass circle, the shutter is a plain solid-white circle. A single rectangular
+          GlassSurface behind all three (the previous shape) is a materially different glass
+          treatment, not just a styling nit. */}
+      <View style={styles.controlRow}>
         <ControlButton size={52} onPress={onPickPhoto} icon="photo" />
         <ShutterButton onPress={onCapture} ringColor={shutterRing} />
         <ControlButton size={52} onPress={onFlipCamera} icon="arrow.triangle.2.circlepath" />
-      </GlassSurface>
+      </View>
     </View>
   );
 }
@@ -98,18 +108,16 @@ function IconButton({ icon, onPress }: { icon: Parameters<typeof Icon>[0]["name"
 
 function ControlButton({ size, icon, onPress }: { size: number; icon: Parameters<typeof Icon>[0]["name"]; onPress?: () => void }) {
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.controlButton,
-        { width: size, height: size, borderRadius: size / 2 },
-        pressed && { opacity: 0.7 },
-      ]}
-    >
-      <Icon name={icon} size={22} color="#FAFAF8" />
-    </Pressable>
+    <GlassSurface surface="scannerControls" style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden" }}>
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.controlButton, pressed && { opacity: 0.7 }]}
+      >
+        <Icon name={icon} size={22} color="#FAFAF8" />
+      </Pressable>
+    </GlassSurface>
   );
 }
 
@@ -134,6 +142,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
   },
+  topRowTitle: { flex: 1, textAlign: "center", color: "#FAFAF8" },
   iconButtonHit: { padding: space.sm },
   segmentedWrap: {
     alignSelf: "center",
@@ -152,7 +161,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.lg,
     alignSelf: "center",
   },
-  controlButton: { alignItems: "center", justifyContent: "center" },
+  controlButton: { width: "100%", height: "100%", alignItems: "center", justifyContent: "center" },
   shutterOuter: {
     width: 76,
     height: 76,

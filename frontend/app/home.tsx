@@ -51,12 +51,12 @@ export default function Home() {
           justifyContent: "space-between",
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 1 }}>
-          <Logo size={34} primaryColor={colors.brandPrimary} accentColor={colors.accentMint} />
-          <Text style={[type("title2"), { color: colors.brandPrimary, marginLeft: -2 }]}>
-            Scan<Text style={{ color: colors.accentMint }}>alyze</Text>
-          </Text>
-        </View>
+        <Logo
+          size={34}
+          primaryColor={colors.brandPrimary}
+          accentColor={colors.accentMint}
+          wordmark={{ fontSize: 22, letterSpacing: -0.5, marginLeft: -2, gap: 1 }}
+        />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <Pressable
             style={{
