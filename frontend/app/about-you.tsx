@@ -15,7 +15,7 @@
  */
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
@@ -45,6 +45,35 @@ const ACTIVITY_LEVELS: { id: string; labelKey: TranslationKey; hintKey: Translat
   { id: "very", labelKey: "activityVery", hintKey: "activityVeryHint" },
 ];
 
+// Profile persists metric only (heightCm/currentWeightKg/targetWeightKg — the field names
+// themselves are the backend contract). Unit switching only changes what's displayed; these
+// convert between the display unit and that canonical metric value.
+const KG_PER_LB = 0.45359237;
+const CM_PER_IN = 2.54;
+
+function kgToLbs(kg: string): string {
+  const n = parseFloat(kg);
+  return Number.isFinite(n) ? String(Math.round(n / KG_PER_LB)) : "";
+}
+function lbsToKg(lbs: string): string {
+  const n = parseFloat(lbs);
+  return Number.isFinite(n) ? String(Math.round(n * KG_PER_LB)) : "";
+}
+function cmToFtIn(cm: string): { ft: string; inches: string } {
+  const n = parseFloat(cm);
+  if (!Number.isFinite(n)) return { ft: "", inches: "" };
+  const totalInches = n / CM_PER_IN;
+  const ft = Math.floor(totalInches / 12);
+  const inches = Math.round(totalInches - ft * 12);
+  return { ft: String(ft), inches: String(inches) };
+}
+function ftInToCm(ft: string, inches: string): string {
+  const f = parseFloat(ft) || 0;
+  const i = parseFloat(inches) || 0;
+  if (!f && !i) return "";
+  return String(Math.round((f * 12 + i) * CM_PER_IN));
+}
+
 export default function AboutYou() {
   const { t } = useLanguage();
   const { colors } = useAppearance();
@@ -54,12 +83,38 @@ export default function AboutYou() {
 
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
-  const [height, setHeight] = useState("");
-  const [currentWeight, setCurrentWeight] = useState("");
-  const [targetWeight, setTargetWeight] = useState("");
+  const [height, setHeight] = useState(""); // cm — used when heightUnit === "cm"
+  const [heightFt, setHeightFt] = useState(""); // used when heightUnit === "ft_in"
+  const [heightIn, setHeightIn] = useState("");
+  const [heightUnit, setHeightUnit] = useState<"cm" | "ft_in">("cm");
+  const [currentWeight, setCurrentWeight] = useState(""); // displayed in weightUnit
+  const [targetWeight, setTargetWeight] = useState(""); // displayed in weightUnit
+  const [weightUnit, setWeightUnit] = useState<"kg" | "lbs">("kg");
   const [activityLevel, setActivityLevel] = useState("");
   const [genderSheetOpen, setGenderSheetOpen] = useState(false);
   const [activitySheetOpen, setActivitySheetOpen] = useState(false);
+
+  function handleHeightUnitChange(next: string) {
+    const nextUnit = next === "cm" ? "cm" : "ft_in";
+    if (nextUnit === heightUnit) return;
+    if (nextUnit === "ft_in") {
+      const { ft, inches } = cmToFtIn(height);
+      setHeightFt(ft);
+      setHeightIn(inches);
+    } else {
+      setHeight(ftInToCm(heightFt, heightIn));
+    }
+    setHeightUnit(nextUnit);
+  }
+
+  function handleWeightUnitChange(next: string) {
+    const nextUnit = next === "kg" ? "kg" : "lbs";
+    if (nextUnit === weightUnit) return;
+    const convert = nextUnit === "lbs" ? kgToLbs : lbsToKg;
+    setCurrentWeight((v) => (v ? convert(v) : v));
+    setTargetWeight((v) => (v ? convert(v) : v));
+    setWeightUnit(nextUnit);
+  }
 
   // ดึงค่าที่เคยกรอกไว้กลับมาแสดง ไม่งั้นเข้าหน้านี้ซ้ำแล้วช่องจะว่างเปล่าเหมือนไม่เคยบันทึก
   useEffect(() => {
@@ -78,9 +133,9 @@ export default function AboutYou() {
       await saveProfile({
         age,
         gender,
-        heightCm: height,
-        currentWeightKg: currentWeight,
-        targetWeightKg: targetWeight,
+        heightCm: heightUnit === "cm" ? height : ftInToCm(heightFt, heightIn),
+        currentWeightKg: weightUnit === "kg" ? currentWeight : lbsToKg(currentWeight),
+        targetWeightKg: weightUnit === "kg" ? targetWeight : lbsToKg(targetWeight),
         activityLevel,
       });
     } catch (err) {
@@ -130,15 +185,38 @@ export default function AboutYou() {
         </View>
 
         <MeasurementCard label={t("height")} style={{ marginTop: space.md }}>
-          <UnitField value={height} onChange={setHeight} unit="cm" placeholder="170" />
+          <HeightField
+            unit={heightUnit}
+            onUnitChange={handleHeightUnitChange}
+            cm={height}
+            onCmChange={setHeight}
+            ft={heightFt}
+            inches={heightIn}
+            onFtChange={setHeightFt}
+            onInChange={setHeightIn}
+          />
         </MeasurementCard>
 
         <MeasurementCard label={t("currentWeight")} style={{ marginTop: space.sm }}>
-          <UnitField value={currentWeight} onChange={setCurrentWeight} unit="kg" placeholder="72" />
+          <UnitField
+            value={currentWeight}
+            onChange={setCurrentWeight}
+            unit={weightUnit}
+            units={["kg", "lbs"]}
+            onUnitChange={handleWeightUnitChange}
+            placeholder="72"
+          />
         </MeasurementCard>
 
         <MeasurementCard label={t("targetWeight")} style={{ marginTop: space.sm }}>
-          <UnitField value={targetWeight} onChange={setTargetWeight} unit="kg" placeholder="65" />
+          <UnitField
+            value={targetWeight}
+            onChange={setTargetWeight}
+            unit={weightUnit}
+            units={["kg", "lbs"]}
+            onUnitChange={handleWeightUnitChange}
+            placeholder="65"
+          />
         </MeasurementCard>
 
         <Text style={[type("footnote", "600"), { color: colors.text2, marginTop: space.md, marginBottom: 6 }]}>
@@ -222,6 +300,125 @@ function MeasurementCard({
     >
       <Text style={[type("subhead", "600"), { color: colors.text1, marginBottom: space.sm }]}>{label}</Text>
       {children}
+    </View>
+  );
+}
+
+/**
+ * Height's unit switch isn't a simple label swap like weight's kg/lbs — "ft-in" is a
+ * compound value (feet AND inches), so switching to it swaps the single cm UnitField for
+ * two short inputs sharing the row, with the same 76pt picker column (now "ft/in") at the
+ * end so the switcher stays in the same place regardless of which unit is active.
+ */
+function HeightField({
+  unit,
+  onUnitChange,
+  cm,
+  onCmChange,
+  ft,
+  inches,
+  onFtChange,
+  onInChange,
+}: {
+  unit: "cm" | "ft_in";
+  onUnitChange: (next: string) => void;
+  cm: string;
+  onCmChange: (next: string) => void;
+  ft: string;
+  inches: string;
+  onFtChange: (next: string) => void;
+  onInChange: (next: string) => void;
+}) {
+  const { colors } = useAppearance();
+  const type = useType();
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  if (unit === "cm") {
+    return <UnitField value={cm} onChange={onCmChange} unit="cm" units={["cm", "ft/in"]} onUnitChange={onUnitChange} placeholder="170" />;
+  }
+
+  return (
+    <>
+      <View style={{ flexDirection: "row", gap: space.sm, alignItems: "stretch" }}>
+        <CompactUnitInput value={ft} onChange={onFtChange} suffix="ft" placeholder="5" />
+        <CompactUnitInput value={inches} onChange={onInChange} suffix="in" placeholder="7" />
+        <Pressable
+          onPress={() => setPickerOpen(true)}
+          accessibilityRole="button"
+          style={{
+            width: 76,
+            height: 48,
+            borderRadius: radius.input,
+            backgroundColor: colors.surface2,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingLeft: 12,
+            paddingRight: 10,
+          }}
+        >
+          <Text style={[type("subhead", "600"), { color: colors.text1 }]}>ft/in</Text>
+          <Icon name="chevron.down" size={16} color={colors.text3} />
+        </Pressable>
+      </View>
+
+      <Sheet visible={pickerOpen} onDismiss={() => setPickerOpen(false)}>
+        {["cm", "ft/in"].map((u) => (
+          <ListRow
+            key={u}
+            title={u}
+            onPress={() => {
+              onUnitChange(u);
+              setPickerOpen(false);
+            }}
+            trailing={u === "ft/in" ? <Icon name="checkmark" size={18} color={colors.brandPrimary} /> : undefined}
+          />
+        ))}
+      </Sheet>
+    </>
+  );
+}
+
+function CompactUnitInput({
+  value,
+  onChange,
+  suffix,
+  placeholder,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  suffix: string;
+  placeholder: string;
+}) {
+  const { colors } = useAppearance();
+  const type = useType();
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        height: 48,
+        borderRadius: radius.input,
+        backgroundColor: colors.surface1,
+        borderWidth: focused ? 2 : 1,
+        borderColor: focused ? colors.brandPrimary : colors.hairline,
+        paddingHorizontal: space.md,
+      }}
+    >
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={colors.text3}
+        keyboardType="numeric"
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[type("body"), { flex: 1, color: colors.text1, padding: 0 }]}
+      />
+      <Text style={[type("footnote", "600"), { color: colors.text3 }]}>{suffix}</Text>
     </View>
   );
 }
