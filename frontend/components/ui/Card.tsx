@@ -7,7 +7,7 @@
  * inset ก็อีกแบบ) บูลีนตัวเดียวไม่พอ เลยขยายเป็น `variant` แทน ยังคุม 3 แบบเดิมครบตามที่ระบุไว้
  */
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, layout, radius } from "@/lib/theme/tokens";
@@ -25,6 +25,10 @@ export interface CardProps {
   /** Selection affordance for tile grids (e.g. HANDOFF §4 screen 04's "selected" state) —
    * same visual language as Chip's selected state: brandBorder ring over whatever variant fill. */
   selected?: boolean;
+  /** Escape hatch for layout overrides callers need (e.g. flex:1 so a row of cards stretches
+   * to equal height — RN's flex-wrap doesn't equalize cross-axis size across wrapped lines
+   * the way CSS grid/flexbox does, so equal-height tile grids need an explicit stretch). */
+  style?: StyleProp<ViewStyle>;
 }
 
 export function Card({
@@ -34,6 +38,7 @@ export function Card({
   onPress,
   loading,
   selected,
+  style,
 }: CardProps) {
   const { colors } = useAppearance();
 
@@ -59,6 +64,7 @@ export function Card({
       borderColor: selected ? colors.brandBorder : colors.hairline,
     },
     variant === "default" ? elevation.E1.rn : null,
+    style,
   ];
 
   if (!onPress) {

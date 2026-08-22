@@ -87,7 +87,7 @@ export default function AboutYou() {
       // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
       console.warn("[about-you] บันทึกข้อมูลไม่สำเร็จ", err);
     }
-    router.push("/health-goal");
+    router.push("/health-concerns");
   }
 
   const genderLabel = GENDERS.find((g) => g.id === gender)?.labelKey;
@@ -100,7 +100,7 @@ export default function AboutYou() {
         title=""
         transparent
         back={() => router.back()}
-        trailing={<Button title={t("skip")} variant="text" onPress={() => router.push("/health-goal")} />}
+        trailing={<Button title={t("skip")} variant="text" onPress={() => router.push("/health-concerns")} />}
       />
 
       <ScrollView

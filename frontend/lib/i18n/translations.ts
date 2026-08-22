@@ -13,7 +13,6 @@
 
 export const en = {
   // หน้าแรก
-  tagline: "Scan smarter. Eat better.",
   joinForFree: "Join for free",
   login: "Login",
 
@@ -139,7 +138,6 @@ export const en = {
 export type TranslationKey = keyof typeof en;
 
 export const th: Record<TranslationKey, string> = {
-  tagline: "สแกนก่อน กินอย่างมั่นใจ",
   joinForFree: "สมัครฟรี",
   login: "เข้าสู่ระบบ",
 

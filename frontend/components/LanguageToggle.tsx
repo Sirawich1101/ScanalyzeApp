@@ -1,5 +1,5 @@
 /**
- * ปุ่มสลับภาษา ไทย ⇄ อังกฤษ
+ * ปุ่มเลือกภาษา ไทย ⇄ อังกฤษ
  *
  * มี 2 แบบ:
  *   full    — แสดงชื่อภาษาเต็ม ใช้ที่ล่างสุดของหน้าแรก (ตาม mockup) — HANDOFF §4 "language control 44h"
@@ -10,50 +10,89 @@
  *
  * ใช้ theme tokens ของ v2 (ไม่ใช่สีตรงๆ ของ v1 เดิม) — ไอคอน globe แทน "◍" เดิม
  * ใช้ Icon("globe") ตาม HANDOFF §6: "Language | globe"
+ *
+ * กดแล้วเปิด picker (Sheet + รายชื่อภาษา) ไม่ใช่สลับภาษาทันที — chevron-down ใน mockup
+ * สื่อว่าเป็น dropdown ไม่ใช่ toggle 2 ทาง (แก้ตรงนี้ที่เดียว กันบั๊กเดิมไม่ให้ย้อนกลับมาที่จอไหน
+ * ที่ใช้ component นี้).
  */
+import { useState } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 
 import { Icon } from "@/components/ui/Icon";
-import { useLanguage } from "@/lib/i18n";
+import { ListRow } from "@/components/ui/ListRow";
+import { Sheet } from "@/components/ui/Sheet";
+import { useLanguage, type Language } from "@/lib/i18n";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
-import { a11y, radius, space } from "@/lib/theme/tokens";
+import { radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
 
 interface Props {
   variant?: "full" | "compact";
 }
 
+const LANGUAGES: { id: Language; labelEn: string; labelTh: string }[] = [
+  { id: "en", labelEn: "English", labelTh: "English" },
+  { id: "th", labelEn: "ไทย", labelTh: "ไทย" },
+];
+
 export function LanguageToggle({ variant = "full" }: Props) {
-  const { language, t, toggleLanguage } = useLanguage();
+  const { language, t, setLanguage } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const label = variant === "full" ? t("languageName") : language.toUpperCase();
-  const iconSize = variant === "full" ? 18 : 14;
 
   return (
-    <Pressable
-      onPress={toggleLanguage}
-      style={[
-        styles.base,
-        variant === "full" ? styles.full : styles.compact,
-        {
-          minHeight: a11y.minTapTarget,
-          borderRadius: radius.pill,
-          borderColor: colors.hairline,
-          backgroundColor: variant === "full" ? "transparent" : colors.surface1,
-        },
-      ]}
-      hitSlop={10}
-      accessibilityRole="button"
-      // บอก screen reader ว่ากดแล้วจะเกิดอะไร ไม่ใช่แค่อ่านชื่อภาษาปัจจุบัน
-      accessibilityLabel={language === "th" ? "เปลี่ยนเป็นภาษาอังกฤษ" : "Switch to Thai"}
-    >
-      <Text style={[variant === "full" ? type("subhead") : type("caption"), { color: colors.text2 }]}>
-        {label}
-      </Text>
-      <Icon name="globe" size={iconSize} color={colors.text2} />
-    </Pressable>
+    <>
+      <Pressable
+        onPress={() => setPickerOpen(true)}
+        style={[
+          styles.base,
+          variant === "full" ? styles.full : styles.compact,
+          {
+            borderRadius: radius.pill,
+            borderWidth: 1,
+            borderColor: colors.hairline,
+            backgroundColor: colors.surface1,
+          },
+        ]}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={language === "th" ? "เลือกภาษา ตอนนี้คือภาษาไทย" : "Choose language, currently English"}
+      >
+        {variant === "full" ? (
+          <>
+            {/* reskin: globe(19,t2) → label(600 15/20,t1) → chevron-down(15,t3) — pill reads
+                "current language, tap to change", not the other way round */}
+            <Icon name="globe" size={19} color={colors.text2} />
+            <Text style={[type("subhead", "600"), { color: colors.text1 }]}>{label}</Text>
+            <Icon name="chevron.down" size={15} color={colors.text3} />
+          </>
+        ) : (
+          <>
+            <Text style={[type("caption"), { color: colors.text2 }]}>{label}</Text>
+            <Icon name="globe" size={14} color={colors.text2} />
+          </>
+        )}
+      </Pressable>
+
+      <Sheet visible={pickerOpen} onDismiss={() => setPickerOpen(false)}>
+        {LANGUAGES.map((option) => (
+          <ListRow
+            key={option.id}
+            title={language === "th" ? option.labelTh : option.labelEn}
+            onPress={() => {
+              setLanguage(option.id);
+              setPickerOpen(false);
+            }}
+            trailing={
+              language === option.id ? <Icon name="checkmark" size={18} color={colors.brandPrimary} /> : undefined
+            }
+          />
+        ))}
+      </Sheet>
+    </>
   );
 }
 
@@ -64,15 +103,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   full: {
-    gap: space.sm,
-    paddingVertical: space.sm,
-    paddingHorizontal: space.md,
-    borderWidth: 0,
+    height: 44,
+    gap: 7,
+    paddingHorizontal: space.lg,
   },
   compact: {
     gap: 5,
     paddingVertical: space.xs,
     paddingHorizontal: space.sm,
-    borderWidth: 1,
   },
 });

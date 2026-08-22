@@ -43,7 +43,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const systemScheme = useSystemColorScheme();
   const systemAppearance: Appearance = systemScheme === "dark" ? "dark" : "light";
 
-  const [mode, setModeState] = useState<AppearanceMode>("system");
+  // ค่าเริ่มต้นคือ "light" เสมอ ไม่ใช่ "system" — ผู้ใช้ยังไม่มีทางเลือก dark mode เอง
+  // (จะมาเป็นตัวเลือกในหน้าตั้งค่าทีหลัง) จนกว่าจะถึงตอนนั้น ไม่อยากให้เครื่องที่ตั้ง dark
+  // ไว้อยู่แล้วดึงแอปเข้า dark mode โดยที่ผู้ใช้ไม่ได้ตั้งใจเลือก
+  const [mode, setModeState] = useState<AppearanceMode>("light");
 
   // ดึงโหมดที่ผู้ใช้เคยเลือกไว้มาทับค่าเริ่มต้น "system"
   useEffect(() => {

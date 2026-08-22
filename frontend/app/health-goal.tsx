@@ -28,13 +28,27 @@ import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
 
-const GOALS: { id: string; titleKey: TranslationKey; hintKey: TranslationKey; icon: SFSymbol }[] = [
-  { id: "lose_weight", titleKey: "goalLoseWeight", hintKey: "goalLoseWeightHint", icon: "target" },
-  { id: "build_muscle", titleKey: "goalBuildMuscle", hintKey: "goalBuildMuscleHint", icon: "dumbbell" },
-  { id: "maintain_health", titleKey: "goalMaintainHealth", hintKey: "goalMaintainHealthHint", icon: "heart" },
-  { id: "improve_energy", titleKey: "goalImproveEnergy", hintKey: "goalImproveEnergyHint", icon: "bolt" },
-  { id: "better_sleep", titleKey: "goalBetterSleep", hintKey: "goalBetterSleepHint", icon: "moon" },
-  { id: "disease_prevention", titleKey: "goalDiseasePrevention", hintKey: "goalDiseasePreventionHint", icon: "cross.case" },
+// Hues are literal reskin hex values, not design tokens — same pattern as health-concerns.tsx's
+// CONCERN_ROWS: each tile gets its own screen-specific accent color, distinct from brandPrimary.
+const GOALS: { id: string; titleKey: TranslationKey; hintKey: TranslationKey; icon: SFSymbol; hue: string }[] = [
+  { id: "lose_weight", titleKey: "goalLoseWeight", hintKey: "goalLoseWeightHint", icon: "target", hue: "#E5544B" },
+  { id: "build_muscle", titleKey: "goalBuildMuscle", hintKey: "goalBuildMuscleHint", icon: "dumbbell", hue: "#3E7BD8" },
+  { id: "maintain_health", titleKey: "goalMaintainHealth", hintKey: "goalMaintainHealthHint", icon: "heart", hue: "#2FA35B" },
+  { id: "improve_energy", titleKey: "goalImproveEnergy", hintKey: "goalImproveEnergyHint", icon: "bolt", hue: "#B8901A" },
+  { id: "better_sleep", titleKey: "goalBetterSleep", hintKey: "goalBetterSleepHint", icon: "moon", hue: "#6C63C7" },
+  { id: "disease_prevention", titleKey: "goalDiseasePrevention", hintKey: "goalDiseasePreventionHint", icon: "cross.case", hue: "#A8509E" },
+];
+
+// GOALS rendered 2-per-row (not a single flex-wrap grid): RN's Yoga doesn't equalize cross-axis
+// size across wrapped flex lines the way CSS grid/flexbox does, so a flex-wrap grid left two
+// EN tiles at different heights whenever one hint wrapped to 2 lines and its neighbor didn't
+// (Thai happened to wrap uniformly, which is why the bug only showed in English). Explicit rows
+// + Card's flex:1 give each row real cross-axis stretch, so both tiles in a row always match
+// the taller one's height.
+const GOAL_ROWS = [
+  [GOALS[0], GOALS[1]],
+  [GOALS[2], GOALS[3]],
+  [GOALS[4], GOALS[5]],
 ];
 
 export default function HealthGoal() {
@@ -82,20 +96,28 @@ export default function HealthGoal() {
         <View style={[styles.hairline, { backgroundColor: colors.hairline, marginTop: 18, marginBottom: space.xl }]} />
 
         <View style={styles.grid}>
-          {GOALS.map((goal) => {
-            const isSelected = selected.includes(goal.id);
-            return (
-              <View key={goal.id} style={styles.tile}>
-                <Card variant={isSelected ? "brand" : "default"} selected={isSelected} onPress={() => toggleGoal(goal.id)}>
-                  <ListRowIconTile icon={goal.icon} hue={colors.brandPrimary} />
-                  <Text style={[type("headline"), { color: colors.text1, marginTop: space.sm }]}>
-                    {t(goal.titleKey)}
-                  </Text>
-                  <Text style={[type("footnote"), { color: colors.text2, marginTop: 2 }]}>{t(goal.hintKey)}</Text>
-                </Card>
-              </View>
-            );
-          })}
+          {GOAL_ROWS.map((row, i) => (
+            <View key={i} style={styles.gridRow}>
+              {row.map((goal) => {
+                const isSelected = selected.includes(goal.id);
+                return (
+                  <Card
+                    key={goal.id}
+                    style={styles.tile}
+                    variant={isSelected ? "brand" : "default"}
+                    selected={isSelected}
+                    onPress={() => toggleGoal(goal.id)}
+                  >
+                    <ListRowIconTile icon={goal.icon} hue={goal.hue} />
+                    <Text style={[type("headline"), { color: colors.text1, marginTop: space.sm }]}>
+                      {t(goal.titleKey)}
+                    </Text>
+                    <Text style={[type("footnote"), { color: colors.text2, marginTop: 2 }]}>{t(goal.hintKey)}</Text>
+                  </Card>
+                );
+              })}
+            </View>
+          ))}
         </View>
       </ScrollView>
 
@@ -123,7 +145,8 @@ export default function HealthGoal() {
 
 const styles = StyleSheet.create({
   hairline: { height: 1 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
-  tile: { width: "47%" },
+  grid: { gap: space.md },
+  gridRow: { flexDirection: "row", gap: space.md },
+  tile: { flex: 1 },
   stickyBar: { paddingTop: space.md, borderTopWidth: 1 },
 });
