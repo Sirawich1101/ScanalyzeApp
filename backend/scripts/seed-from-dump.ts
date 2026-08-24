@@ -27,8 +27,7 @@ import { pipeline } from "stream/promises";
 import { Readable } from "stream";
 import { tmpdir } from "os";
 import { join } from "path";
-import { normalizeAllergenTags } from "../src/lib/allergens";
-import { Product, NovaGroup, novaGroupToTrafficLight } from "../src/types";
+import { NovaGroup } from "../src/types";
 
 const UA = "Scanalyze/0.1 (student project)";
 const DELTA_INDEX = "https://static.openfoodfacts.org/data/delta/index.txt";
@@ -43,32 +42,63 @@ interface Stats {
   written: number;
 }
 
-/** แปลง 1 บรรทัดใน dump เป็น Product ของเรา — คืน null ถ้าใช้ไม่ได้ */
-function toProduct(raw: any): Product | null {
+/**
+ * แถวที่ตรงกับ schema ใหม่ของ products (migration 004) — ไม่ใช่ `Product` เดิมจาก `../src/types`
+ * (นั่นคือ shape ที่ API คืนให้ frontend, ไม่มี brand/quantity/nutriscore_grade/nutriments ฯลฯ)
+ * เก็บ allergens_tags เป็น tag ดิบของ OFF (en:milk แบบนี้) ไม่แปลงเป็นไทยตอน seed — การแปลงเป็น
+ * ชื่อไทยเกิดตอน "อ่าน" ใน productLookup.ts's searchSupabase() ไม่ใช่ตอนเขียนที่นี่
+ */
+interface OffCatalogRow {
+  barcode: string;
+  nameEn: string | null;
+  nameTh: string | null;
+  brand: string | null;
+  quantity: string | null;
+  nutriscoreGrade: string | null;
+  novaGroup: NovaGroup;
+  ecoscoreGrade: string | null;
+  imageUrl: string | null;
+  ingredientsTextEn: string | null;
+  ingredientsTextTh: string | null;
+  allergensTags: string[];
+  categoriesTags: string[];
+  additivesTags: string[];
+  nutriments: Record<string, unknown> | null;
+}
+
+/** แปลง 1 บรรทัดใน dump เป็นแถว products ของเรา — คืน null ถ้าใช้ไม่ได้ */
+function toProduct(raw: any): OffCatalogRow | null {
   const barcode = raw.code;
   if (!barcode) return null;
 
-  // ไม่มี NOVA group = บอกไม่ได้ว่าแปรรูปแค่ไหน ซึ่งเป็นหัวใจของแอป จึงข้าม
+  // ไม่มี NOVA group = บอกไม่ได้ว่าแปรรูปแค่ไหน ซึ่งเป็นหัวใจของแอป จึงข้าม (เกณฑ์เดิม ไม่เปลี่ยน)
   const novaGroup = raw.nova_group as NovaGroup | null | undefined;
   if (!novaGroup || novaGroup < 1 || novaGroup > 4) return null;
 
+  // ⚠️ fallback ไปใช้ฟิลด์ทั่วไป (product_name/ingredients_text ไม่ระบุภาษา) เฉพาะฝั่ง _th เท่านั้น
+  // ไม่ทำกับ _en — ไฟล์นี้กรอง countries_tags = en:thailand ไว้แล้วก่อนเรียกฟังก์ชันนี้ (ดู main()
+  // ด้านล่าง) จึงพอเดาได้ว่าฟิลด์ทั่วไปของสินค้าตลาดไทยน่าจะเป็นภาษาไทย — เดาแบบเดียวกันกับ _en ไม่ได้
+  // เพราะไม่มีสัญญาณว่าฟิลด์ทั่วไปเป็นอังกฤษ (ยืนยันจากของจริงตอนแก้ productLookup.ts: บาร์โค้ด
+  // 3017620422003 ฟิลด์ทั่วไปเป็นภาษาฝรั่งเศส ทั้งที่ product_name_en มีค่าแยกต่างหากอยู่แล้ว)
   const allergenTags: string[] = raw.allergens_tags ?? [];
-  const ingredientsText: string =
-    raw.ingredients_text_th || raw.ingredients_text || "";
 
   return {
     barcode: String(barcode),
-    name: raw.product_name_th || raw.product_name || "ไม่ทราบชื่อสินค้า",
-    imageUrl: raw.image_url ?? null,
-    ingredients: ingredientsText
-      ? ingredientsText.split(",").map((s) => s.trim()).filter(Boolean)
-      : [],
+    nameEn: raw.product_name_en || null,
+    nameTh: raw.product_name_th || raw.product_name || null,
+    brand: raw.brands || null,
+    quantity: raw.quantity || null,
+    nutriscoreGrade: raw.nutriscore_grade ?? null,
     novaGroup,
-    trafficLight: novaGroupToTrafficLight(novaGroup),
-    allergensInProduct: normalizeAllergenTags(allergenTags),
-    // ว่าง = Open Food Facts ไม่ได้แยกสารก่อภูมิแพ้ไว้ ห้ามตีความว่าไม่มี
-    allergensVerified: allergenTags.length > 0,
-    source: "openfoodfacts",
+    ecoscoreGrade: raw.ecoscore_grade ?? null,
+    imageUrl: raw.image_url ?? null,
+    ingredientsTextEn: raw.ingredients_text_en || null,
+    ingredientsTextTh: raw.ingredients_text_th || raw.ingredients_text || null,
+    // ว่าง = Open Food Facts ไม่ได้แยกสารก่อภูมิแพ้ไว้ ห้ามตีความว่าไม่มี (เกณฑ์เดิม ไม่เปลี่ยน)
+    allergensTags: allergenTags,
+    categoriesTags: raw.categories_tags ?? [],
+    additivesTags: raw.additives_tags ?? [],
+    nutriments: raw.nutriments ?? null,
   };
 }
 
@@ -104,21 +134,37 @@ async function main() {
   }
 
   // โหลด Supabase เฉพาะตอนจะเขียนจริง เพื่อให้ --dry-run รันได้โดยไม่ต้องมี key
-  let saveBatch: ((rows: Product[]) => Promise<void>) | null = null;
+  let saveBatch: ((rows: OffCatalogRow[]) => Promise<void>) | null = null;
   if (!dryRun) {
     const { supabase } = await import("../src/lib/supabase");
+    const syncedAt = new Date().toISOString();
     saveBatch = async (rows) => {
       const { error } = await supabase.from("products").upsert(
         rows.map((p) => ({
           barcode: p.barcode,
-          name: p.name,
-          image_url: p.imageUrl,
-          ingredients: p.ingredients,
+          name_en: p.nameEn,
+          name_th: p.nameTh,
+          brand: p.brand,
+          quantity: p.quantity,
+          nutriscore_grade: p.nutriscoreGrade,
           nova_group: p.novaGroup,
-          traffic_light_color: p.trafficLight,
-          allergens_in_product: p.allergensInProduct,
-          allergens_verified: p.allergensVerified,
-          source: p.source,
+          ecoscore_grade: p.ecoscoreGrade,
+          image_url: p.imageUrl,
+          ingredients_text_en: p.ingredientsTextEn,
+          ingredients_text_th: p.ingredientsTextTh,
+          allergens_tags: p.allergensTags,
+          // source เป็น off_bulk เสมอในไฟล์นี้ (ไม่ใช่ gemini) — ใช้เกณฑ์เดิมของ 001 ตรงๆ:
+          // ต้องมี allergens_tags อย่างน้อย 1 ตัวถึงจะถือว่า "ตรวจแล้ว" (ว่าง = OFF ไม่ได้ระบุไว้
+          // ไม่ใช่ตรวจแล้วไม่พบ) เขียนตรงนี้ ไม่ปล่อยให้ตอนอ่านคำนวณเอาเอง
+          allergens_verified: p.allergensTags.length > 0,
+          categories_tags: p.categoriesTags,
+          additives_tags: p.additivesTags,
+          nutriments: p.nutriments,
+          // ตายตัวเป็น off_bulk เสมอ — สคริปต์นี้คือ path bulk-sync ของ 'off_bulk'/'off_live'
+          // ตามที่ migration 004 กำหนดไว้ (ต่างจาก productLookup.ts's searchOpenFoodFacts ที่
+          // เขียน off_live ตอนค้นสดทีละบาร์โค้ด)
+          source: "off_bulk",
+          off_last_synced_at: syncedAt,
         }))
       );
       if (error) throw error;
@@ -126,7 +172,7 @@ async function main() {
   }
 
   const st: Stats = { scanned: 0, thai: 0, usable: 0, skippedNoNova: 0, allergensVerified: 0, written: 0 };
-  let batch: Product[] = [];
+  let batch: OffCatalogRow[] = [];
 
   const rl = createInterface({
     input: createReadStream(path).pipe(createGunzip()),
@@ -147,7 +193,7 @@ async function main() {
     if (!product) { st.skippedNoNova++; continue; }
 
     st.usable++;
-    if (product.allergensVerified) st.allergensVerified++;
+    if (product.allergensTags.length > 0) st.allergensVerified++;
 
     if (saveBatch) {
       batch.push(product);

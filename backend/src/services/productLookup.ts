@@ -1,9 +1,38 @@
 import { supabase } from "../lib/supabase";
 import { normalizeAllergenTags } from "../lib/allergens";
-import { Product, novaGroupToTrafficLight } from "../types";
+import { Product, NovaGroup, novaGroupToTrafficLight } from "../types";
+
+/**
+ * ฟิลด์เพิ่มเติมของ schema ใหม่ (migration 004) ที่ `Product` ภายนอกไม่มี — API contract
+ * (docs/API_CONTRACT.md) ไม่เปลี่ยน จึงไม่ใส่ฟิลด์พวกนี้เข้าไปใน `Product` ตรงๆ
+ *
+ * แทนที่จะนั้น ทั้ง `searchOpenFoodFacts` (ครบทุกฟิลด์) และ `searchSupabase` (เฉพาะ
+ * additivesTags/nutriments — ดูคอมเมนต์ในฟังก์ชันนั้นว่าทำไมแค่ 2 ตัวนี้) คืน object เดียวที่มีทั้ง
+ * `Product` และฟิลด์กลุ่มนี้ติดมาด้วย (ประกาศ type เป็น `Product & Partial<OffCatalogFields>`)
+ * แล้วปล่อยให้ไหลผ่าน scan.ts ไปถึง `saveToSupabase` หรือ `buildUpfExplainer`/`buildKeyNotes`
+ * เป็น object เดียวกัน — scan.ts เห็นแค่ `Product` (ไม่รู้จักฟิลด์พวกนี้เลย และไม่ต้องรู้จัก) แต่โค้ด
+ * ที่อ่านฟิลด์เพิ่มได้เพราะเป็น object จริงตัวเดียวกันที่ลอยผ่านมา วิธีนี้ทำให้ไม่ต้องแก้ scan.ts
+ * เลยแม้แต่บรรทัดเดียว ในขณะที่ยังเก็บ/คืนข้อมูลดิบของ OFF ได้ครบตาม schema ใหม่
+ */
+interface OffCatalogFields {
+  nameEn: string | null;
+  nameTh: string | null;
+  brand: string | null;
+  quantity: string | null;
+  nutriscoreGrade: string | null;
+  ecoscoreGrade: string | null;
+  ingredientsTextEn: string | null;
+  ingredientsTextTh: string | null;
+  allergensTags: string[];
+  categoriesTags: string[];
+  additivesTags: string[];
+  nutriments: Record<string, unknown> | null;
+}
 
 // Layer 1: ค้นใน Supabase ก่อน (ข้อมูลที่เคยบันทึกไว้แล้ว)
-export async function searchSupabase(barcode: string): Promise<Product | null> {
+export async function searchSupabase(
+  barcode: string
+): Promise<(Product & Partial<OffCatalogFields>) | null> {
   const { data, error } = await supabase
     .from("products")
     .select("*")
@@ -13,21 +42,49 @@ export async function searchSupabase(barcode: string): Promise<Product | null> {
   if (error) throw error;
   if (!data) return null;
 
+  // schema ใหม่ไม่มีคอลัมน์ traffic_light_color อีกต่อไป (migration 004) — คำนวณสดจาก nova_group
+  // แทน ด้วยสูตรเดิมเป๊ะจากตอนที่ยังอ่านค่าที่ stored ไว้
+  //
+  // nova_group เป็น nullable ใน schema ใหม่ (ของเดิม not null) แต่โค้ดที่เขียนแถวนี้จริง
+  // (searchOpenFoodFacts, seed-from-dump.ts) ไม่เคยเขียนค่า null ลงไปเลย — default เป็น 4
+  // ที่นี่ไว้เผื่อแถวที่มาจากที่อื่นในอนาคตเท่านั้น ไม่ใช่ path ที่คาดว่าจะเกิดขึ้นจริงตอนนี้
+  const novaGroup = (data.nova_group ?? 4) as NovaGroup;
+  const ingredientsText: string = data.ingredients_text_th || data.ingredients_text_en || "";
+  const allergenTags: string[] = data.allergens_tags ?? [];
+
   return {
     barcode: data.barcode,
-    name: data.name,
+    name: data.name_th || data.name_en || "ไม่ทราบชื่อสินค้า",
     imageUrl: data.image_url,
-    ingredients: data.ingredients ?? [],
-    novaGroup: data.nova_group,
-    trafficLight: data.traffic_light_color,
-    allergensInProduct: data.allergens_in_product ?? [],
-    allergensVerified: data.allergens_verified ?? false,
+    ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
+    novaGroup,
+    trafficLight: novaGroupToTrafficLight(novaGroup),
+    // allergens_tags แถวที่มาจาก Gemini เป็นชื่อไทยตรงๆ ไม่ใช่ tag แบบ en:xxx ของ OFF (ดูหมายเหตุ
+    // ใน saveToSupabase ด้านล่าง) — normalizeAllergenTags รับได้ทั้ง 2 แบบ เพราะถ้า tag ไม่ตรง
+    // รูปแบบ en:xxx มันจะคืนค่าเดิมกลับมาเฉยๆ ไม่ throw ไม่ตัดข้อความทิ้ง
+    allergensInProduct: normalizeAllergenTags(allergenTags),
+    // อ่านค่าที่ "เขียนไว้ตรงๆ" ตอน saveToSupabase()/seed-from-dump.ts เท่านั้น — ไม่คำนวณจาก
+    // allergens_tags.length ที่นี่อีกแล้ว (เคยทำแบบนั้นแล้วผิดสำหรับแถวจาก Gemini: ว่างของ Gemini
+    // แปลว่า "ตรวจแล้วไม่พบจริง" แต่ว่างของ OFF แปลว่า "ไม่ได้ตรวจ" คำนวณจากความยาวอย่างเดียว
+    // แยกสองเคสนี้ไม่ได้ ต้องให้ตัวเขียนเป็นคนบอกมาตรงๆ)
+    allergensVerified: Boolean(data.allergens_verified),
     source: "supabase",
+
+    // เพิ่มมาให้ scan.ts's cache-hit path ได้ upfExplainer/keyNotes คุณภาพเท่ากับที่มาจาก
+    // searchOpenFoodFacts สดๆ — ก่อนหน้านี้แถวจาก cache ไม่มี 2 ฟิลด์นี้เลย ทำให้ upfExplainer
+    // เป็น template เปล่าๆ (ไม่มีรายชื่อวัตถุเจือปนอาหาร) และ keyNotes เป็น [] เสมอ ทั้งที่ข้อมูลมีอยู่
+    // ในตารางจริงแล้ว (เขียนไว้ตอน saveToSupabase()/seed-from-dump.ts เขียนแถวนี้ตั้งแต่แรก) — ไม่ใส่
+    // ฟิลด์อื่นของ OffCatalogFields เพิ่ม (name_en/brand/nutriscore_grade ฯลฯ) เพราะไม่มีอะไรต้องใช้
+    // ตอนนี้ ใส่เท่าที่จำเป็นจริงเท่านั้น
+    additivesTags: data.additives_tags ?? [],
+    nutriments: data.nutriments ?? null,
   };
 }
 
 // Layer 2: ถ้าไม่เจอใน Supabase ไปค้น Open Food Facts (ฟรี, มีสินค้าไทย)
-export async function searchOpenFoodFacts(barcode: string): Promise<Product | null> {
+export async function searchOpenFoodFacts(
+  barcode: string
+): Promise<(Product & Partial<OffCatalogFields>) | null> {
   const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json`);
   if (!res.ok) return null;
 
@@ -35,38 +92,97 @@ export async function searchOpenFoodFacts(barcode: string): Promise<Product | nu
   if (json.status !== 1 || !json.product) return null;
 
   const p = json.product;
-  const novaGroup = (p.nova_group ?? 4) as 1 | 2 | 3 | 4;
+  const novaGroup = (p.nova_group ?? 4) as NovaGroup;
   const allergenTags: string[] = p.allergens_tags ?? [];
 
   // Open Food Facts ไม่ได้แยกสารก่อภูมิแพ้จากฉลากไทยให้เกือบทุกครั้ง
   // ถ้า tags ว่าง ต้องถือว่า "ไม่ทราบ" ไม่ใช่ "ไม่มี" (ดู docs/PROJECT_STATE.md)
   const allergensVerified = allergenTags.length > 0;
 
+  // ⚠️ ไม่ fallback ไปใช้ p.product_name/p.ingredients_text (ฟิลด์ทั่วไปไม่ระบุภาษา) เข้า
+  // name_en/ingredients_text_en เหมือนที่ scripts/seed-from-dump.ts ทำกับ _th — ยืนยันจาก
+  // ของจริงแล้วว่าฟิลด์ทั่วไปไม่ได้แปลว่าเป็นภาษาอังกฤษเสมอไป (ทดสอบ barcode 3017620422003,
+  // Nutella: product_name ทั่วไป/ingredients_text ทั่วไปเป็นภาษาฝรั่งเศส ทั้งที่ product_name_en
+  // มีค่าถูกต้องอยู่แล้วแยกต่างหาก) เส้นทางนี้รับบาร์โค้ดอะไรก็ได้จากผู้ใช้จริง ไม่ได้กรอง
+  // countries_tags=thailand เหมือน seed script จึงเดาภาษาของฟิลด์ทั่วไปไม่ได้เลย
+  // ยอมให้ name_en/ingredients_text_en เป็น null บ่อยกว่า ดีกว่าใส่ภาษาผิดเข้าไปแบบมั่นใจผิดๆ
+  const nameTh: string | null = p.product_name_th || null;
+  const nameEn: string | null = p.product_name_en || null;
+  const ingredientsTextTh: string | null = p.ingredients_text_th || null;
+  const ingredientsTextEn: string | null = p.ingredients_text_en || null;
+  const ingredientsText = ingredientsTextTh || ingredientsTextEn || "";
+
   return {
     barcode,
-    name: p.product_name || "ไม่ทราบชื่อสินค้า",
+    name: nameTh || nameEn || "ไม่ทราบชื่อสินค้า",
     imageUrl: p.image_url ?? null,
-    ingredients: p.ingredients_text ? p.ingredients_text.split(",").map((s: string) => s.trim()) : [],
+    ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
     novaGroup,
     trafficLight: novaGroupToTrafficLight(novaGroup),
     allergensInProduct: normalizeAllergenTags(allergenTags),
     allergensVerified,
     source: "openfoodfacts",
+
+    // ฟิลด์ของ schema ใหม่ที่ Product เดิมไม่มี — ดูคอมเมนต์ที่ OffCatalogFields ด้านบน
+    nameEn,
+    nameTh,
+    brand: p.brands || null,
+    quantity: p.quantity || null,
+    nutriscoreGrade: p.nutriscore_grade ?? null,
+    ecoscoreGrade: p.ecoscore_grade ?? null,
+    ingredientsTextEn,
+    ingredientsTextTh,
+    allergensTags: allergenTags,
+    categoriesTags: p.categories_tags ?? [],
+    additivesTags: p.additives_tags ?? [],
+    nutriments: p.nutriments ?? null,
   };
 }
 
-// เมื่อเจอจาก Open Food Facts ให้แอบเซฟกลับเข้า Supabase เพื่อให้คนถัดไปได้ผลทันที
-export async function saveToSupabase(product: Product): Promise<void> {
+// เมื่อเจอจาก Open Food Facts หรือ Gemini ให้แอบเซฟกลับเข้า Supabase เพื่อให้คนถัดไปได้ผลทันที
+//
+// รับ `Product & Partial<OffCatalogFields>` — เรียกจาก scan.ts ด้วยของที่ได้จาก
+// searchOpenFoodFacts (มีฟิลด์ครบ) หรือจาก analyzeLabel.ts ด้วย object ที่มีแค่ฟิลด์ของ Product
+// เฉยๆ (ฟิลด์ส่วนเกินเป็น undefined ทั้งหมด — ใช้ได้เพราะทุกฟิลด์ใน OffCatalogFields เป็น optional)
+export async function saveToSupabase(product: Product & Partial<OffCatalogFields>): Promise<void> {
+  // ⚠️ allergens_tags ตั้งใจเก็บชื่อไทยตรงๆ ตอน source เป็น gemini (ไม่ใช่ tag แบบ en:xxx ของ OFF)
+  // แม้ชื่อคอลัมน์จะสื่อถึงรูปแบบของ OFF ก็ตาม — เหตุผล: ถ้าไม่เก็บอะไรเลย แถวนี้จะถูกอ่านย้อนกลับ
+  // ตอนสแกนบาร์โค้ดเดิมซ้ำ (Layer 1 คือ searchSupabase) แล้วไม่มี tag ให้ normalizeAllergenTags
+  // แปลงเป็นชื่อไทยกลับมาเลย ทั้งที่ Gemini อ่านฉลากจริงแล้วเจอสารก่อภูมิแพ้จริง — ยอมรับ column
+  // ที่มี 2 รูปแบบปนกัน (en:xxx จาก OFF, ชื่อไทยจาก gemini) ดีกว่าเสี่ยงเรื่องนี้ —
+  // normalizeAllergenTags ที่ searchSupabase เรียกอยู่แล้วรองรับทั้ง 2 แบบ (ถ้าไม่ขึ้นต้นด้วย
+  // 2 ตัวอักษร+`:` มันคืนค่าเดิมกลับมาเฉยๆ ไม่ throw ไม่ตัดข้อความทิ้ง)
+  const dbSource = product.source === "gemini" ? "gemini" : "off_live";
+  const allergensTagsToWrite =
+    product.allergensTags ?? (product.source === "gemini" ? product.allergensInProduct : null);
+
+  // allergens_verified ตั้งใจให้ "ตัวเขียน" เป็นคนบอกมาตรงๆ ไม่ใช่คำนวณจากความยาว array ตอนอ่าน
+  // (เคยทำแบบนั้นแล้วผิด — ดูรายละเอียดในคอมเมนต์ของคอลัมน์นี้ที่ migration 004):
+  //   gemini            -> true เสมอ (ตรวจฉลากจริงแล้ว ว่างก็เชื่อถือได้ว่า "ไม่มีจริง")
+  //   off_bulk/off_live -> ต้องมี allergens_tags อย่างน้อย 1 ตัวถึงจะเรียกว่าตรวจแล้ว (เกณฑ์เดิมของ 001)
+  const allergensVerified =
+    product.source === "gemini" ? true : (allergensTagsToWrite ?? []).length > 0;
+
   const { error } = await supabase.from("products").upsert({
     barcode: product.barcode,
-    name: product.name,
-    image_url: product.imageUrl,
-    ingredients: product.ingredients,
+    name_en: product.nameEn ?? null,
+    name_th: product.nameTh ?? (product.source === "gemini" ? product.name : null),
+    brand: product.brand ?? null,
+    quantity: product.quantity ?? null,
+    nutriscore_grade: product.nutriscoreGrade ?? null,
     nova_group: product.novaGroup,
-    traffic_light_color: product.trafficLight,
-    allergens_in_product: product.allergensInProduct,
-    allergens_verified: product.allergensVerified,
-    source: product.source,
+    ecoscore_grade: product.ecoscoreGrade ?? null,
+    image_url: product.imageUrl,
+    ingredients_text_en: product.ingredientsTextEn ?? null,
+    ingredients_text_th:
+      product.ingredientsTextTh ?? (product.source === "gemini" ? product.ingredients.join(", ") : null),
+    allergens_tags: allergensTagsToWrite,
+    allergens_verified: allergensVerified,
+    categories_tags: product.categoriesTags ?? null,
+    additives_tags: product.additivesTags ?? null,
+    nutriments: product.nutriments ?? null,
+    source: dbSource,
+    off_last_synced_at: new Date().toISOString(),
   });
 
   if (error) throw error;

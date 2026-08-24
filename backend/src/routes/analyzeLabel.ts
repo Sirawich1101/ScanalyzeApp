@@ -5,6 +5,7 @@ import { saveToSupabase } from "../services/productLookup";
 import { resolveAllergenCheck } from "../lib/auth";
 import { novaGroupToTrafficLight } from "../types";
 import { buildImagePrompt, parseGeminiResponse } from "../services/geminiPrompt";
+import { buildUpfExplainer, buildKeyNotes } from "../services/productExplainer";
 import { requireEnv } from "../config/env";
 
 export const analyzeLabelRouter = Router();
@@ -50,6 +51,15 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
       allergensVerified
     );
 
+    // novaReason มาจาก Gemini ตรงๆ อยู่แล้ว buildUpfExplainer จึงคืนค่าเดิมกลับมาเฉยๆ (ไม่สร้าง
+    // template ทับ) — ใส่เป็น upfExplainer ด้วยเพื่อให้ response ทั้งสอง endpoint มีชื่อฟิลด์เดียวกัน
+    // ให้ frontend อ่านแบบเดียวกันได้ไม่ว่าผลจะมาจาก /api/scan หรือ /api/analyze-label
+    //
+    // keyNotes เป็น [] เสมอสำหรับ endpoint นี้ — Gemini ไม่เคยให้ nutriments หรือ additives_tags
+    // มาเลย (ดู geminiPrompt.ts's OUTPUT_FORMAT) ไม่ใช่บั๊ก แค่ยังไม่มีข้อมูลให้คำนวณจริง
+    const upfExplainer = buildUpfExplainer({ novaGroup, novaReason: parsed.novaReason });
+    const keyNotes = buildKeyNotes({ nutriments: null, additivesTags: undefined });
+
     const response = {
       ingredients: parsed.ingredients,
       novaGroup,
@@ -61,6 +71,8 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
       myAllergenMatches: allergenCheck.matches,
       confidence: parsed.confidence,
       rawText: parsed.rawText,
+      upfExplainer,
+      keyNotes,
     };
 
     if (barcode) {
