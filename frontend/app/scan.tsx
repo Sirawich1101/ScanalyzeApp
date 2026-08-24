@@ -20,7 +20,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/ui/Button";
 import { ScannerChrome, type ScannerMode } from "@/components/ui/ScannerChrome";
 import { useLanguage } from "@/lib/i18n";
-import { space } from "@/lib/theme/tokens";
+import { radius, space } from "@/lib/theme/tokens";
 
 const VIEWFINDER = { top: 333, left: 46, width: 301, height: 186 };
 
@@ -108,10 +108,14 @@ export default function Scan() {
       </View>
 
       {/* reskin: bottom:196 relative to the 852-tall canvas — below the viewfinder
-          (viewfinder bottom is 333+186=519), not above it as an earlier pass had it. */}
-      <Text style={[styles.hint, { bottom: 196 }]} pointerEvents="none">
-        {t("scanHint")}
-      </Text>
+          (viewfinder bottom is 333+186=519), not above it as an earlier pass had it.
+          Not in the reskin: the dark pill behind the text — plain white text directly on a
+          live feed (rather than the reskin's flat mock backdrop) reads poorly depending on
+          what's behind it, so it gets the standard barcode-scanner-hint pill treatment
+          instead of relying on a text shadow alone. */}
+      <View style={[styles.hintWrap, { bottom: 196 }]} pointerEvents="none">
+        <Text style={styles.hint}>{t("scanHint")}</Text>
+      </View>
 
       <ScannerChrome
         mode={mode}
@@ -169,16 +173,21 @@ const styles = StyleSheet.create({
   cornerTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 22 },
   cornerBL: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 22 },
   cornerBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 22 },
-  hint: {
+  hintWrap: {
     position: "absolute",
     left: 0,
     right: 0,
+    alignItems: "center",
+  },
+  hint: {
     textAlign: "center",
     fontSize: 17,
     fontWeight: "600",
     color: "rgba(255,255,255,0.92)",
-    textShadowColor: "rgba(0,0,0,0.5)",
-    textShadowRadius: 12,
-    textShadowOffset: { width: 0, height: 1 },
+    backgroundColor: "rgba(11,15,14,0.55)",
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    borderRadius: radius.pill,
+    overflow: "hidden",
   },
 });

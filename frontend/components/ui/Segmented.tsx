@@ -34,9 +34,16 @@ export interface SegmentedProps {
    * under numberOfLines=1 instead of letting the pill grow. Set true for that content-sized
    * behaviour. */
   fitContent?: boolean;
+  /** Scanner (09) hosts this inside a GlassSurface over a live camera feed — the default
+   * opaque `surface2` track paints right over the glass behind it, so nothing actually
+   * reads as glass. Set true to make the track transparent (the wrapping GlassSurface's
+   * own blur/tint becomes the only background) and pin the thumb to a fixed white,
+   * matching the reskin's always-white selected pill regardless of app light/dark mode —
+   * same reasoning as ScannerChrome's other hardcoded near-white chrome colors. */
+  glass?: boolean;
 }
 
-export function Segmented({ items, index, onChange, disabled, fitContent }: SegmentedProps) {
+export function Segmented({ items, index, onChange, disabled, fitContent, glass }: SegmentedProps) {
   const { colors } = useAppearance();
   const type = useType();
   const [widths, setWidths] = useState<number[]>(() => items.map(() => 0));
@@ -73,7 +80,8 @@ export function Segmented({ items, index, onChange, disabled, fitContent }: Segm
     <View
       style={[
         styles.track,
-        { backgroundColor: colors.surface2, opacity: disabled ? 0.38 : 1 },
+        { backgroundColor: glass ? "transparent" : colors.surface2, opacity: disabled ? 0.38 : 1 },
+        glass && styles.trackGlass,
         fitContent && { alignSelf: "center" },
       ]}
     >
@@ -82,7 +90,7 @@ export function Segmented({ items, index, onChange, disabled, fitContent }: Segm
         style={[
           styles.thumb,
           thumbStyle,
-          { backgroundColor: colors.surface1 },
+          { backgroundColor: glass ? "#FFFFFF" : colors.surface1 },
           elevation.E2.rn,
         ]}
       />
@@ -128,6 +136,13 @@ const styles = StyleSheet.create({
     // ไม่มีบรรทัดนี้ track จะหดตามเนื้อหา (shrink-to-fit) แทนที่จะยืดเต็มพื้นที่ที่ parent ให้
     // เจอจริงตอนทดสอบ: ป้าย "Barcode" ถูกตัดเหลือ "Barco…" เพราะ track กว้างแค่ ~118px
     alignSelf: "stretch",
+  },
+  // Reskin's glass capsule has an inset top highlight (`inset 0 1px 0 rgba(255,255,255,.14)`)
+  // — RN has no inset-shadow primitive, so a thin full-perimeter border stands in for it,
+  // same class of approximation as scan.tsx's flat-band spotlight scrim.
+  trackGlass: {
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
   },
   thumb: {
     position: "absolute",

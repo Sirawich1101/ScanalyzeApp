@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useLanguage } from "@/lib/i18n";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
-import { space } from "@/lib/theme/tokens";
+import { radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
 import { GlassSurface } from "@/lib/theme/GlassSurface";
 
@@ -60,9 +60,38 @@ export function ScannerChrome({
     // reskin: every top control starts at 59pt, below the Dynamic Island (Defect 3) — insets.top
     // gives that same clearance instead of the glass row rendering flush under the status bar.
     <View style={[styles.overlay, { paddingTop: insets.top }]} pointerEvents="box-none">
-      {/* topRow + segmented sit together near the top (reskin: only 12pt apart) — a single
-          space-between group, not 3, so segmented doesn't drift to the screen's vertical
-          centre the way an even 3-way space-between would place it. */}
+      {/* Not in the reskin — its mockup was tested against a flat dark backdrop, never a real
+          camera feed. Live video adds far more visual noise than that backdrop, so the glass
+          chrome needs its own scrim to stay legible; this is the one deliberate deviation from
+          strict reskin-matching on this screen. Painted first so topRow/segmented render on
+          top of it in the normal sibling paint order. */}
+      <GradientScrim
+        pos="top"
+        height={insets.top + 190}
+        stops={[
+          { at: 0, alpha: 0.4 },
+          { at: 1, alpha: 0 },
+        ]}
+      />
+      {/* reskin: bottom:196 zone, `linear-gradient(to bottom, rgba(11,15,14,0), rgba(11,15,14,.72) 40%)`
+          — deferred in the Group 3 pass (would've needed a new native dependency + rebuild for
+          just this one gradient); rebuilt here as flat bands instead, same workaround as the
+          spotlight scrim in scan.tsx, so it lands without a dev-client rebuild. */}
+      <GradientScrim
+        pos="bottom"
+        height={172}
+        stops={[
+          { at: 0, alpha: 0 },
+          { at: 0.4, alpha: 0.72 },
+          { at: 1, alpha: 0.72 },
+        ]}
+      />
+
+      {/* topRow + segmented sit together near the top — a single space-between group, not 3,
+          so segmented doesn't drift to the screen's vertical centre the way an even 3-way
+          space-between would place it. Gap bumped from the reskin's measured 12pt to space.lg
+          (16pt): against a live feed the tighter spacing read as cramped, a deliberate polish
+          deviation like the scrims above, not a fidelity correction. */}
       <View>
         <GlassSurface surface="scannerTopRow" style={styles.topRow}>
           {onClose ? <IconButton icon="xmark" onPress={onClose} /> : <View style={{ width: 24 }} />}
@@ -70,12 +99,17 @@ export function ScannerChrome({
           <IconButton icon={torch ? "bolt" : "bolt.slash"} onPress={onTorchToggle} />
         </GlassSurface>
 
-        <GlassSurface surface="scannerSegmented" style={[styles.segmentedWrap, { marginTop: space.md }]}>
+        {/* No outer padding here — Segmented's own `glass` track already supplies the 4px
+            capsule padding (reskin: 3px). Padding on both this wrapper and the track produced
+            a rectangular glass slab around a smaller rounded cream box, which read as "a hard
+            black outline around a white box" rather than one frosted pill. */}
+        <GlassSurface surface="scannerSegmented" style={[styles.segmentedWrap, { marginTop: space.lg }]}>
           <Segmented
             items={[{ label: t("scanBarcodeMode") }, { label: t("scanAiMealMode") }]}
             index={mode === "barcode" ? 0 : 1}
             onChange={(i) => onModeChange(i === 0 ? "barcode" : "aiMeal")}
             fitContent
+            glass
           />
         </GlassSurface>
       </View>
@@ -91,6 +125,68 @@ export function ScannerChrome({
       </View>
     </View>
   );
+}
+
+/**
+ * RN has no gradient primitive without a native dependency (expo-linear-gradient isn't
+ * installed, and adding it would force a dev-client rebuild instead of a JS-only Metro
+ * reload) — stacks flat translucent slices to approximate a linear fade, same class of
+ * workaround as scan.tsx's box-shadow-spotlight-as-4-bands trick. `stops` is a piecewise
+ * linear alpha curve over the 0–1 height range, evaluated at each band's centre.
+ */
+function GradientScrim({
+  pos,
+  height,
+  stops,
+}: {
+  pos: "top" | "bottom";
+  height: number;
+  stops: { at: number; alpha: number }[];
+}) {
+  const BANDS = 24;
+  const bandHeight = height / BANDS;
+
+  return (
+    <View
+      style={[
+        styles.scrim,
+        pos === "top" ? { top: 0 } : { bottom: 0 },
+        { height },
+      ]}
+      pointerEvents="none"
+    >
+      {Array.from({ length: BANDS }).map((_, i) => {
+        const t = (i + 0.5) / BANDS;
+        const alpha = interpolateStops(stops, t);
+        return (
+          <View
+            key={i}
+            style={{
+              position: "absolute",
+              top: i * bandHeight,
+              left: 0,
+              right: 0,
+              // +1 covers the sub-pixel rounding gap between adjacent bands
+              height: bandHeight + 1,
+              backgroundColor: `rgba(11,15,14,${alpha.toFixed(3)})`,
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+function interpolateStops(stops: { at: number; alpha: number }[], t: number): number {
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i];
+    const b = stops[i + 1];
+    if (t >= a.at && t <= b.at) {
+      const localT = (t - a.at) / (b.at - a.at || 1);
+      return a.alpha + (b.alpha - a.alpha) * localT;
+    }
+  }
+  return stops[stops.length - 1].alpha;
 }
 
 function IconButton({ icon, onPress }: { icon: Parameters<typeof Icon>[0]["name"]; onPress: () => void }) {
@@ -144,14 +240,16 @@ const styles = StyleSheet.create({
   },
   topRowTitle: { flex: 1, textAlign: "center", color: "#FAFAF8" },
   iconButtonHit: { padding: space.sm },
+  scrim: { position: "absolute", left: 0, right: 0 },
   segmentedWrap: {
     alignSelf: "center",
     // Segmented ยืดเต็ม parent เอง (alignSelf:"stretch" ใน Segmented.tsx) แต่ parent ตัวนี้
     // เอง (alignSelf:"center") ก็หดตามเนื้อหาเหมือนกัน ถ้าไม่ให้ minWidth ไว้จะไม่มีที่ให้ยืด
     // เจอจริง: ป้าย "Barcode" ถูกตัดเหลือ "Barco…" เพราะพื้นที่ทั้งก้อนแคบแค่ ~118px
     minWidth: 260,
-    paddingHorizontal: space.xs,
-    paddingVertical: space.xs,
+    // No padding here — Segmented's own `glass` track supplies it (see JSX comment above).
+    borderRadius: radius.pill,
+    overflow: "hidden",
   },
   controlRow: {
     flexDirection: "row",
