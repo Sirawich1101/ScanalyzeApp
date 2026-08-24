@@ -1,8 +1,24 @@
 import { Router } from "express";
 import { searchSupabase, searchOpenFoodFacts, saveToSupabase } from "../services/productLookup";
+import { buildUpfExplainer, buildKeyNotes } from "../services/productExplainer";
 import { resolveAllergenCheck } from "../lib/auth";
+import type { Product } from "../types";
 
 export const scanRouter = Router();
+
+/**
+ * ทั้ง searchSupabase (cache hit) และ searchOpenFoodFacts (ค้นสด) ใน productLookup.ts คืน object
+ * ที่มีฟิลด์ของ OFF ติดมาเพิ่มนอกเหนือจาก Product (additives_tags/nutriments) แต่ตัวแปร `product`
+ * ด้านล่างถูกกำหนด type ไว้แค่ Product | null ตั้งแต่ตอน assign ครั้งแรกจาก searchSupabase — cast
+ * ตรงนี้ไว้อ่านฟิลด์ส่วนเกินอย่าง type-safe โดยไม่ต้องแก้ type export ของ productLookup.ts เลย
+ *
+ * ทั้งสอง path ให้ข้อมูลชุดเดียวกันแล้ว (เดิม cache hit ไม่มี additives_tags/nutriments เลย ทำให้
+ * upfExplainer เป็น template เปล่าและ keyNotes เป็น [] เสมอ — แก้แล้วที่ searchSupabase())
+ */
+type ProductWithOffFields = Product & {
+  additivesTags?: string[];
+  nutriments?: Record<string, unknown> | null;
+};
 
 scanRouter.post("/scan", async (req, res) => {
   const { barcode } = req.body ?? {};
@@ -32,11 +48,27 @@ scanRouter.post("/scan", async (req, res) => {
       product.allergensVerified
     );
 
+    // /api/scan ไม่เคยผ่าน Gemini เลย (นั่นคือ /api/analyze-label) จึงไม่มี novaReason ให้ใช้ตรงๆ
+    // เสมอไปทาง template ของ buildUpfExplainer — additivesTags/nutriments มีทั้งจาก cache hit
+    // และค้นสด ตอนนี้ (ดูคอมเมนต์ที่ ProductWithOffFields ด้านบน)
+    const offFields = product as ProductWithOffFields;
+    const upfExplainer = buildUpfExplainer({
+      novaGroup: product.novaGroup,
+      novaReason: null,
+      additivesTags: offFields.additivesTags,
+    });
+    const keyNotes = buildKeyNotes({
+      nutriments: offFields.nutriments,
+      additivesTags: offFields.additivesTags,
+    });
+
     return res.status(200).json({
       found: true,
       product,
       allergenCheckStatus: allergenCheck.status,
       myAllergenMatches: allergenCheck.matches,
+      upfExplainer,
+      keyNotes,
     });
   } catch (err) {
     console.error("[scan]", err);

@@ -80,7 +80,9 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
     "source": "supabase"
   },
   "allergenCheckStatus": "checked",
-  "myAllergenMatches": ["กลูเตน"]
+  "myAllergenMatches": ["กลูเตน"],
+  "upfExplainer": "สินค้านี้จัดอยู่ใน NOVA 4 (อาหารแปรรูปขั้นสูง) มีส่วนผสมที่ไม่มีใครใช้ทำอาหารที่บ้าน เช่น วัตถุปรุงแต่งรส สารกันเสีย หรืออิมัลซิไฟเออร์ ซึ่งเป็นตัวบ่งชี้ของกระบวนการแปรรูปขั้นสูง พบวัตถุเจือปนอาหารในรายการส่วนผสม: E322, E471",
+  "keyNotes": ["น้ำตาลสูง", "มีอิมัลซิไฟเออร์/สารเพิ่มความคงตัว"]
 }
 ```
 - `trafficLight`: `"green" | "yellow" | "red"`
@@ -89,6 +91,8 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
 - `allergensInProduct`: ชื่อภาษาไทยเสมอ (backend แปลง tag `en:gluten` ของ Open Food Facts เป็น "กลูเตน" ให้แล้ว — ดู `backend/src/lib/allergens.ts`)
 - `allergensVerified`: `false` = แหล่งข้อมูลไม่ได้ระบุสารก่อภูมิแพ้ → `allergensInProduct` ที่ว่าง **ไม่ได้แปลว่าไม่มี**
 - `allergenCheckStatus` / `myAllergenMatches`: อยู่นอก `product` เพราะเป็นข้อมูล "ของผู้ใช้" ไม่ใช่ของสินค้า
+- `upfExplainer` (string): คำอธิบายว่าทำไมสินค้านี้ถึงจัดอยู่ใน NOVA group นี้ — สินค้าจาก `source: "supabase"`/`"openfoodfacts"` ไม่เคยผ่าน Gemini เลย จึงมาจาก **template ตายตัว 4 แบบ (keyed ตาม `novaGroup`)** เติมด้วยรายชื่อ `additives_tags` จริงของสินค้านั้น — ไม่ใช่คำอธิบายที่ AI สร้างเฉพาะสินค้าชิ้นนี้ (ดู `backend/src/services/productExplainer.ts`)
+- `keyNotes` (string[]): โน้ตสั้นๆ (เช่น "น้ำตาลสูง", "มีสารกันเสีย") จากเกณฑ์ UK FSA front-of-pack ต่อ nutriments กับหมวด E-number ของ `additives_tags` — เป็น `[]` เสมอถ้าสินค้าไม่มีข้อมูล nutriments (พบเฉพาะสินค้าที่มาจาก Open Food Facts เท่านั้น)
 
 ### Response — ไม่เจอสินค้า (200)
 ```json
@@ -124,11 +128,15 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
   "myAllergenMatches": ["กลูเตน"],
   "novaReason": "พบวัตถุปรุงแต่งรส INS621 และสารแต่งกลิ่น",
   "confidence": "high",
-  "rawText": "ข้อความที่ AI อ่านได้จากภาพ"
+  "rawText": "ข้อความที่ AI อ่านได้จากภาพ",
+  "upfExplainer": "พบวัตถุปรุงแต่งรส INS621 และสารแต่งกลิ่น",
+  "keyNotes": []
 }
 ```
 - `novaReason`: เหตุผลที่ AI จัดกลุ่มนี้ — เอาไปแสดงให้ผู้ใช้เข้าใจได้ว่าทำไมถึงแดง
 - `confidence`: `"high" | "medium" | "low"` — ถ้า `"low"` **ควรบอกผู้ใช้ให้ถ่ายใหม่ให้ชัดขึ้น** อย่าแสดงผลเหมือนมั่นใจเต็มที่
+- `upfExplainer`: endpoint นี้เท่ากับ `novaReason` เสมอ **เป๊ะๆ ทุกตัวอักษร** — Gemini อธิบายเหตุผลของ NOVA group มาให้อยู่แล้วในตัว จึงใช้ตรงๆ ไม่มี template มาทับ (ต่างจาก `POST /api/scan` ที่ไม่มี `novaReason` ให้ใช้เลย — ดูฟิลด์นี้ในเอกสารของ endpoint นั้นด้านบน) ใส่ไว้เพื่อให้ frontend อ่านฟิลด์เดียวกัน (`upfExplainer`) ได้ไม่ว่าผลจะมาจาก endpoint ไหน
+- `keyNotes`: เป็น `[]` เสมอสำหรับ endpoint นี้ — Gemini ไม่เคยให้ตัวเลขโภชนาการ (nutriments) หรือ `additives_tags` กลับมา (อ่านฉลากได้แค่ ingredients/NOVA/allergens/confidence) จึงไม่มีข้อมูลให้คำนวณโน้ตแบบเดียวกับ `POST /api/scan`
 
 ### Error (4xx/5xx)
 ```json
@@ -166,6 +174,9 @@ interface ScanResponse {
   allergenCheckStatus?: AllergenCheckStatus;
   myAllergenMatches?: string[] | null;  // null = ตรวจไม่ได้ ห้ามแสดงว่าปลอดภัย
   message?: string;
+  // มีเฉพาะตอน found: true — ดูคำอธิบายเต็มที่หัวข้อ 1 ด้านบน
+  upfExplainer?: string;
+  keyNotes?: string[];
 }
 
 interface AnalyzeLabelResponse {
@@ -179,6 +190,8 @@ interface AnalyzeLabelResponse {
   myAllergenMatches: string[] | null;
   confidence: "high" | "medium" | "low";
   rawText: string;
+  upfExplainer: string;  // เท่ากับ novaReason เป๊ะๆ เสมอ — ดูหัวข้อ 2 ด้านบน
+  keyNotes: string[];    // เป็น [] เสมอ — Gemini ไม่มี nutriments ให้คำนวณ
 }
 
 interface ApiError {

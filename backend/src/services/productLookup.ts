@@ -6,12 +6,13 @@ import { Product, NovaGroup, novaGroupToTrafficLight } from "../types";
  * ฟิลด์เพิ่มเติมของ schema ใหม่ (migration 004) ที่ `Product` ภายนอกไม่มี — API contract
  * (docs/API_CONTRACT.md) ไม่เปลี่ยน จึงไม่ใส่ฟิลด์พวกนี้เข้าไปใน `Product` ตรงๆ
  *
- * แทนที่จะนั้น `searchOpenFoodFacts` คืน object เดียวที่มีทั้ง `Product` และฟิลด์กลุ่มนี้ติดมาด้วย
- * (ประกาศ type เป็น `Product & Partial<OffCatalogFields>`) แล้วปล่อยให้ไหลผ่าน scan.ts ไปถึง
- * `saveToSupabase` เป็น object เดียวกัน — scan.ts เห็นแค่ `Product` (ไม่รู้จักฟิลด์พวกนี้เลย และ
- * ไม่ต้องรู้จัก) แต่ `saveToSupabase` อ่านฟิลด์เพิ่มได้เพราะเป็น object จริงตัวเดียวกันที่ลอยผ่านมา
- * วิธีนี้ทำให้ไม่ต้องแก้ scan.ts แม้แต่บรรทัดเดียวตามที่ขอไว้ ในขณะที่ยังเก็บข้อมูลดิบของ OFF
- * ได้ครบตาม schema ใหม่
+ * แทนที่จะนั้น ทั้ง `searchOpenFoodFacts` (ครบทุกฟิลด์) และ `searchSupabase` (เฉพาะ
+ * additivesTags/nutriments — ดูคอมเมนต์ในฟังก์ชันนั้นว่าทำไมแค่ 2 ตัวนี้) คืน object เดียวที่มีทั้ง
+ * `Product` และฟิลด์กลุ่มนี้ติดมาด้วย (ประกาศ type เป็น `Product & Partial<OffCatalogFields>`)
+ * แล้วปล่อยให้ไหลผ่าน scan.ts ไปถึง `saveToSupabase` หรือ `buildUpfExplainer`/`buildKeyNotes`
+ * เป็น object เดียวกัน — scan.ts เห็นแค่ `Product` (ไม่รู้จักฟิลด์พวกนี้เลย และไม่ต้องรู้จัก) แต่โค้ด
+ * ที่อ่านฟิลด์เพิ่มได้เพราะเป็น object จริงตัวเดียวกันที่ลอยผ่านมา วิธีนี้ทำให้ไม่ต้องแก้ scan.ts
+ * เลยแม้แต่บรรทัดเดียว ในขณะที่ยังเก็บ/คืนข้อมูลดิบของ OFF ได้ครบตาม schema ใหม่
  */
 interface OffCatalogFields {
   nameEn: string | null;
@@ -29,7 +30,9 @@ interface OffCatalogFields {
 }
 
 // Layer 1: ค้นใน Supabase ก่อน (ข้อมูลที่เคยบันทึกไว้แล้ว)
-export async function searchSupabase(barcode: string): Promise<Product | null> {
+export async function searchSupabase(
+  barcode: string
+): Promise<(Product & Partial<OffCatalogFields>) | null> {
   const { data, error } = await supabase
     .from("products")
     .select("*")
@@ -66,6 +69,15 @@ export async function searchSupabase(barcode: string): Promise<Product | null> {
     // แยกสองเคสนี้ไม่ได้ ต้องให้ตัวเขียนเป็นคนบอกมาตรงๆ)
     allergensVerified: Boolean(data.allergens_verified),
     source: "supabase",
+
+    // เพิ่มมาให้ scan.ts's cache-hit path ได้ upfExplainer/keyNotes คุณภาพเท่ากับที่มาจาก
+    // searchOpenFoodFacts สดๆ — ก่อนหน้านี้แถวจาก cache ไม่มี 2 ฟิลด์นี้เลย ทำให้ upfExplainer
+    // เป็น template เปล่าๆ (ไม่มีรายชื่อวัตถุเจือปนอาหาร) และ keyNotes เป็น [] เสมอ ทั้งที่ข้อมูลมีอยู่
+    // ในตารางจริงแล้ว (เขียนไว้ตอน saveToSupabase()/seed-from-dump.ts เขียนแถวนี้ตั้งแต่แรก) — ไม่ใส่
+    // ฟิลด์อื่นของ OffCatalogFields เพิ่ม (name_en/brand/nutriscore_grade ฯลฯ) เพราะไม่มีอะไรต้องใช้
+    // ตอนนี้ ใส่เท่าที่จำเป็นจริงเท่านั้น
+    additivesTags: data.additives_tags ?? [],
+    nutriments: data.nutriments ?? null,
   };
 }
 
