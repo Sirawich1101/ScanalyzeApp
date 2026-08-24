@@ -7,7 +7,7 @@
  *    ถ้าแปลง แอปจะบอกคนแพ้ถั่วเหลืองว่าซอสถั่วเหลืองปลอดภัย (เคสจริง ดู docs/PROJECT_STATE.md)
  * 2. `found: false` ไม่ใช่ error — เป็น response 200 ปกติ ให้เอา message ไปแสดงแล้วพาไปหน้าถ่ายรูป
  */
-import { supabase } from "./supabase";
+import { getSupabase, isSupabaseConfigured } from "./supabase";
 import type { AnalyzeLabelResponse, ApiError, ScanResponse } from "./types";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -39,7 +39,10 @@ function requireApiUrl(): string {
  * ไม่ล็อกอินก็เรียก API ได้ปกติ backend จะคืน allergenCheckStatus เป็น "not_logged_in"
  */
 async function authHeaders(): Promise<Record<string, string>> {
-  const { data } = await supabase.auth.getSession();
+  // ไม่ได้ตั้งค่า Supabase เลย (เช่น dev ที่ยังไม่มี .env) ก็ถือเหมือน "ไม่ล็อกอิน" — ไม่ throw
+  if (!isSupabaseConfigured()) return {};
+
+  const { data } = await getSupabase().auth.getSession();
   const token = data.session?.access_token;
 
   return token ? { Authorization: `Bearer ${token}` } : {};
