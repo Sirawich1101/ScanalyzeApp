@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * ค่าพวกนี้อ่านจาก `frontend/.env` (ก๊อปมาจาก `.env.example`)
@@ -13,19 +13,37 @@ import { createClient } from "@supabase/supabase-js";
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error(
-    "ไม่พบค่า EXPO_PUBLIC_SUPABASE_URL หรือ EXPO_PUBLIC_SUPABASE_ANON_KEY\n" +
-      "วิธีแก้: cd frontend && cp .env.example .env แล้วใส่ค่าจริง จากนั้นรัน npx expo start --clear\n" +
-      "(ขอ publishable/anon key ได้จาก Supabase Dashboard > Settings > API)"
-  );
+export function isSupabaseConfigured(): boolean {
+  return Boolean(supabaseUrl && supabaseAnonKey);
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    storage: AsyncStorage,
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: false,
-  },
-});
+let cachedClient: SupabaseClient | null = null;
+
+/**
+ * ⚠️ ห้ามสร้าง client ตอน import module เด็ดขาด — expo-router import ทุกไฟล์ใน app/ เพื่อสร้าง
+ * route table ตอนเปิดแอป ถ้า throw ตรงนี้ (เช่นตอนไม่มี .env) แอปจะพังทั้งแอปตั้งแต่ก่อนเปิดจอไหน
+ * เลย ไม่ใช่แค่จอที่ import ไฟล์นี้จริงๆ (เจอจริง: ต่อ Settings' Log Out เข้ากับไฟล์นี้แล้วแอป
+ * crash ทันทีตอนเปิด ทั้งที่ไม่มีใครกด Log Out เลย) — ต้อง lazy และให้ผู้เรียก catch เอง
+ */
+export function getSupabase(): SupabaseClient {
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error(
+      "ไม่พบค่า EXPO_PUBLIC_SUPABASE_URL หรือ EXPO_PUBLIC_SUPABASE_ANON_KEY\n" +
+        "วิธีแก้: cd frontend && cp .env.example .env แล้วใส่ค่าจริง จากนั้นรัน npx expo start --clear\n" +
+        "(ขอ publishable/anon key ได้จาก Supabase Dashboard > Settings > API)"
+    );
+  }
+
+  if (!cachedClient) {
+    cachedClient = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        storage: AsyncStorage,
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: false,
+      },
+    });
+  }
+
+  return cachedClient;
+}

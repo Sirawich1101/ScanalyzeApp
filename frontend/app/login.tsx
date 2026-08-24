@@ -1,147 +1,101 @@
+/**
+ * HANDOFF §4, screen 02 — Log In
+ * close X (top-right, 44) → title Large (brand-tinted — reskin's one deviation from the
+ * usual largeTitle color, checked against the embedded reskin HTML, not assumed) →
+ * Email label+input → Forgot Password? link → Log In 56h → Or rule → 3 provider buttons
+ * (gap 10) → flex → legal footnote
+ *
+ * Reskin note: "the primary is brand-700, not #999 — with a filled field it reads as
+ * tappable, which the grey never did... the field is the one input component
+ * (surface-1, hairline, 14pt radius, 52pt, 16pt inner). The three provider buttons
+ * become one outlined secondary at 52pt with the mark in a fixed 22pt slot."
+ *
+ * Auth is fully mocked (no backend yet — see docs/PROJECT_STATE.md): Log In and all 3
+ * provider buttons push straight to /health-goal, matching the prior v1 flow. Apple is
+ * wired the same way but never calls the native Sign In with Apple API (entitlement is
+ * excluded — see package.json's expo.autolinking._disabledReason); "inert" means no real
+ * auth attempt, not a dead button — there must be no dead-end screens in this pass.
+ *
+ * The newer export's screen 02 artboard adds a "Forgot Password?" link right-aligned
+ * below the Email field (this screen has no password field to sit beside — auth here is
+ * email-only, per the mocked flow above). Wired to /forgot-password, prefilling whatever
+ * email is already typed.
+ */
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { LanguageToggle } from "@/components/LanguageToggle";
+import { CloseButton } from "@/components/CloseButton";
+import { ProviderButton } from "@/components/ProviderButton";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { useLanguage } from "@/lib/i18n";
+import { useAppearance } from "@/lib/theme/AppearanceProvider";
+import { space } from "@/lib/theme/tokens";
+import { useType } from "@/lib/theme/useType";
 
 export default function Login() {
   const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState("");
 
+  function proceed() {
+    router.push("/health-goal");
+  }
+
   return (
-    // ใช้ ScrollView เหมือนหน้าอื่น: เนื้อหายาว (ช่องกรอก + ปุ่ม 4 ปุ่ม + ข้อความเงื่อนไข)
-    // อาจล้นจอเครื่องเล็ก ส่วน keyboardShouldPersistTaps="handled" ทำให้แตะที่ว่างแล้ว
-    // คีย์บอร์ดยุบเหมือนเดิม โดยที่ยังกดปุ่มได้ปกติ (แทน <Pressable onPress={Keyboard.dismiss}> ของเดิม)
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[styles.container, { paddingTop: insets.top + 40 }]}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-    >
-      <View style={styles.toggleRow}>
-        <LanguageToggle variant="compact" />
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
+      <View style={{ height: 52, flexDirection: "row", justifyContent: "flex-end", alignItems: "center", paddingHorizontal: 14 }}>
+        <CloseButton onPress={() => router.back()} />
       </View>
 
-      <Text style={styles.title}>{t("loginTitle")}</Text>
-      <Text style={styles.label}>{t("email")}</Text>
-      <TextInput
-        style={styles.input}
-        placeholder={t("email")}
-        placeholderTextColor="rgba(0,0,0,0.5)"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-
-      {/*
-        เดิมใช้ <Link asChild> ครอบ <Pressable disabled> ซึ่งทำให้หน้านี้พังบนเว็บ
-        เปลี่ยนมาสั่ง router.push() ตรงๆ แทน — และตอนต่อ Supabase Auth จริง
-        ก็ต้องใช้แบบนี้อยู่ดี เพราะการล็อกอินเป็น async รอผลก่อนค่อยเปลี่ยนหน้า
-      */}
-      <Pressable
-        style={[styles.loginButton, { backgroundColor: email ? "#2C5759" : "#C7C7C7" }]}
-        disabled={!email}
-        onPress={() => router.push("/about-you")}
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.xl, paddingBottom: space.lg }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
       >
-        <Text style={styles.loginButtonText}>{t("logIn")}</Text>
-      </Pressable>
+        <Text style={[type("largeTitle"), { color: colors.brandPrimary, marginTop: 44, marginBottom: space.xl }]}>
+          {t("loginTitle")}
+        </Text>
 
-      <View style={styles.dividerRow}>
-        <View style={styles.line} />
-        <Text style={styles.orText}>{t("or")}</Text>
-        <View style={styles.line} />
-      </View>
+        <Text style={[type("footnote", "600"), { color: colors.text2, marginBottom: 7 }]}>{t("email")}</Text>
+        <Input value={email} onChangeText={setEmail} placeholder={t("email")} />
 
-      <Pressable style={styles.socialButton}>
-        <Text style={styles.socialButtonText}>{t("continueWithGoogle")}</Text>
-      </Pressable>
-      <Pressable style={styles.socialButton}>
-        <Text style={styles.socialButtonText}>{t("continueWithFacebook")}</Text>
-      </Pressable>
-      <Pressable style={styles.socialButton}>
-        <Text style={styles.socialButtonText}>{t("continueWithApple")}</Text>
-      </Pressable>
+        <View style={{ alignItems: "flex-end", marginTop: space.sm }}>
+          <Pressable onPress={() => router.push({ pathname: "/forgot-password", params: email ? { email } : {} })} hitSlop={6}>
+            <Text style={[type("footnote", "600"), { color: colors.brandPrimary }]}>{t("forgotPasswordLink")}</Text>
+          </Pressable>
+        </View>
 
-      <Text style={styles.terms}>{t("terms")}</Text>
-    </ScrollView>
+        <View style={{ marginTop: space.md }}>
+          <Button title={t("logIn")} variant="primary" disabled={!email} onPress={proceed} />
+        </View>
+
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: space.xxl, marginBottom: 22 }}>
+          <View style={{ flex: 1, height: 1, backgroundColor: colors.hairline }} />
+          <Text style={[type("subhead", "600"), { color: colors.text2 }]}>{t("or")}</Text>
+          <View style={{ flex: 1, height: 1, backgroundColor: colors.hairline }} />
+        </View>
+
+        <View style={{ gap: space.sm }}>
+          <ProviderButton provider="google" label={t("continueWithGoogle")} onPress={proceed} />
+          <ProviderButton provider="facebook" label={t("continueWithFacebook")} onPress={proceed} />
+          <ProviderButton provider="apple" label={t("continueWithApple")} onPress={proceed} />
+        </View>
+
+        <View style={{ flex: 1 }} />
+
+        <Text style={[type("footnote"), { color: colors.text2, textAlign: "center", paddingBottom: space.xs }]}>
+          {t("legalPrefix")}
+          <Text style={{ color: colors.brandPrimary, textDecorationLine: "underline" }}>{t("termsOfService")}</Text>
+          {t("legalAnd")}
+          <Text style={{ color: colors.brandPrimary, textDecorationLine: "underline" }}>{t("privacyPolicy")}</Text>.
+        </Text>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#FAF4EE" },
-  toggleRow: { flexDirection: "row", marginBottom: 16 },
-  container: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#2C5759",
-    marginBottom: 24,
-  },
-  label: {
-    fontSize: 14,
-    color: "rgba(0,0,0,0.8)",
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: "rgba(146, 191, 179, 0.4)",
-    borderRadius: 8,
-    padding: 16,
-    fontSize: 15,
-    marginBottom: 24,
-  },
-  loginButton: {
-    backgroundColor: "#2C5759",
-    borderRadius: 10,
-    paddingVertical: 16,
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  loginButtonText: {
-    // เดิมเป็น #2C5759 ซึ่งเป็นสีเดียวกับพื้นปุ่ม ทำให้ตัวหนังสือ "Log In" มองไม่เห็น
-    color: "#fff",
-    fontSize: 15,
-    fontWeight: "bold",
-  },
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  line: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#000",
-  },
-  orText: {
-    marginHorizontal: 12,
-    fontWeight: "bold",
-  },
-  socialButton: {
-    borderWidth: 2,
-    borderColor: "#2C5759",
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  socialButtonText: {
-    color: "#2C5759",
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  terms: {
-    textAlign: "center",
-    fontSize: 12,
-    color: "rgba(0,0,0,0.7)",
-    marginTop: 24,
-  },
-});

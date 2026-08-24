@@ -1,35 +1,120 @@
-import { Link, useRouter } from "expo-router";
+/**
+ * HANDOFF §4, screen 05 — Tell us about yourself
+ * nav (back + Skip) → title → subhead → hairline → Age + Gender 2-up → Height card →
+ * Current Weight card → Target Weight card → Activity Level select → sticky Continue
+ *
+ * Reskin note: "The three measurement cards keep their card-plus-unit structure but the
+ * loose unit pill becomes a real unit picker in a fixed 76pt column... Placeholders sit
+ * at text-3; the original screenshot shows this form empty" — 170/72/65 are placeholder
+ * hint numbers, not real defaults; every field starts genuinely empty.
+ *
+ * Gender and Activity Level are Input variant="select" in the reskin, but HANDOFF's
+ * per-screen states list doesn't spec an expanded picker UI for either — so tapping
+ * opens the existing Sheet component with a plain option list (ListRow + checkmark),
+ * reusing an already-designed component rather than inventing a new visual pattern.
+ */
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { LanguageToggle } from "@/components/LanguageToggle";
+import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { Input } from "@/components/ui/Input";
+import { ListRow } from "@/components/ui/ListRow";
+import { NavBar } from "@/components/ui/NavBar";
+import { Sheet } from "@/components/ui/Sheet";
+import { UnitField } from "@/components/ui/UnitField";
 import { useLanguage } from "@/lib/i18n";
+import type { TranslationKey } from "@/lib/i18n/translations";
 import { loadProfile, saveProfile } from "@/lib/profile";
+import { useAppearance } from "@/lib/theme/AppearanceProvider";
+import { elevation, radius, space } from "@/lib/theme/tokens";
+import { useType } from "@/lib/theme/useType";
 
-const GENDERS = [
+const GENDERS: { id: string; labelKey: TranslationKey }[] = [
   { id: "female", labelKey: "genderFemale" },
   { id: "male", labelKey: "genderMale" },
   { id: "other", labelKey: "genderOther" },
-] as const;
+];
 
-const ACTIVITY_LEVELS = [
+const ACTIVITY_LEVELS: { id: string; labelKey: TranslationKey; hintKey: TranslationKey }[] = [
   { id: "sedentary", labelKey: "activitySedentary", hintKey: "activitySedentaryHint" },
   { id: "light", labelKey: "activityLight", hintKey: "activityLightHint" },
   { id: "moderate", labelKey: "activityModerate", hintKey: "activityModerateHint" },
   { id: "very", labelKey: "activityVery", hintKey: "activityVeryHint" },
-] as const;
+];
+
+// Profile persists metric only (heightCm/currentWeightKg/targetWeightKg — the field names
+// themselves are the backend contract). Unit switching only changes what's displayed; these
+// convert between the display unit and that canonical metric value.
+const KG_PER_LB = 0.45359237;
+const CM_PER_IN = 2.54;
+
+function kgToLbs(kg: string): string {
+  const n = parseFloat(kg);
+  return Number.isFinite(n) ? String(Math.round(n / KG_PER_LB)) : "";
+}
+function lbsToKg(lbs: string): string {
+  const n = parseFloat(lbs);
+  return Number.isFinite(n) ? String(Math.round(n * KG_PER_LB)) : "";
+}
+function cmToFtIn(cm: string): { ft: string; inches: string } {
+  const n = parseFloat(cm);
+  if (!Number.isFinite(n)) return { ft: "", inches: "" };
+  const totalInches = n / CM_PER_IN;
+  const ft = Math.floor(totalInches / 12);
+  const inches = Math.round(totalInches - ft * 12);
+  return { ft: String(ft), inches: String(inches) };
+}
+function ftInToCm(ft: string, inches: string): string {
+  const f = parseFloat(ft) || 0;
+  const i = parseFloat(inches) || 0;
+  if (!f && !i) return "";
+  return String(Math.round((f * 12 + i) * CM_PER_IN));
+}
 
 export default function AboutYou() {
   const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
-  const [height, setHeight] = useState("");
-  const [currentWeight, setCurrentWeight] = useState("");
-  const [targetWeight, setTargetWeight] = useState("");
+  const [height, setHeight] = useState(""); // cm — used when heightUnit === "cm"
+  const [heightFt, setHeightFt] = useState(""); // used when heightUnit === "ft_in"
+  const [heightIn, setHeightIn] = useState("");
+  const [heightUnit, setHeightUnit] = useState<"cm" | "ft_in">("cm");
+  const [currentWeight, setCurrentWeight] = useState(""); // displayed in weightUnit
+  const [targetWeight, setTargetWeight] = useState(""); // displayed in weightUnit
+  const [weightUnit, setWeightUnit] = useState<"kg" | "lbs">("kg");
   const [activityLevel, setActivityLevel] = useState("");
+  const [genderSheetOpen, setGenderSheetOpen] = useState(false);
+  const [activitySheetOpen, setActivitySheetOpen] = useState(false);
+
+  function handleHeightUnitChange(next: string) {
+    const nextUnit = next === "cm" ? "cm" : "ft_in";
+    if (nextUnit === heightUnit) return;
+    if (nextUnit === "ft_in") {
+      const { ft, inches } = cmToFtIn(height);
+      setHeightFt(ft);
+      setHeightIn(inches);
+    } else {
+      setHeight(ftInToCm(heightFt, heightIn));
+    }
+    setHeightUnit(nextUnit);
+  }
+
+  function handleWeightUnitChange(next: string) {
+    const nextUnit = next === "kg" ? "kg" : "lbs";
+    if (nextUnit === weightUnit) return;
+    const convert = nextUnit === "lbs" ? kgToLbs : lbsToKg;
+    setCurrentWeight((v) => (v ? convert(v) : v));
+    setTargetWeight((v) => (v ? convert(v) : v));
+    setWeightUnit(nextUnit);
+  }
 
   // ดึงค่าที่เคยกรอกไว้กลับมาแสดง ไม่งั้นเข้าหน้านี้ซ้ำแล้วช่องจะว่างเปล่าเหมือนไม่เคยบันทึก
   useEffect(() => {
@@ -48,161 +133,315 @@ export default function AboutYou() {
       await saveProfile({
         age,
         gender,
-        heightCm: height,
-        currentWeightKg: currentWeight,
-        targetWeightKg: targetWeight,
+        heightCm: heightUnit === "cm" ? height : ftInToCm(heightFt, heightIn),
+        currentWeightKg: weightUnit === "kg" ? currentWeight : lbsToKg(currentWeight),
+        targetWeightKg: weightUnit === "kg" ? targetWeight : lbsToKg(targetWeight),
         activityLevel,
       });
     } catch (err) {
       // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
       console.warn("[about-you] บันทึกข้อมูลไม่สำเร็จ", err);
     }
-    router.push("/health-goal");
+    router.push("/health-concerns");
   }
 
+  const genderLabel = GENDERS.find((g) => g.id === gender)?.labelKey;
+  const activityLabel = ACTIVITY_LEVELS.find((a) => a.id === activityLevel)?.labelKey;
+
   return (
-    // ต้องเป็น ScrollView: ช่องกรอก + ตัวเลือก สูงเกินจอเครื่องเล็ก ของเดิมเป็น View เฉยๆ
-    // ทำให้กดปุ่ม Continue ไม่ได้ และคีย์บอร์ดบังช่องล่างๆ
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[styles.container, { paddingTop: insets.top + 20 }]}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-    >
-      <View style={styles.toggleRow}>
-        <LanguageToggle variant="compact" />
-      </View>
-
-      <Text style={styles.title}>{t("aboutYouTitle")}</Text>
-      <Text style={styles.subtitle}>{t("aboutYouSubtitle")}</Text>
-      <View style={styles.divider} />
-
-      <Text style={styles.label}>{t("age")}</Text>
-      <TextInput
-        style={styles.input}
-        keyboardType="numeric"
-        value={age}
-        onChangeText={setAge}
-        placeholder={t("agePlaceholder")}
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
+      <NavBar
+        variant="pushed"
+        title=""
+        transparent
+        back={() => router.back()}
+        trailing={<Button title={t("skip")} variant="text" onPress={() => router.push("/health-concerns")} />}
       />
 
-      <Text style={styles.label}>{t("gender")}</Text>
-      <View style={styles.optionRow}>
-        {GENDERS.map((option) => {
-          const isSelected = gender === option.id;
-          return (
-            <Pressable
-              key={option.id}
-              style={[styles.choice, styles.choiceInRow, isSelected && styles.choiceSelected]}
-              // กดซ้ำที่อันเดิม = ยกเลิก เผื่อผู้ใช้ไม่อยากระบุ
-              onPress={() => setGender(isSelected ? "" : option.id)}
-            >
-              <Text style={[styles.choiceText, isSelected && styles.choiceTextSelected]}>
-                {t(option.labelKey)}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+      >
+        <Text style={[type("largeTitle"), { color: colors.text1, marginTop: space.xs }]}>{t("aboutYouTitle")}</Text>
+        <Text style={[type("body"), { color: colors.text2, marginTop: 2 }]}>{t("aboutYouSubtitle")}</Text>
+        <View style={{ height: 1, backgroundColor: colors.hairline, marginTop: 10, marginBottom: space.md }} />
 
-      <View style={styles.card}>
-        <Text style={styles.label}>{t("height")}</Text>
-        <View style={styles.inputRow}>
-          <TextInput style={styles.mainInput} keyboardType="numeric" value={height} onChangeText={setHeight} />
-          <View style={styles.unitBox}><Text>cm</Text></View>
+        <View style={{ flexDirection: "row", gap: space.md }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[type("footnote", "600"), { color: colors.text2, marginBottom: 6 }]}>{t("age")}</Text>
+            <Input value={age} onChangeText={setAge} placeholder={t("agePlaceholder")} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[type("footnote", "600"), { color: colors.text2, marginBottom: 6 }]}>{t("gender")}</Text>
+            <Input
+              variant="select"
+              value={genderLabel ? t(genderLabel) : ""}
+              placeholder={t("select")}
+              onPress={() => setGenderSheetOpen(true)}
+            />
+          </View>
         </View>
+
+        <MeasurementCard label={t("height")} style={{ marginTop: space.md }}>
+          <HeightField
+            unit={heightUnit}
+            onUnitChange={handleHeightUnitChange}
+            cm={height}
+            onCmChange={setHeight}
+            ft={heightFt}
+            inches={heightIn}
+            onFtChange={setHeightFt}
+            onInChange={setHeightIn}
+          />
+        </MeasurementCard>
+
+        <MeasurementCard label={t("currentWeight")} style={{ marginTop: space.sm }}>
+          <UnitField
+            value={currentWeight}
+            onChange={setCurrentWeight}
+            unit={weightUnit}
+            units={["kg", "lbs"]}
+            onUnitChange={handleWeightUnitChange}
+            placeholder="72"
+          />
+        </MeasurementCard>
+
+        <MeasurementCard label={t("targetWeight")} style={{ marginTop: space.sm }}>
+          <UnitField
+            value={targetWeight}
+            onChange={setTargetWeight}
+            unit={weightUnit}
+            units={["kg", "lbs"]}
+            onUnitChange={handleWeightUnitChange}
+            placeholder="65"
+          />
+        </MeasurementCard>
+
+        <Text style={[type("footnote", "600"), { color: colors.text2, marginTop: space.md, marginBottom: 6 }]}>
+          {t("activityLevel")}
+        </Text>
+        <Input
+          variant="select"
+          value={activityLabel ? t(activityLabel) : ""}
+          placeholder={t("select")}
+          onPress={() => setActivitySheetOpen(true)}
+        />
+      </ScrollView>
+
+      <View
+        style={{
+          paddingTop: space.md,
+          paddingHorizontal: space.xl,
+          paddingBottom: Math.max(insets.bottom, space.md),
+          backgroundColor: colors.canvas,
+        }}
+      >
+        <Button title={t("continue")} variant="primary" onPress={handleContinue} />
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>{t("currentWeight")}</Text>
-        <View style={styles.inputRow}>
-          <TextInput style={styles.mainInput} keyboardType="numeric" value={currentWeight} onChangeText={setCurrentWeight} />
-          <View style={styles.unitBox}><Text>kg</Text></View>
-        </View>
-      </View>
+      <Sheet visible={genderSheetOpen} onDismiss={() => setGenderSheetOpen(false)}>
+        {GENDERS.map((option) => (
+          <OptionRow
+            key={option.id}
+            label={t(option.labelKey)}
+            selected={gender === option.id}
+            onPress={() => {
+              setGender(option.id);
+              setGenderSheetOpen(false);
+            }}
+          />
+        ))}
+      </Sheet>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>{t("targetWeight")}</Text>
-        <View style={styles.inputRow}>
-          <TextInput style={styles.mainInput} keyboardType="numeric" value={targetWeight} onChangeText={setTargetWeight} />
-          <View style={styles.unitBox}><Text>kg</Text></View>
-        </View>
-      </View>
-
-      <Text style={styles.label}>{t("activityLevel")}</Text>
-      <View style={styles.optionGrid}>
-        {ACTIVITY_LEVELS.map((option) => {
-          const isSelected = activityLevel === option.id;
-          return (
-            <Pressable
-              key={option.id}
-              style={[styles.choice, styles.choiceInGrid, isSelected && styles.choiceSelected]}
-              onPress={() => setActivityLevel(isSelected ? "" : option.id)}
-            >
-              <Text style={[styles.choiceText, isSelected && styles.choiceTextSelected]}>
-                {t(option.labelKey)}
-              </Text>
-              <Text style={[styles.choiceHint, isSelected && styles.choiceTextSelected]}>
-                {t(option.hintKey)}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Pressable style={styles.continueButton} onPress={handleContinue}>
-        <Text style={styles.continueText}>{t("continue")}</Text>
-      </Pressable>
-
-      <Link href="/health-goal" style={[styles.skip, { top: insets.top + 8 }]}>
-        <Text>{t("skip")}</Text>
-      </Link>
-    </ScrollView>
+      <Sheet visible={activitySheetOpen} onDismiss={() => setActivitySheetOpen(false)}>
+        {ACTIVITY_LEVELS.map((option) => (
+          <OptionRow
+            key={option.id}
+            label={t(option.labelKey)}
+            hint={t(option.hintKey)}
+            selected={activityLevel === option.id}
+            onPress={() => {
+              setActivityLevel(option.id);
+              setActivitySheetOpen(false);
+            }}
+          />
+        ))}
+      </Sheet>
+    </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#FAF4EE" },
-  toggleRow: { flexDirection: "row", marginBottom: 16 },
-  container: { padding: 20, paddingBottom: 40 },
-  title: { fontSize: 28, fontWeight: "bold", color: "#2C5759", marginBottom: 8 },
-  subtitle: { fontSize: 13, marginBottom: 16 },
-  divider: { height: 1, backgroundColor: "#000", marginBottom: 20, opacity: 0.15 },
-  label: { fontSize: 15, marginBottom: 8, fontWeight: "500" },
-  optionRow: { flexDirection: "row", gap: 10, marginBottom: 20 },
-  optionGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 24 },
-  choice: {
-    backgroundColor: "#fff", borderWidth: 2, borderColor: "rgba(0,0,0,0.1)",
-    borderRadius: 20, paddingVertical: 12, paddingHorizontal: 10, alignItems: "center",
-  },
-  choiceInRow: { flex: 1 },
-  choiceInGrid: { width: "48%" },
-  choiceSelected: { backgroundColor: "#2C5759", borderColor: "#2C5759" },
-  choiceText: { fontSize: 14, fontWeight: "500", textAlign: "center" },
-  choiceHint: { fontSize: 11, opacity: 0.7, textAlign: "center", marginTop: 2 },
-  choiceTextSelected: { color: "#fff" },
-  card: {
-    backgroundColor: "#fff", borderWidth: 2, borderColor: "rgba(0,0,0,0.1)",
-    borderRadius: 20, padding: 16, marginBottom: 16,
-  },
-  inputRow: { flexDirection: "row", gap: 10, alignItems: "center" },
-  mainInput: {
-    flex: 1, backgroundColor: "#fff", borderWidth: 1.5, borderColor: "rgba(121,116,116,0.35)",
-    borderRadius: 20, padding: 10,
-  },
-  unitBox: {
-    width: 59, height: 36, borderWidth: 1.5, borderColor: "rgba(121,116,116,0.35)",
-    borderRadius: 20, alignItems: "center", justifyContent: "center",
-  },
-  input: {
-    backgroundColor: "#fff", borderWidth: 2, borderColor: "rgba(0,0,0,0.1)",
-    borderRadius: 20, padding: 14, marginBottom: 20,
-  },
-  continueButton: {
-    backgroundColor: "#2C5759", borderRadius: 10, paddingVertical: 16,
-    alignItems: "center", marginBottom: 16,
-  },
-  continueText: { color: "#fff", fontWeight: "500", fontSize: 16 },
-  skip: { position: "absolute", right: 20, zIndex: 10 },
-});
+/**
+ * Reskin's Height/Current Weight/Target Weight cards use 12/14 padding, distinct from
+ * the generic Card component's 16pt HANDOFF default — plain View instead of forcing
+ * Card's single `padding` number to approximate an asymmetric value it can't express.
+ */
+function MeasurementCard({
+  label,
+  children,
+  style,
+}: {
+  label: string;
+  children: React.ReactNode;
+  style?: object;
+}) {
+  const { colors } = useAppearance();
+  const type = useType();
+
+  return (
+    <View
+      style={[
+        { backgroundColor: colors.surface1, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 14 },
+        elevation.E1.rn,
+        style,
+      ]}
+    >
+      <Text style={[type("subhead", "600"), { color: colors.text1, marginBottom: space.sm }]}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Height's unit switch isn't a simple label swap like weight's kg/lbs — "ft-in" is a
+ * compound value (feet AND inches), so switching to it swaps the single cm UnitField for
+ * two short inputs sharing the row, with the same 76pt picker column (now "ft/in") at the
+ * end so the switcher stays in the same place regardless of which unit is active.
+ */
+function HeightField({
+  unit,
+  onUnitChange,
+  cm,
+  onCmChange,
+  ft,
+  inches,
+  onFtChange,
+  onInChange,
+}: {
+  unit: "cm" | "ft_in";
+  onUnitChange: (next: string) => void;
+  cm: string;
+  onCmChange: (next: string) => void;
+  ft: string;
+  inches: string;
+  onFtChange: (next: string) => void;
+  onInChange: (next: string) => void;
+}) {
+  const { colors } = useAppearance();
+  const type = useType();
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  if (unit === "cm") {
+    return <UnitField value={cm} onChange={onCmChange} unit="cm" units={["cm", "ft/in"]} onUnitChange={onUnitChange} placeholder="170" />;
+  }
+
+  return (
+    <>
+      <View style={{ flexDirection: "row", gap: space.sm, alignItems: "stretch" }}>
+        <CompactUnitInput value={ft} onChange={onFtChange} suffix="ft" placeholder="5" />
+        <CompactUnitInput value={inches} onChange={onInChange} suffix="in" placeholder="7" />
+        <Pressable
+          onPress={() => setPickerOpen(true)}
+          accessibilityRole="button"
+          style={{
+            width: 76,
+            height: 48,
+            borderRadius: radius.input,
+            backgroundColor: colors.surface2,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingLeft: 12,
+            paddingRight: 10,
+          }}
+        >
+          <Text style={[type("subhead", "600"), { color: colors.text1 }]}>ft/in</Text>
+          <Icon name="chevron.down" size={16} color={colors.text3} />
+        </Pressable>
+      </View>
+
+      <Sheet visible={pickerOpen} onDismiss={() => setPickerOpen(false)}>
+        {["cm", "ft/in"].map((u) => (
+          <ListRow
+            key={u}
+            title={u}
+            onPress={() => {
+              onUnitChange(u);
+              setPickerOpen(false);
+            }}
+            trailing={u === "ft/in" ? <Icon name="checkmark" size={18} color={colors.brandPrimary} /> : undefined}
+          />
+        ))}
+      </Sheet>
+    </>
+  );
+}
+
+function CompactUnitInput({
+  value,
+  onChange,
+  suffix,
+  placeholder,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  suffix: string;
+  placeholder: string;
+}) {
+  const { colors } = useAppearance();
+  const type = useType();
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        height: 48,
+        borderRadius: radius.input,
+        backgroundColor: colors.surface1,
+        borderWidth: focused ? 2 : 1,
+        borderColor: focused ? colors.brandPrimary : colors.hairline,
+        paddingHorizontal: space.md,
+      }}
+    >
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={colors.text3}
+        keyboardType="numeric"
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[type("body"), { flex: 1, color: colors.text1, padding: 0 }]}
+      />
+      <Text style={[type("footnote", "600"), { color: colors.text3 }]}>{suffix}</Text>
+    </View>
+  );
+}
+
+function OptionRow({
+  label,
+  hint,
+  selected,
+  onPress,
+}: {
+  label: string;
+  hint?: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useAppearance();
+
+  return (
+    <ListRow
+      title={label}
+      subtitle={hint}
+      onPress={onPress}
+      trailing={selected ? <Icon name="checkmark" size={18} color={colors.brandPrimary} /> : undefined}
+    />
+  );
+}

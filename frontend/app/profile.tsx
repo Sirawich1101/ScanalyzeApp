@@ -1,0 +1,327 @@
+/**
+ * New export, screen 16 — Profile / Account
+ * glass nav (back + centered title) → avatar/name/email + Edit → "Your Profile" 2×2
+ * metric grid (Age/Height/Current Weight/Target Weight, each with its own pencil) →
+ * "Your Goal" row + Change → Settings/Change Password/Change Email card
+ *
+ * Reached two ways: Settings' Account row, and Home's avatar circle (previously dead —
+ * no destination existed at all, not merely a missing onPress). Both land here.
+ *
+ * The 4 metric tiles reuse UnitField (screen 05's onboarding component) in a small edit
+ * sheet per tile, matching the prompt's "not a full re-run of onboarding" instruction —
+ * they intentionally don't expose a unit switch here, since Settings' own Units row is a
+ * "not available yet" placeholder (the app has no unit-conversion feature to switch to
+ * outside onboarding's own convenience toggle).
+ *
+ * "Change" on Your Goal reuses health-goal.tsx's exact tile grid (via lib/goals.ts) inside
+ * a Sheet. The onboarding screen is multi-select (`healthGoals: string[]`); this artboard
+ * only ever shows one goal, so Change here is a single-select-and-close, an inferred
+ * narrowing of the onboarding behaviour rather than something the prompt specified.
+ */
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Icon } from "@/components/ui/Icon";
+import { ListRow, ListRowIconTile } from "@/components/ui/ListRow";
+import { NavBar } from "@/components/ui/NavBar";
+import { Sheet } from "@/components/ui/Sheet";
+import { UnitField } from "@/components/ui/UnitField";
+import { GOALS } from "@/lib/goals";
+import { useLanguage } from "@/lib/i18n";
+import type { TranslationKey } from "@/lib/i18n/translations";
+import { loadProfile, MOCK_USER_EMAIL, MOCK_USER_NAME, saveProfile, type UserProfile } from "@/lib/profile";
+import { useAppearance } from "@/lib/theme/AppearanceProvider";
+import { elevation, radius, space, withAlpha } from "@/lib/theme/tokens";
+import { useType } from "@/lib/theme/useType";
+
+const GOAL_ROWS = [
+  [GOALS[0], GOALS[1]],
+  [GOALS[2], GOALS[3]],
+  [GOALS[4], GOALS[5]],
+];
+
+type MetricField = "age" | "height" | "currentWeight" | "targetWeight";
+
+export default function Profile() {
+  const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
+  const router = useRouter();
+
+  const [profile, setProfile] = useState<UserProfile>({});
+  const [editingField, setEditingField] = useState<MetricField | null>(null);
+  const [draft, setDraft] = useState("");
+  const [goalSheetOpen, setGoalSheetOpen] = useState(false);
+
+  useEffect(() => {
+    loadProfile().then(setProfile);
+  }, []);
+
+  function openEdit(field: MetricField, current: string | undefined) {
+    setDraft(current ?? "");
+    setEditingField(field);
+  }
+
+  async function saveEdit() {
+    if (!editingField) return;
+    const patch: UserProfile =
+      editingField === "age"
+        ? { age: draft }
+        : editingField === "height"
+          ? { heightCm: draft }
+          : editingField === "currentWeight"
+            ? { currentWeightKg: draft }
+            : { targetWeightKg: draft };
+
+    setProfile((prev) => ({ ...prev, ...patch }));
+    setEditingField(null);
+    try {
+      await saveProfile(patch);
+    } catch (err) {
+      console.warn("[profile] บันทึกข้อมูลไม่สำเร็จ", err);
+    }
+  }
+
+  async function chooseGoal(id: string) {
+    setProfile((prev) => ({ ...prev, healthGoals: [id] }));
+    setGoalSheetOpen(false);
+    try {
+      await saveProfile({ healthGoals: [id] });
+    } catch (err) {
+      console.warn("[profile] บันทึกเป้าหมายไม่สำเร็จ", err);
+    }
+  }
+
+  const currentGoal = GOALS.find((g) => g.id === profile.healthGoals?.[0]);
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
+      <NavBar variant="pushed" title={t("profileTitle")} back={() => router.back()} />
+
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", paddingTop: space.lg }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <View
+              style={{
+                width: 72,
+                height: 72,
+                borderRadius: 36,
+                backgroundColor: colors.brandPrimary,
+                borderWidth: 2,
+                borderColor: colors.hairline,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={[type("title1"), { color: colors.onBrand }]}>{MOCK_USER_NAME[0]}</Text>
+            </View>
+            <View>
+              <Text style={[type("title2"), { color: colors.text1 }]}>{MOCK_USER_NAME}</Text>
+              <Text style={[type("subhead"), { color: colors.text2 }]}>{MOCK_USER_EMAIL}</Text>
+            </View>
+          </View>
+          {/* No screen exists to edit the mock name/email/avatar itself (auth is fully mocked,
+              per login.tsx) — treated as out of scope, same as Change Password/Email below. */}
+          <Button title={t("edit")} variant="text" height={32} onPress={() => Alert.alert(t("notAvailableYet"))} />
+        </View>
+
+        <Text style={[type("title3"), { color: colors.text1, marginTop: 22, marginBottom: 10 }]}>{t("yourProfile")}</Text>
+
+        {/* Explicit 2-up rows, not a flex-wrap grid — same reasoning as health-goal.tsx's
+            GOAL_ROWS: RN's Yoga doesn't equalize cross-axis size across wrapped lines the
+            way CSS grid/flexbox does. */}
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <MetricTile
+              icon="calendar"
+              label={t("age")}
+              value={profile.age}
+              unit={t("metricYears")}
+              onEdit={() => openEdit("age", profile.age)}
+            />
+            <MetricTile
+              icon="gauge"
+              label={t("height")}
+              value={profile.heightCm}
+              unit="cm"
+              onEdit={() => openEdit("height", profile.heightCm)}
+            />
+          </View>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <MetricTile
+              icon="dumbbell"
+              label={t("currentWeight")}
+              value={profile.currentWeightKg}
+              unit="kg"
+              onEdit={() => openEdit("currentWeight", profile.currentWeightKg)}
+            />
+            <MetricTile
+              icon="target"
+              label={t("targetWeight")}
+              value={profile.targetWeightKg}
+              unit="kg"
+              onEdit={() => openEdit("targetWeight", profile.targetWeightKg)}
+            />
+          </View>
+        </View>
+
+        <View
+          style={[
+            { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.surface1, borderRadius: radius.card, padding: 16, marginTop: 16 },
+            elevation.E1.rn,
+          ]}
+        >
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 12,
+              backgroundColor: withAlpha(currentGoal?.hue ?? colors.text3, 0.14),
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name={currentGoal?.icon ?? "target"} size={22} color={currentGoal?.hue ?? colors.text3} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[type("footnote"), { color: colors.text2 }]}>{t("yourGoal")}</Text>
+            <Text style={[type("headline"), { color: colors.text1 }]}>
+              {currentGoal ? t(currentGoal.titleKey) : "—"}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => setGoalSheetOpen(true)}
+            style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 2, height: 32 }, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("change")}</Text>
+            <Icon name="chevron.right" size={15} color={colors.brandPrimary} />
+          </Pressable>
+        </View>
+
+        <View
+          style={{
+            backgroundColor: colors.surface1,
+            borderRadius: radius.card,
+            borderWidth: 1,
+            borderColor: colors.hairline,
+            overflow: "hidden",
+            marginTop: 16,
+          }}
+        >
+          <ListRow
+            title={t("settingsTitle")}
+            onPress={() => router.push("/settings")}
+            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+            leading={<Icon name="gearshape" size={20} color={colors.text2} />}
+          />
+          <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
+          <ListRow
+            title={t("changePassword")}
+            onPress={() => Alert.alert(t("notAvailableYet"))}
+            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+          />
+          <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
+          <ListRow
+            title={t("changeEmail")}
+            onPress={() => Alert.alert(t("notAvailableYet"))}
+            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+          />
+        </View>
+      </ScrollView>
+
+      <Sheet visible={editingField !== null} onDismiss={() => setEditingField(null)}>
+        {editingField ? (
+          <View style={{ gap: space.md }}>
+            <Text style={[type("headline"), { color: colors.text1 }]}>
+              {t(fieldLabelKey(editingField))}
+            </Text>
+            <UnitField
+              value={draft}
+              onChange={setDraft}
+              unit={editingField === "age" ? t("metricYears") : editingField === "height" ? "cm" : "kg"}
+              placeholder={draft}
+            />
+            <Button title={t("saveChanges")} variant="primary" onPress={saveEdit} />
+          </View>
+        ) : null}
+      </Sheet>
+
+      <Sheet visible={goalSheetOpen} onDismiss={() => setGoalSheetOpen(false)}>
+        <View style={{ gap: space.md }}>
+          {GOAL_ROWS.map((row, i) => (
+            <View key={i} style={{ flexDirection: "row", gap: space.md }}>
+              {row.map((goal) => (
+                <Card key={goal.id} style={{ flex: 1 }} selected={profile.healthGoals?.[0] === goal.id} onPress={() => chooseGoal(goal.id)}>
+                  <ListRowIconTile icon={goal.icon} hue={goal.hue} />
+                  <Text style={[type("headline"), { color: colors.text1, marginTop: space.sm }]}>{t(goal.titleKey)}</Text>
+                  <Text style={[type("footnote"), { color: colors.text2, marginTop: 2 }]}>{t(goal.hintKey)}</Text>
+                </Card>
+              ))}
+            </View>
+          ))}
+        </View>
+      </Sheet>
+    </SafeAreaView>
+  );
+}
+
+function fieldLabelKey(field: MetricField): TranslationKey {
+  return field === "age" ? "age" : field === "height" ? "height" : field === "currentWeight" ? "currentWeight" : "targetWeight";
+}
+
+function MetricTile({
+  icon,
+  label,
+  value,
+  unit,
+  onEdit,
+}: {
+  icon: Parameters<typeof Icon>[0]["name"];
+  label: string;
+  value: string | undefined;
+  unit: string;
+  onEdit: () => void;
+}) {
+  const { colors } = useAppearance();
+  const type = useType();
+
+  return (
+    <View
+      style={[
+        { flex: 1, backgroundColor: colors.surface1, borderRadius: radius.card, padding: 12 },
+        elevation.E1.rn,
+      ]}
+    >
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
+          <View
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 9,
+              backgroundColor: colors.surface2,
+              borderWidth: 1,
+              borderColor: colors.hairline,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name={icon} size={16} color={colors.text2} />
+          </View>
+          <Text style={[type("subhead"), { color: colors.text2 }]}>{label}</Text>
+        </View>
+        <Pressable onPress={onEdit} hitSlop={8} style={({ pressed }) => [{ width: 22, height: 22, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.7 }]}>
+          <Icon name="pencil" size={13} color={colors.text3} />
+        </Pressable>
+      </View>
+      <Text style={[type("title3"), { color: colors.text1 }]}>
+        {value || "—"}
+        <Text style={[type("subhead", "600"), { color: colors.text2 }]}> {unit}</Text>
+      </Text>
+    </View>
+  );
+}

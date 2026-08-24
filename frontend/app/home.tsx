@@ -1,122 +1,192 @@
 /**
- * หน้าหลักหลังผ่าน onboarding — มีปุ่มสแกนเป็นตัวเอกของหน้า
+ * HANDOFF §4, screen 07 — Home
+ * status → app bar (wordmark · Upgrade · avatar) → hairline → Daily Targets card (4
+ * ProgressBars, gap 26) → 2 recent scan rows (gap 12) → ScanAction → TabBar
  *
- * ตอนนี้ปุ่มพาไปหน้ากล้องอย่างเดียว ยังไม่ได้ต่อกับ backend
- * (หน้าแสดงผลจะทำหลังจากที่ frontend เสร็จ แล้วค่อยเชื่อมของจริง)
+ * "J" avatar initial is a mock persona (matches the "jules@scanalyze.app" placeholder
+ * used on the Login screen) — there's no real auth/user profile yet. The 2 recent-scan
+ * rows are mocked product data for the same reason (no backend scan history yet).
+ *
+ * Reskin note (Defect 6): "the scan action floats 20pt above the glass tab bar and 20pt
+ * in from the right edge, clear of every label." Defect 11: "one ProgressBar everywhere,
+ * 8pt, capsule, surface-2 track, mint fill, tabular value with the unit one step down."
  */
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { LanguageToggle } from "@/components/LanguageToggle";
+import { Card } from "@/components/ui/Card";
+import { Icon } from "@/components/ui/Icon";
+import { ListRow, ListRowDotPill } from "@/components/ui/ListRow";
+import { Logo } from "@/components/ui/Logo";
+import { ProgressBar } from "@/components/ui/ProgressBar";
+import { ScanAction } from "@/components/ui/ScanAction";
+import { TabBar } from "@/components/ui/TabBar";
 import { useLanguage } from "@/lib/i18n";
+import { useAppearance } from "@/lib/theme/AppearanceProvider";
+import { elevation, layout, space } from "@/lib/theme/tokens";
+import { useType } from "@/lib/theme/useType";
+
+const TABS = [
+  { label: "navHome" as const, icon: "house" as const },
+  { label: "navOverview" as const, icon: "chart.bar" as const },
+  { label: "navMealLog" as const, icon: "calendar" as const },
+];
 
 export default function Home() {
   const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const [activeTab, setActiveTab] = useState(0);
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
-      <View style={styles.header}>
-        <Text style={styles.logo}>Scanalyze</Text>
-        <LanguageToggle variant="compact" />
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
+      <View
+        style={{
+          height: 56,
+          paddingHorizontal: space.xl,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Logo
+          size={34}
+          primaryColor={colors.brandPrimary}
+          accentColor={colors.accentMint}
+          wordmark={{ fontSize: 22, letterSpacing: -0.5, marginLeft: -2, gap: 1 }}
+        />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          {/* Reached: had no destination at all before screen 15 existed, not merely a
+              missing onPress. */}
+          <Pressable
+            onPress={() => router.push("/settings")}
+            hitSlop={6}
+            style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name="gearshape" size={20} color={colors.text2} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push("/upgrade")}
+            style={{
+              height: 34,
+              paddingHorizontal: 14,
+              borderRadius: 17,
+              borderWidth: 1,
+              borderColor: colors.hairline,
+              backgroundColor: colors.brandSurface,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("upgrade")}</Text>
+          </Pressable>
+          {/* Reached: same as the gear — no Profile screen existed to point this at before. */}
+          <Pressable
+            onPress={() => router.push("/profile")}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: colors.brandPrimary,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text style={[type("headline"), { color: colors.onBrand }]}>J</Text>
+          </Pressable>
+        </View>
+      </View>
+      <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
+
+      <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: layout.tabBarHeight + 40 }}>
+        <Card>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: 22,
+            }}
+          >
+            <Text style={[type("headline"), { color: colors.text1 }]}>{t("dailyTargets")}</Text>
+            <Pressable onPress={() => router.push("/adjust-goals")}>
+              <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("adjustGoals")}</Text>
+            </Pressable>
+          </View>
+          <View style={{ gap: 26 }}>
+            <ProgressBar label={t("calories")} value={1000} target={2000} unit="kcal" />
+            <ProgressBar label={t("protein")} value={20} target={140} unit="g" />
+            <ProgressBar label={t("carbs")} value={135} target={150} unit="g" />
+            <ProgressBar label={t("fiber")} value={20} target={25} unit="g" />
+          </View>
+        </Card>
+
+        <View style={{ gap: space.md, marginTop: space.xl }}>
+          <RecentScanRow
+            name={t("mockScan1Name")}
+            subtitle={t("mockScan1Subtitle")}
+            dotColor={colors.success}
+            novaLabel="NOVA 1"
+          />
+          <RecentScanRow
+            name={t("mockScan2Name")}
+            subtitle={t("mockScan2Subtitle")}
+            dotColor={colors.danger}
+            novaLabel="NOVA 4"
+          />
+        </View>
+      </ScrollView>
+
+      <View style={{ position: "absolute", right: space.xl, bottom: layout.tabBarHeight + space.xl }}>
+        <ScanAction onPress={() => router.push("/scan")} />
       </View>
 
-      <View style={styles.center}>
-        <Text style={styles.greeting}>{t("homeGreeting")}</Text>
-        <Text style={styles.subtitle}>{t("homeSubtitle")}</Text>
-
-        {/* ปุ่มหลักของแอป — ทำให้ใหญ่และกดง่ายด้วยมือเดียวตอนยืนอยู่หน้าชั้นวางของ */}
-        <Pressable
-          style={({ pressed }) => [styles.scanButton, pressed && styles.scanButtonPressed]}
-          onPress={() => router.push("/scan")}
-          accessibilityRole="button"
-          accessibilityLabel={t("scanButton")}
-        >
-          <MaterialCommunityIcons name="barcode-scan" size={68} color="#FBF6EE" />
-          <Text style={styles.scanButtonText}>{t("scanButton")}</Text>
-        </Pressable>
+      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
+        <TabBar
+          tabs={TABS.map((tab) => ({ label: t(tab.label), icon: tab.icon })) as [
+            { label: string; icon: (typeof TABS)[number]["icon"] },
+            { label: string; icon: (typeof TABS)[number]["icon"] },
+            { label: string; icon: (typeof TABS)[number]["icon"] },
+          ]}
+          active={activeTab}
+          onChange={setActiveTab}
+        />
       </View>
-
-      {/* ODbL บังคับให้แสดงเครดิต Open Food Facts — ห้ามเอาออก
-          ดู docs/API_CONTRACT.md หัวข้อ "ข้อกำหนดการใช้ข้อมูล Open Food Facts" */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-        <Text style={styles.credit}>{t("dataCredit")}</Text>
-      </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FBF6EE",
-    paddingHorizontal: 24,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  logo: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#2A4F4F",
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  greeting: {
-    fontSize: 26,
-    fontWeight: "bold",
-    color: "#2A4F4F",
-    lineHeight: 38, // เผื่อวรรณยุกต์ไทย
-    textAlign: "center",
-  },
-  subtitle: {
-    fontSize: 14,
-    color: "rgba(0,0,0,0.55)",
-    lineHeight: 22,
-    textAlign: "center",
-    marginTop: 6,
-    marginBottom: 44,
-  },
-  scanButton: {
-    width: 208,
-    height: 208,
-    borderRadius: 104,
-    backgroundColor: "#2A4F4F",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    // เงาช่วยให้ปุ่มดูกดได้ และแยกออกจากพื้นหลังสีครีม
-    shadowColor: "#2A4F4F",
-    shadowOpacity: 0.28,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
-  },
-  scanButtonPressed: {
-    transform: [{ scale: 0.96 }],
-    shadowOpacity: 0.16,
-  },
-  scanButtonText: {
-    color: "#FBF6EE",
-    fontSize: 18,
-    fontWeight: "700",
-    letterSpacing: 0.3,
-  },
-  footer: {
-    alignItems: "center",
-  },
-  credit: {
-    fontSize: 11,
-    lineHeight: 17,
-    color: "rgba(0,0,0,0.45)",
-    textAlign: "center",
-  },
-});
+/** Reskin: surface-1 card, radius16, shadow E1, padding 7/14 — tighter than the generic
+ * Card component's 16pt default, so built as a plain row rather than forcing Card's API. */
+function RecentScanRow({
+  name,
+  subtitle,
+  dotColor,
+  novaLabel,
+}: {
+  name: string;
+  subtitle: string;
+  dotColor: string;
+  novaLabel: string;
+}) {
+  const { colors } = useAppearance();
+
+  return (
+    <View
+      style={[
+        {
+          backgroundColor: colors.surface1,
+          borderRadius: 16,
+          paddingVertical: 7,
+          paddingHorizontal: 14,
+        },
+        elevation.E1.rn,
+      ]}
+    >
+      <ListRow title={name} subtitle={subtitle} trailing={<ListRowDotPill dotColor={dotColor} label={novaLabel} />} />
+    </View>
+  );
+}

@@ -1,0 +1,261 @@
+/**
+ * New export, screen 15 — Settings
+ * back chevron → large title → Account card → Appearance/Language/Units card →
+ * Deep Dive card → Notifications/Privacy/Terms/Version card → destructive card
+ *
+ * Reskin note: "No shadows on list rows — flush cards, hairline borders... per the
+ * master rule that Liquid Glass and elevation stay on the navigation layer, not
+ * settings chrome." Rows are plain Views (surface1 + hairline), not the shared Card
+ * component (Card's default variant always carries an E1 shadow).
+ *
+ * Reached from Home's gear icon, which had no destination at all before this screen
+ * existed (not merely a missing onPress).
+ */
+import Constants from "expo-constants";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { Icon } from "@/components/ui/Icon";
+import { ListRow } from "@/components/ui/ListRow";
+import { NavBar } from "@/components/ui/NavBar";
+import { Sheet } from "@/components/ui/Sheet";
+import { useLanguage, type Language } from "@/lib/i18n";
+import { MOCK_USER_EMAIL, MOCK_USER_NAME } from "@/lib/profile";
+import { getSupabase } from "@/lib/supabase";
+import { useAppearance, type AppearanceMode } from "@/lib/theme/AppearanceProvider";
+import { elevation, radius, space } from "@/lib/theme/tokens";
+import { useType } from "@/lib/theme/useType";
+
+const APPEARANCE_MODES: { id: AppearanceMode; labelKey: "appearanceSystem" | "appearanceLight" | "appearanceDark" }[] = [
+  { id: "system", labelKey: "appearanceSystem" },
+  { id: "light", labelKey: "appearanceLight" },
+  { id: "dark", labelKey: "appearanceDark" },
+];
+
+const LANGUAGES: { id: Language; labelEn: string; labelTh: string }[] = [
+  { id: "en", labelEn: "English", labelTh: "English" },
+  { id: "th", labelEn: "ไทย", labelTh: "ไทย" },
+];
+
+export default function Settings() {
+  const { t, language, setLanguage } = useLanguage();
+  const { colors, mode, setMode } = useAppearance();
+  const type = useType();
+  const router = useRouter();
+  const [langSheetOpen, setLangSheetOpen] = useState(false);
+
+  function notAvailableYet() {
+    Alert.alert(t("notAvailableYet"));
+  }
+
+  async function handleLogOut() {
+    try {
+      // getSupabase() throws synchronously (caught here, not at import time) when the
+      // env vars aren't set — same failure path as any other signOut error, both
+      // surfaced to the user instead of an uncaught crash.
+      await getSupabase().auth.signOut();
+    } catch (err) {
+      console.warn("[settings] signOut ไม่สำเร็จ", err);
+      Alert.alert(t("logOut"), err instanceof Error ? err.message : String(err));
+    }
+    router.replace("/login");
+  }
+
+  function handleDeleteAccount() {
+    Alert.alert(t("deleteAccountConfirmTitle"), t("deleteAccountConfirmBody"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("deleteAccount"), style: "destructive", onPress: notAvailableYet },
+    ]);
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
+      <NavBar variant="pushed" title="" transparent back={() => router.back()} />
+
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl }}>
+        <Text style={[type("largeTitle"), { color: colors.text1, marginTop: space.xs, marginBottom: space.lg }]}>
+          {t("settingsTitle")}
+        </Text>
+
+        <SettingsCard>
+          <ListRow
+            title={MOCK_USER_NAME}
+            subtitle={MOCK_USER_EMAIL}
+            onPress={() => router.push("/profile")}
+            leading={
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: colors.brandPrimary,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={[type("headline"), { color: colors.onBrand }]}>{MOCK_USER_NAME[0]}</Text>
+              </View>
+            }
+            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+          />
+        </SettingsCard>
+
+        <SettingsCard style={{ marginTop: 14 }}>
+          <SettingsRow icon="sun.max">
+            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("appearanceLabel")}</Text>
+            <AppearanceSegmented mode={mode} onChange={setMode} />
+          </SettingsRow>
+          <SettingsDivider />
+          <SettingsRow icon="globe" onPress={() => setLangSheetOpen(true)}>
+            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("settingsLanguageRow")}</Text>
+            <Text style={[type("body"), { color: colors.text2 }]}>{t("languageName")}</Text>
+            <Icon name="chevron.right" size={17} color={colors.text3} />
+          </SettingsRow>
+          <SettingsDivider />
+          <SettingsRow icon="gauge" onPress={notAvailableYet}>
+            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("unitsLabel")}</Text>
+            <Text style={[type("body"), { color: colors.text2 }]}>{t("unitsValue")}</Text>
+            <Icon name="chevron.right" size={17} color={colors.text3} />
+          </SettingsRow>
+        </SettingsCard>
+
+        <SettingsCard style={{ marginTop: 14 }}>
+          <SettingsRow icon="crown" onPress={() => router.push("/upgrade")}>
+            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("deepDiveLabel")}</Text>
+            <View style={{ height: 22, paddingHorizontal: 9, borderRadius: 11, backgroundColor: colors.brandSurface, alignItems: "center", justifyContent: "center" }}>
+              <Text style={[type("caption", "600"), { color: colors.brandPrimary }]}>{t("free")}</Text>
+            </View>
+            <Icon name="chevron.right" size={17} color={colors.text3} />
+          </SettingsRow>
+        </SettingsCard>
+
+        <SettingsCard style={{ marginTop: 14 }}>
+          <SettingsRow icon="bell">
+            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("notificationsLabel")}</Text>
+            <Text style={[type("footnote"), { color: colors.text3 }]}>{t("comingSoon")}</Text>
+            <Icon name="chevron.right" size={17} color={colors.text3} />
+          </SettingsRow>
+          <SettingsDivider />
+          <SettingsRow icon="shield" onPress={notAvailableYet}>
+            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("privacyPolicy")}</Text>
+            <Icon name="chevron.right" size={17} color={colors.text3} />
+          </SettingsRow>
+          <SettingsDivider />
+          <SettingsRow icon="doc.text" onPress={notAvailableYet}>
+            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("termsOfService")}</Text>
+            <Icon name="chevron.right" size={17} color={colors.text3} />
+          </SettingsRow>
+          <SettingsDivider />
+          <SettingsRow icon="cube">
+            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("appVersionLabel")}</Text>
+            <Text style={[type("body"), { color: colors.text2 }]}>{Constants.expoConfig?.version ?? "—"}</Text>
+          </SettingsRow>
+        </SettingsCard>
+
+        <SettingsCard style={{ marginTop: 26 }}>
+          <Pressable onPress={handleLogOut} style={{ height: 52, alignItems: "center", justifyContent: "center" }}>
+            <Text style={[type("body"), { color: colors.danger }]}>{t("logOut")}</Text>
+          </Pressable>
+          <SettingsDivider />
+          <Pressable onPress={handleDeleteAccount} style={{ height: 52, alignItems: "center", justifyContent: "center" }}>
+            <Text style={[type("footnote"), { color: colors.danger }]}>{t("deleteAccount")}</Text>
+          </Pressable>
+        </SettingsCard>
+      </ScrollView>
+
+      <Sheet visible={langSheetOpen} onDismiss={() => setLangSheetOpen(false)}>
+        {LANGUAGES.map((option) => (
+          <ListRow
+            key={option.id}
+            title={language === "th" ? option.labelTh : option.labelEn}
+            onPress={() => {
+              setLanguage(option.id);
+              setLangSheetOpen(false);
+            }}
+            trailing={language === option.id ? <Icon name="checkmark" size={18} color={colors.brandPrimary} /> : undefined}
+          />
+        ))}
+      </Sheet>
+    </SafeAreaView>
+  );
+}
+
+function SettingsCard({ children, style }: { children: React.ReactNode; style?: object }) {
+  const { colors } = useAppearance();
+  return (
+    <View
+      style={[
+        { backgroundColor: colors.surface1, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline, overflow: "hidden" },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+function SettingsDivider() {
+  const { colors } = useAppearance();
+  return <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />;
+}
+
+function SettingsRow({
+  icon,
+  onPress,
+  children,
+}: {
+  icon: Parameters<typeof Icon>[0]["name"];
+  onPress?: () => void;
+  children: React.ReactNode;
+}) {
+  const { colors } = useAppearance();
+  const row = (
+    <View style={{ height: 52, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.xl }}>
+      <Icon name={icon} size={20} color={colors.text2} />
+      {children}
+    </View>
+  );
+
+  if (!onPress) return row;
+
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [pressed && { opacity: 0.85 }]}>
+      {row}
+    </Pressable>
+  );
+}
+
+/**
+ * Compact 3-way pill — not the shared `Segmented`, which is a 44pt radius.pill capsule.
+ * This artboard control is ~28pt (padding 4×10, track radius 9, thumb radius 7).
+ */
+function AppearanceSegmented({ mode, onChange }: { mode: AppearanceMode; onChange: (mode: AppearanceMode) => void }) {
+  const { colors } = useAppearance();
+  const { t } = useLanguage();
+  const type = useType();
+
+  return (
+    <View style={{ flexDirection: "row", gap: 2, backgroundColor: colors.surface2, borderRadius: 9, padding: 2 }}>
+      {APPEARANCE_MODES.map((option) => {
+        const active = option.id === mode;
+        return (
+          <Pressable
+            key={option.id}
+            onPress={() => onChange(option.id)}
+            style={[
+              { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 7 },
+              active && { backgroundColor: colors.surface1 },
+              active && elevation.E1.rn,
+            ]}
+          >
+            <Text style={[type("caption", active ? "600" : "400"), { color: active ? colors.text1 : colors.text2 }]}>
+              {t(option.labelKey)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
