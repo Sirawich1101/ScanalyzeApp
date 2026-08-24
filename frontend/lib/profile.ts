@@ -16,6 +16,12 @@ import type { CanonicalAllergen } from "./allergens";
 
 const STORAGE_KEY = "scanalyze.profile.v1";
 
+// Mock persona — no real auth/user profile yet (screen 07 Home's "J" avatar and the
+// login screen both reference this same identity). Shared here so Settings/Profile
+// (screens 15/16) show the exact same name and email rather than two invented copies.
+export const MOCK_USER_NAME = "Jules";
+export const MOCK_USER_EMAIL = "jules@scanalyze.app";
+
 export interface UserProfile {
   age?: string;
   gender?: string;

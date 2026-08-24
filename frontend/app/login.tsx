@@ -2,8 +2,8 @@
  * HANDOFF §4, screen 02 — Log In
  * close X (top-right, 44) → title Large (brand-tinted — reskin's one deviation from the
  * usual largeTitle color, checked against the embedded reskin HTML, not assumed) →
- * Email label+input → Log In 56h → Or rule → 3 provider buttons (gap 10) → flex →
- * legal footnote
+ * Email label+input → Forgot Password? link → Log In 56h → Or rule → 3 provider buttons
+ * (gap 10) → flex → legal footnote
  *
  * Reskin note: "the primary is brand-700, not #999 — with a filled field it reads as
  * tappable, which the grey never did... the field is the one input component
@@ -15,10 +15,15 @@
  * wired the same way but never calls the native Sign In with Apple API (entitlement is
  * excluded — see package.json's expo.autolinking._disabledReason); "inert" means no real
  * auth attempt, not a dead button — there must be no dead-end screens in this pass.
+ *
+ * The newer export's screen 02 artboard adds a "Forgot Password?" link right-aligned
+ * below the Email field (this screen has no password field to sit beside — auth here is
+ * email-only, per the mocked flow above). Wired to /forgot-password, prefilling whatever
+ * email is already typed.
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CloseButton } from "@/components/CloseButton";
@@ -59,6 +64,12 @@ export default function Login() {
 
         <Text style={[type("footnote", "600"), { color: colors.text2, marginBottom: 7 }]}>{t("email")}</Text>
         <Input value={email} onChangeText={setEmail} placeholder={t("email")} />
+
+        <View style={{ alignItems: "flex-end", marginTop: space.sm }}>
+          <Pressable onPress={() => router.push({ pathname: "/forgot-password", params: email ? { email } : {} })} hitSlop={6}>
+            <Text style={[type("footnote", "600"), { color: colors.brandPrimary }]}>{t("forgotPasswordLink")}</Text>
+          </Pressable>
+        </View>
 
         <View style={{ marginTop: space.md }}>
           <Button title={t("logIn")} variant="primary" disabled={!email} onPress={proceed} />

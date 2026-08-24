@@ -53,6 +53,12 @@ const ANDROID_ICON: Partial<Record<SFSymbol, AndroidSymbol>> = {
   cube: "widgets", // ไม่มีตัวตรง ใช้สัญลักษณ์กล่อง/บล็อกแทน
   gauge: "speed",
   "exclamationmark.triangle": "warning",
+  // เพิ่มตอนสร้างจอ 15/16/19 — 5 ไอคอนใหม่ที่ reskin export เพิ่มมา (gear/bell/doc/pencil/mail)
+  gearshape: "settings",
+  bell: "notifications",
+  "doc.text": "description",
+  pencil: "edit",
+  envelope: "mail",
 };
 
 export interface IconProps {

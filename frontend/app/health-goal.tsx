@@ -15,29 +15,17 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import type { SFSymbol } from "expo-symbols";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
+import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
-import type { TranslationKey } from "@/lib/i18n/translations";
 import { loadProfile, saveProfile } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
-
-// Hues are literal reskin hex values, not design tokens — same pattern as health-concerns.tsx's
-// CONCERN_ROWS: each tile gets its own screen-specific accent color, distinct from brandPrimary.
-const GOALS: { id: string; titleKey: TranslationKey; hintKey: TranslationKey; icon: SFSymbol; hue: string }[] = [
-  { id: "lose_weight", titleKey: "goalLoseWeight", hintKey: "goalLoseWeightHint", icon: "target", hue: "#E5544B" },
-  { id: "build_muscle", titleKey: "goalBuildMuscle", hintKey: "goalBuildMuscleHint", icon: "dumbbell", hue: "#3E7BD8" },
-  { id: "maintain_health", titleKey: "goalMaintainHealth", hintKey: "goalMaintainHealthHint", icon: "heart", hue: "#2FA35B" },
-  { id: "improve_energy", titleKey: "goalImproveEnergy", hintKey: "goalImproveEnergyHint", icon: "bolt", hue: "#B8901A" },
-  { id: "better_sleep", titleKey: "goalBetterSleep", hintKey: "goalBetterSleepHint", icon: "moon", hue: "#6C63C7" },
-  { id: "disease_prevention", titleKey: "goalDiseasePrevention", hintKey: "goalDiseasePreventionHint", icon: "cross.case", hue: "#A8509E" },
-];
 
 // GOALS rendered 2-per-row (not a single flex-wrap grid): RN's Yoga doesn't equalize cross-axis
 // size across wrapped flex lines the way CSS grid/flexbox does, so a flex-wrap grid left two

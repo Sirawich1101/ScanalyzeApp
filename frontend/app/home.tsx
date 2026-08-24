@@ -17,6 +17,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Card } from "@/components/ui/Card";
+import { Icon } from "@/components/ui/Icon";
 import { ListRow, ListRowDotPill } from "@/components/ui/ListRow";
 import { Logo } from "@/components/ui/Logo";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -58,7 +59,17 @@ export default function Home() {
           wordmark={{ fontSize: 22, letterSpacing: -0.5, marginLeft: -2, gap: 1 }}
         />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          {/* Reached: had no destination at all before screen 15 existed, not merely a
+              missing onPress. */}
           <Pressable
+            onPress={() => router.push("/settings")}
+            hitSlop={6}
+            style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name="gearshape" size={20} color={colors.text2} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push("/upgrade")}
             style={{
               height: 34,
               paddingHorizontal: 14,
@@ -72,7 +83,9 @@ export default function Home() {
           >
             <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("upgrade")}</Text>
           </Pressable>
-          <View
+          {/* Reached: same as the gear — no Profile screen existed to point this at before. */}
+          <Pressable
+            onPress={() => router.push("/profile")}
             style={{
               width: 40,
               height: 40,
@@ -83,7 +96,7 @@ export default function Home() {
             }}
           >
             <Text style={[type("headline"), { color: colors.onBrand }]}>J</Text>
-          </View>
+          </Pressable>
         </View>
       </View>
       <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
