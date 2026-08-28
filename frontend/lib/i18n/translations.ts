@@ -25,6 +25,7 @@ export const en = {
   loginTitle: "Log In to Scanalyze",
   createAccountTitle: "Create an Account",
   email: "Email",
+  password: "Password",
   logIn: "Log In",
   signUp: "Sign up",
   or: "Or",
@@ -199,6 +200,15 @@ export const en = {
   resetLinkSentPrefix: "We sent a password reset link to ",
   resendCooldown: "Didn't get it? Resend in 0:30",
 
+  // ข้อความ error จาก Supabase Auth (ตัว SDK คืนเป็นอังกฤษเสมอ — แปลงเป็น key พวกนี้ผ่าน
+  // lib/authErrors.ts ก่อนแสดงผล ข้อความที่ไม่เข้าเงื่อนไขไหนเลยจะโชว์ดิบๆ จาก SDK แทน)
+  authInvalidCredentials: "Incorrect email or password",
+  authEmailAlreadyRegistered: "This email is already registered",
+  authWeakPassword: "Password doesn't meet the requirements",
+  authNetworkError: "Couldn't connect — check your internet connection and try again",
+  authNotConfigured: "Supabase isn't configured yet — check your .env file",
+  confirmEmailBody: "We sent a confirmation link to ",
+
   // ปุ่มเปลี่ยนภาษา
   languageName: "English",
 } as const;
@@ -216,6 +226,7 @@ export const th: Record<TranslationKey, string> = {
   loginTitle: "เข้าสู่ระบบ Scanalyze",
   createAccountTitle: "สร้างบัญชี",
   email: "อีเมล",
+  password: "รหัสผ่าน",
   logIn: "เข้าสู่ระบบ",
   signUp: "สมัครสมาชิก",
   or: "หรือ",
@@ -370,6 +381,13 @@ export const th: Record<TranslationKey, string> = {
   checkYourEmail: "ตรวจสอบอีเมลของคุณ",
   resetLinkSentPrefix: "เราได้ส่งลิงก์รีเซ็ตรหัสผ่านไปที่ ",
   resendCooldown: "ยังไม่ได้รับ? ส่งอีกครั้งใน 0:30",
+
+  authInvalidCredentials: "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
+  authEmailAlreadyRegistered: "อีเมลนี้ถูกใช้ลงทะเบียนแล้ว",
+  authWeakPassword: "รหัสผ่านไม่ตรงตามเงื่อนไขที่กำหนด",
+  authNetworkError: "เชื่อมต่อไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
+  authNotConfigured: "ยังไม่ได้ตั้งค่า Supabase — ตรวจสอบไฟล์ .env",
+  confirmEmailBody: "เราได้ส่งลิงก์ยืนยันบัญชีไปที่ ",
 
   languageName: "ไทย",
 };

@@ -12,6 +12,11 @@
  * none — logo lockup straight into the CTA stack. An earlier pass kept v1's tagline copy
  * as a deliberate exception; that call is reversed now that side-by-side comparison against
  * the actual mockup confirmed it doesn't belong (2569-08-22).
+ *
+ * Session bootstrap (PROMPT J.5): the cold-start check for an existing session lives in
+ * app/_layout.tsx, gating the splash screen alongside font loading — by the time this
+ * screen is ever visible, _layout has already redirected a logged-in user to /home
+ * before hiding the splash, so this screen itself needs no auth logic of its own.
  */
 import { useRouter } from "expo-router";
 import { View } from "react-native";
