@@ -22,11 +22,10 @@
  * this is the one screen area exempt from the "no hardcoded colors" rule, not an oversight).
  */
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
 
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
