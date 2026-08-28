@@ -30,6 +30,10 @@ const token = data.session?.access_token;
 
 **backend ไม่เคยรับ `user_id` จาก request body** — ตัวตนผู้ใช้มาจาก token เท่านั้น ไม่งั้นใครก็อ้างเป็นใครก็ได้
 
+> ⚠️ ตารางด้านบนใช้กับ `/api/scan` และ `/api/analyze-label` เท่านั้น — endpoint ตั้งแต่หัวข้อ 3
+> เป็นต้นไป (`/api/me`, `/api/me/allergens`, `/api/meal-log`) เป็นข้อมูล **ส่วนตัวของผู้ใช้คนนั้น
+> โดยตรง** จึง**บังคับล็อกอิน** ไม่ใช่ทางเลือก — ไม่ส่ง token หรือ token หมดอายุ ได้ `401` เสมอ
+
 ---
 
 ## ⚠️ สองฟิลด์นี้คนละความหมาย อย่าสับสน
@@ -148,6 +152,213 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
 
 ---
 
+## 3. `GET /api/me` — ดึงโปรไฟล์ของผู้ใช้ที่ล็อกอินอยู่
+
+Header (บังคับ): `Authorization: Bearer <access_token>`
+
+### Response — มีโปรไฟล์แล้ว (200)
+```json
+{
+  "displayName": "จูลส์",
+  "age": 28,
+  "heightCm": 170,
+  "weightKg": 72,
+  "targetWeightKg": 65,
+  "goal": "lose_weight",
+  "activityLevel": "moderate",
+  "concerns": ["reduce_upf"]
+}
+```
+ฟิลด์ไหนที่ผู้ใช้ยังไม่เคยกรอกจะเป็น `null` (ไม่ใช่หายไปจาก response)
+
+### Response — ยังไม่เคยบันทึกโปรไฟล์เลย (404)
+```json
+{ "error": "profile_not_found", "message": "ยังไม่มีโปรไฟล์ผู้ใช้นี้" }
+```
+> ⚠️ **สำคัญ**: `404` ที่นี่แปลว่า **"ผู้ใช้คนนี้ยังไม่เคยทำ onboarding"** ไม่ใช่ error ทั่วไป — นี่คือ
+> สัญญาณที่ตั้งใจไว้ให้ frontend ใช้แยก "ล็อกอินสำเร็จแต่โปรไฟล์ยังไม่มี" ออกจาก "โปรไฟล์มีอยู่แล้ว"
+> (login.tsx ตอนนี้สมมติว่าบัญชีที่มีอยู่ย่อมทำ onboarding แล้วเสมอ แล้วพาไป Home ตรงๆ —
+> endpoint นี้คือตัวที่จะทำให้เช็คจริงได้ในอนาคต ยังไม่ได้ต่อเข้ากับ login flow ในรอบนี้)
+
+### Error
+```json
+{ "error": "unauthorized", "message": "กรุณาเข้าสู่ระบบก่อนใช้งาน" }
+```
+
+---
+
+## 4. `PUT /api/me` — สร้าง/แก้ไขโปรไฟล์ (partial update)
+
+Header (บังคับ): `Authorization: Bearer <access_token>`
+
+### Request
+ส่งเฉพาะฟิลด์ที่ต้องการแก้ — ฟิลด์ที่ไม่ส่งมาจะไม่ถูกแตะเลย (ไม่ใช่ถูกเขียนทับด้วย `null`)
+```json
+{ "age": 29, "goal": "build_muscle" }
+```
+ฟิลด์ที่รับได้ทั้งหมด: `displayName`, `age`, `heightCm`, `weightKg`, `targetWeightKg`, `goal`, `activityLevel`, `concerns` (string[])
+
+`goal` ต้องเป็นหนึ่งใน 6 ค่านี้เท่านั้น (ตรงกับ `frontend/lib/goals.ts` และ CHECK constraint ของ migration 005):
+`lose_weight` `build_muscle` `maintain_health` `improve_energy` `better_sleep` `disease_prevention`
+
+### Response (200)
+เหมือน `GET /api/me` เป๊ะๆ — คืนโปรไฟล์เต็มหลังบันทึก (insert ถ้ายังไม่มีแถว, update ถ้ามีแล้ว)
+
+### Error
+```json
+{ "error": "invalid_goal", "message": "goal ต้องเป็นหนึ่งใน: lose_weight, build_muscle, ..." }
+```
+```json
+{ "error": "empty_patch", "message": "ต้องส่งอย่างน้อย 1 ฟิลด์: displayName, age, ..." }
+```
+`empty_patch`: กัน body ว่างหรือพิมพ์ผิด (เช่นส่ง `display_name` แบบ snake_case แทน `displayName`)
+ไม่ให้ผ่านไปสร้างแถวโปรไฟล์เปล่าๆ เงียบๆ — ถ้าเกิดขึ้นจริง `GET /api/me` จะคืน `200` (มีแถวแล้ว)
+ทั้งที่ผู้ใช้ไม่เคยกรอกอะไรเลย ทำให้ signal "onboarding แล้วหรือยัง" ใช้ไม่ได้
+
+---
+
+## 5. `GET /api/me/allergens` — ดึงรายการสารก่อภูมิแพ้ของผู้ใช้
+
+Header (บังคับ): `Authorization: Bearer <access_token>`
+
+### Response (200)
+```json
+{ "allergens": ["นม", "กลูเตน"] }
+```
+ชื่อไทยตาม canonical เท่านั้น (14 ชนิด — ดู `backend/src/lib/allergens.ts`) ไม่มีข้อมูลเลยคืน `{ "allergens": [] }`
+
+---
+
+## 6. `PUT /api/me/allergens` — แทนที่รายการสารก่อภูมิแพ้ทั้งชุด
+
+> ตามการตัดสินใจใน `docs/DECISION_user_allergens.md` (ทางเลือก B) — endpoint นี้คือด่านตรวจ
+> canonical name ฝั่งเซิร์ฟเวอร์ ที่เอกสารนั้นระบุว่าเป็นเหตุผลหลักที่เลือกทำ endpoint แทนให้ frontend
+> เขียนตรงเข้า Supabase
+
+Header (บังคับ): `Authorization: Bearer <access_token>`
+
+### Request
+**Full replace ไม่ใช่ merge** — ส่งรายการทั้งหมดที่ต้องการให้เป็นผลลัพธ์สุดท้าย ไม่ใช่แค่รายการที่เพิ่ม
+```json
+{ "allergens": ["นม", "กลูเตน"] }
+```
+ล้างรายการทั้งหมด: ส่ง `{ "allergens": [] }`
+
+### Response (200)
+```json
+{ "allergens": ["นม", "กลูเตน"] }
+```
+(หลัง dedupe ถ้าส่งชื่อซ้ำมา)
+
+### Error
+```json
+{ "error": "invalid_allergens", "message": "allergens ต้องเป็น array ของชื่อสารก่อภูมิแพ้ (string[])" }
+```
+```json
+{ "error": "invalid_allergens", "message": "ไม่รู้จักสารก่อภูมิแพ้: Milk — ต้องเป็นชื่อไทยตาม canonical เท่านั้น" }
+```
+ชื่อที่ไม่ตรง canonical (เช่น `"Milk"` แทน `"นม"`) ถูกปฏิเสธที่นี่ **ก่อน**เขียนลงฐานข้อมูล — นี่คือจุด
+ป้องกันบั๊กจริงที่เคยเกิด (ดู `DECISION_user_allergens.md`) ที่ frontend เก็บชื่อผิดรูปแบบแล้ว
+`matchUserAllergens()` จับคู่ไม่เจอเงียบๆ
+
+---
+
+## 7. `GET /api/meal-log?date=YYYY-MM-DD` — ดึงบันทึกการกินของวันนั้น
+
+Header (บังคับ): `Authorization: Bearer <access_token>`
+
+`date` เป็น optional — ไม่ส่งมา default เป็น **วันนี้ตามเวลาไทย (Asia/Bangkok, UTC+7 คงที่ ไม่มี DST)**
+ไม่ใช่ UTC — เลือกเพราะผู้ใช้ทั้งหมดอยู่ไทย ถ้าใช้ UTC ตรงๆ มื้อดึกๆ (20:00-23:59 ไทย = หลังเที่ยงคืน
+UTC) จะถูกนับเป็นวันถัดไปผิด
+
+### Response (200)
+```json
+{
+  "date": "2026-08-28",
+  "entries": [
+    {
+      "id": "a1b2c3...",
+      "barcode": "3017620422003",
+      "product": "Nutella",
+      "brand": "Ferrero",
+      "time": "2026-08-28T02:00:00.000Z",
+      "portions": 2,
+      "mealType": "breakfast",
+      "nova": 4,
+      "nutriScore": "e",
+      "cal": 1078,
+      "protein": 12.6,
+      "carbs": 115,
+      "fat": 61.8
+    }
+  ],
+  "summary": {
+    "cal": 1078,
+    "protein": 12.6,
+    "carbs": 115,
+    "fat": 61.8,
+    "upfPercent": 100
+  }
+}
+```
+- `cal`/`protein`/`carbs`/`fat` ต่อเอนทรี = ค่า nutriments **ต่อ 100 กรัม** ของสินค้า **คูณด้วย `portions` ตรงๆ**
+  — ⚠️ **schema ปัจจุบันไม่มีฟิลด์ "น้ำหนักต่อหน่วยบริโภคเป็นกรัม" เลยทั้งใน `products` และ
+  `meal_log_entries`** จึงตีความ "1 portion" ว่ากินสินค้านั้นเต็ม 100 กรัม เป็นการประมาณ ไม่ใช่ค่าจริง
+  ที่วัดได้ — ต้องแก้ตอนที่มีข้อมูลปริมาณต่อหน่วยบริโภคจริง (มีเอกสารเป็น known gap ไว้แล้ว)
+- ถ้าสินค้าของเอนทรีนั้นไม่มี `nutriments` เลย (เช่นบันทึกจากรูปถ่ายที่ผ่าน Gemini) `cal`/`protein`/
+  `carbs`/`fat` ของเอนทรีนั้นเป็น **`null`** (ไม่ใช่ `0` — `0` แปลว่า "มีข้อมูลแล้วบังเอิญเป็นศูนย์")
+  และ**ไม่ถูกนับเข้า `summary` เลย** ไม่ใช่นับเป็น 0 ที่จะทำให้ยอดรวมของวันดูต่ำกว่าความจริงแบบเงียบๆ
+- `summary.upfPercent` = เปอร์เซ็นต์ของเอนทรีที่เป็น `nova === 4` จากเอนทรีทั้งหมดของวันนั้น (นับจาก
+  `nova_group` ไม่ใช่จาก `nutriments` จึงยังนับได้แม้เอนทรีนั้นไม่มีข้อมูลโภชนาการ) ไม่มีเอนทรีเลยได้ `0`
+  (ไม่ใช่ `NaN` จาก 0/0)
+- `product`: `name_th` ถ้ามี ไม่งั้น `name_en` (pattern เดียวกับ `POST /api/scan`)
+
+### Error
+```json
+{ "error": "invalid_date", "message": "date ต้องอยู่ในรูปแบบ YYYY-MM-DD" }
+```
+(รวมถึงวันที่ที่ไม่มีจริงในปฏิทิน เช่น `2024-02-30`)
+
+---
+
+## 8. `POST /api/meal-log` — เพิ่มบันทึกการกิน 1 รายการ
+
+Header (บังคับ): `Authorization: Bearer <access_token>`
+
+### Request
+```json
+{ "barcode": "3017620422003", "portions": 2, "mealType": "breakfast" }
+```
+- `barcode` (บังคับ): ต้องมีอยู่ใน `products` แล้วเท่านั้น (สแกนหรือถ่ายรูปฉลากให้บันทึกลงแคตตาล็อกก่อน)
+- `portions` (optional, default `1`)
+- `mealType` (optional, default `null`) — **ยังไม่มี validation ค่าที่รับได้** ตั้งใจตามที่ migration 006
+  ระบุไว้ว่ายังไม่มีหน้า "Add to Meal Log" จริงจึงยังไม่ชัดว่าค่าจะเป็น `"breakfast"` หรือ `"Breakfast"`
+- `logged_at` **ไม่มีในนี้เลย** — ใช้เวลา `now()` ของฐานข้อมูลเสมอ แม้ว่า HANDOFF สเปกของหน้า "Add to
+  Meal Log" (screen 12) จะมีช่อง "Time" ให้ผู้ใช้เลือกเวลาย้อนหลังได้ — ยังไม่ทำในรอบนี้เพราะ prompt
+  นี้กำหนด request shape ไว้แค่ 3 ฟิลด์นี้ ถ้าต้องให้เลือกเวลาเองจริง ต้องเพิ่ม field แยกต่างหากทีหลัง
+  (schema เองก็ไม่มีคอลัมน์ `notes` ที่ screen 12 สเปกไว้เหมือนกัน — known gap เดียวกัน)
+
+### Response (201)
+```json
+{
+  "id": "a1b2c3...",
+  "barcode": "3017620422003",
+  "portions": 2,
+  "mealType": "breakfast",
+  "time": "2026-08-28T02:00:00.000Z"
+}
+```
+
+### Error
+```json
+{ "error": "invalid_barcode", "message": "รูปแบบบาร์โค้ดไม่ถูกต้อง" }
+```
+```json
+{ "error": "product_not_found", "message": "ไม่พบสินค้านี้ในระบบ — ต้องสแกนหรือถ่ายรูปฉลากให้บันทึกลงแคตตาล็อกก่อน" }
+```
+
+---
+
 ## TypeScript types (ก๊อปไปใช้ในฝั่ง frontend ได้เลย)
 
 ```ts
@@ -197,6 +408,60 @@ interface AnalyzeLabelResponse {
 interface ApiError {
   error: string;
   message: string;
+}
+
+// ── /api/me, /api/me/allergens, /api/meal-log — ทั้งหมดบังคับล็อกอิน (401 ถ้าไม่มี/หมดอายุ token)
+
+type Goal =
+  | "lose_weight"
+  | "build_muscle"
+  | "maintain_health"
+  | "improve_energy"
+  | "better_sleep"
+  | "disease_prevention";
+
+interface ProfileResponse {
+  displayName: string | null;
+  age: number | null;
+  heightCm: number | null;
+  weightKg: number | null;
+  targetWeightKg: number | null;
+  goal: Goal | null;
+  activityLevel: string | null;
+  concerns: string[] | null;
+}
+
+interface AllergensResponse {
+  allergens: string[]; // ชื่อไทย canonical เท่านั้น
+}
+
+interface MealLogEntry {
+  id: string;
+  barcode: string | null;
+  product: string | null;
+  brand: string | null;
+  time: string; // ISO 8601
+  portions: number;
+  mealType: string | null;
+  nova: NovaGroup | null;
+  nutriScore: string | null;
+  // null = สินค้าไม่มีข้อมูลโภชนาการ (ไม่นับเข้า summary) — ไม่ใช่ 0
+  cal: number | null;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
+}
+
+interface MealLogResponse {
+  date: string; // YYYY-MM-DD ตามเวลาไทย
+  entries: MealLogEntry[];
+  summary: {
+    cal: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    upfPercent: number; // % ของเอนทรีที่เป็น NOVA 4 — 0 ถ้าไม่มีเอนทรีเลย ไม่ใช่ NaN
+  };
 }
 ```
 

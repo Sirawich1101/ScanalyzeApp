@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { buildMealLogResponse, parseDateParam, todayInBangkok } from "../src/services/mealLogSummary";
+
+test("parseDateParam: รูปแบบผิด (ไม่ใช่ YYYY-MM-DD) ต้องได้ null", () => {
+  assert.equal(parseDateParam("28-08-2026"), null);
+  assert.equal(parseDateParam("2026/08/28"), null);
+  assert.equal(parseDateParam("not-a-date"), null);
+  assert.equal(parseDateParam(""), null);
+});
+
+test("parseDateParam: วันที่ไม่มีจริงในปฏิทิน (เช่น 30 กุมภาพันธ์) ต้องได้ null ไม่ใช่ normalize ข้ามเดือนไปเงียบๆ", () => {
+  assert.equal(parseDateParam("2024-02-30"), null);
+  assert.equal(parseDateParam("2026-13-01"), null);
+  assert.equal(parseDateParam("2026-00-15"), null);
+});
+
+test("parseDateParam: เที่ยงคืนตามเวลาไทยของวันที่ระบุ ต้องตรงกับ 17:00 UTC ของวันก่อนหน้า (UTC+7)", () => {
+  const range = parseDateParam("2026-08-28");
+  assert.ok(range);
+  assert.equal(range!.startUTC.toISOString(), "2026-08-27T17:00:00.000Z");
+  assert.equal(range!.endUTC.toISOString(), "2026-08-28T17:00:00.000Z");
+});
+
+test("todayInBangkok: คืนรูปแบบ YYYY-MM-DD เสมอ", () => {
+  assert.match(todayInBangkok(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("buildMealLogResponse: ไม่มีเอนทรีเลย ต้องได้ summary เป็นศูนย์ทั้งหมด ไม่ใช่ NaN (0/0)", () => {
+  const result = buildMealLogResponse("2026-08-28", []);
+
+  assert.deepEqual(result.entries, []);
+  assert.equal(result.summary.cal, 0);
+  assert.equal(result.summary.upfPercent, 0);
+});
+
+test("buildMealLogResponse: คูณค่า nutriments ต่อ 100g ด้วย portions แล้วรวมยอด", () => {
+  const result = buildMealLogResponse("2026-08-28", [
+    {
+      id: "e1",
+      barcode: "111",
+      portions: 2,
+      meal_type: "breakfast",
+      logged_at: "2026-08-28T02:00:00.000Z",
+      products: {
+        name_en: "Test Product",
+        name_th: null,
+        brand: null,
+        nova_group: 3,
+        nutriscore_grade: "c",
+        nutriments: { "energy-kcal_100g": 100, proteins_100g: 10, carbohydrates_100g: 20, fat_100g: 5 },
+      },
+    },
+  ]);
+
+  assert.equal(result.entries[0].cal, 200);
+  assert.equal(result.entries[0].protein, 20);
+  assert.equal(result.entries[0].carbs, 40);
+  assert.equal(result.entries[0].fat, 10);
+  assert.equal(result.summary.cal, 200);
+  assert.equal(result.summary.upfPercent, 0); // NOVA 3 ไม่ใช่ 4
+});
+
+test("buildMealLogResponse: ไม่มี nutriments (products เป็น null ทั้งก้อน หรือ nutriments เป็น null) ต้องได้ null ไม่ใช่ NaN และไม่ถูกนับเข้ายอดรวม", () => {
+  const result = buildMealLogResponse("2026-08-28", [
+    {
+      id: "e1",
+      barcode: "111",
+      portions: 1,
+      meal_type: null,
+      logged_at: "2026-08-28T02:00:00.000Z",
+      products: {
+        name_en: null,
+        name_th: "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)",
+        brand: null,
+        nova_group: 4,
+        nutriscore_grade: null,
+        nutriments: null,
+      },
+    },
+    {
+      id: "e2",
+      barcode: null,
+      portions: 1,
+      meal_type: null,
+      logged_at: "2026-08-28T03:00:00.000Z",
+      products: null,
+    },
+  ]);
+
+  assert.equal(result.entries[0].cal, null);
+  assert.equal(result.entries[1].product, null);
+  assert.equal(result.entries[1].nova, null);
+  assert.equal(result.summary.cal, 0);
+  assert.equal(Number.isNaN(result.summary.cal), false);
+  // e1 เป็น NOVA 4, e2 ไม่มีสินค้าเลยจึง nova เป็น null (ไม่นับเป็น NOVA 4) → 1 ใน 2 = 50%
+  assert.equal(result.summary.upfPercent, 50);
+});
+
+test("buildMealLogResponse: ชื่อสินค้าใช้ name_th ก่อน name_en เสมอ (ตาม pattern เดียวกับ productLookup.ts)", () => {
+  const result = buildMealLogResponse("2026-08-28", [
+    {
+      id: "e1",
+      barcode: "111",
+      portions: 1,
+      meal_type: null,
+      logged_at: "2026-08-28T02:00:00.000Z",
+      products: {
+        name_en: "English Name",
+        name_th: "ชื่อไทย",
+        brand: null,
+        nova_group: 1,
+        nutriscore_grade: null,
+        nutriments: null,
+      },
+    },
+  ]);
+
+  assert.equal(result.entries[0].product, "ชื่อไทย");
+});

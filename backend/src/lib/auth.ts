@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { diffAllergenLists } from "./allergens";
 import { AllergenCheckStatus } from "../types";
 
 /**
@@ -33,6 +34,35 @@ export async function getUserAllergens(userId: string): Promise<string[]> {
 
   if (error) throw error;
   return (data ?? []).map((row) => row.allergen_name);
+}
+
+/**
+ * แทนที่รายการสารก่อภูมิแพ้ของผู้ใช้ทั้งชุด (PUT /api/me/allergens — full replace ไม่ใช่ merge)
+ * ผู้เรียกต้องตรวจ canonical name และ dedupe มาก่อนแล้ว (ดู lib/allergens.ts's isCanonicalAllergen)
+ *
+ * ทำงานแบบ diff (ลบเฉพาะที่หายไป เพิ่มเฉพาะที่ใหม่) ไม่ใช่ "ลบทั้งหมดแล้วใส่ใหม่ทั้งหมด" —
+ * เหตุผลอยู่ที่คอมเมนต์ของ diffAllergenLists ใน lib/allergens.ts ไม่ต้องอยู่ใน transaction
+ * เดียวกันก็ปลอดภัย เพราะไม่มีขั้นตอนไหนที่ทำให้รายการทั้งหมดว่างเปล่าไปชั่วขณะเลย
+ */
+export async function replaceUserAllergens(userId: string, allergenNames: string[]): Promise<void> {
+  const existing = await getUserAllergens(userId);
+  const { toRemove, toAdd } = diffAllergenLists(existing, allergenNames);
+
+  if (toRemove.length > 0) {
+    const { error: deleteError } = await supabase
+      .from("user_allergens")
+      .delete()
+      .eq("user_id", userId)
+      .in("allergen_name", toRemove);
+    if (deleteError) throw deleteError;
+  }
+
+  if (toAdd.length > 0) {
+    const { error: insertError } = await supabase
+      .from("user_allergens")
+      .insert(toAdd.map((allergen_name) => ({ user_id: userId, allergen_name })));
+    if (insertError) throw insertError;
+  }
 }
 
 /** หาว่าสารก่อภูมิแพ้ในสินค้า ตรงกับที่ผู้ใช้แพ้อันไหนบ้าง */
