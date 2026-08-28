@@ -1,0 +1,513 @@
+/**
+ * HANDOFF §4, screens 10 + 11 — Product Analysis (Simple / Explain)
+ * nav (back · title · heart) → Segmented (Simple/Explain/Deep Dive) → product + 2 ScoreBadges →
+ * [Simple: UPF Level → Key Notes → Allergen Alerts → Goal Match] |
+ * [Explain: Why is this UPF? → Ingredient Breakdown (inset tiles) → Key Notes] →
+ * Add to Meal Log → Scan Another
+ *
+ * One route, not two: HANDOFF's own rows for 10 ("nav → Segmented → product + 2 ScoreBadges →
+ * UPF Level → ...") and 11 ("identical chrome → Segmented → product + scores → Why is this
+ * UPF? → ...") both start with the same Segmented control, and thai-copy-glossary.md confirms
+ * "Simple · Explain · Deep Dive" is that control's 3 labels — so Explain is reached by tapping
+ * the "Explain" segment on this same screen, not by pushing to a separate route. "Deep Dive" is
+ * the paywall tier (screen 17, already built) — tapping it routes to /upgrade instead of
+ * switching segments, same "no dead segment" precedent as Settings' own Deep Dive row.
+ *
+ * PROMPT K.1/K.2 findings baked into this screen (see the PROMPT K chat report for the full
+ * writeup):
+ *   - allergenCheckStatus/myAllergenMatches are ALREADY resolved server-side by both /api/scan
+ *     and /api/analyze-label — this screen never calls GET /api/me/allergens itself.
+ *   - There is NO structured per-ingredient breakdown (no name/role/note per ingredient) in
+ *     either endpoint's response — only a flat `ingredients: string[]` plus prose `upfExplainer`
+ *     and short `keyNotes: string[]`. Ingredient Breakdown below is built from that flat list,
+ *     not invented per-ingredient roles.
+ *   - `nutriscoreGrade`/`brand` are present on live Open Food Facts results but MISSING on
+ *     Supabase cache-hit results and always missing on Gemini results (confirmed by reading
+ *     productLookup.ts directly) — the Nutri-Score badge below has a real "not available"
+ *     state for exactly this reason, not just defensive padding.
+ */
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Icon } from "@/components/ui/Icon";
+import { ListRowIconTile } from "@/components/ui/ListRow";
+import { NavBar } from "@/components/ui/NavBar";
+import { ScoreBadge } from "@/components/ui/ScoreBadge";
+import { Segmented } from "@/components/ui/Segmented";
+import { getMyProfile } from "@/lib/api";
+import { GOALS } from "@/lib/goals";
+import { useLanguage } from "@/lib/i18n";
+import type { TranslationKey } from "@/lib/i18n/translations";
+import { useAppearance } from "@/lib/theme/AppearanceProvider";
+import { radius, scoreColors, space } from "@/lib/theme/tokens";
+import { useType } from "@/lib/theme/useType";
+import type { AnalysisResult, NovaGroup, ProfileResponse, TrafficLight } from "@/lib/types";
+
+type NutriGrade = "A" | "B" | "C" | "D" | "E";
+const NUTRI_GRADES: readonly NutriGrade[] = ["A", "B", "C", "D", "E"];
+
+/** OFF/DB store grades lowercase ('a'-'e') — ScoreBadge's scoreColors.nutri keys are uppercase.
+ * Also handles "unknown"/"not-applicable" (real OFF values, confirmed live earlier this
+ * session) and the cache-hit case where the field is missing entirely — all fall through to
+ * null, meaning "no badge", never a guessed letter. */
+function toNutriGrade(raw: string | null | undefined): NutriGrade | null {
+  if (!raw) return null;
+  const upper = raw.toUpperCase();
+  return (NUTRI_GRADES as readonly string[]).includes(upper) ? (upper as NutriGrade) : null;
+}
+
+const NUTRI_DESC_KEY: Record<NutriGrade, TranslationKey> = {
+  A: "nutriScoreDescA",
+  B: "nutriScoreDescB",
+  C: "nutriScoreDescC",
+  D: "nutriScoreDescD",
+  E: "nutriScoreDescE",
+};
+
+const UPF_LEVEL_BY_TRAFFIC: Record<TrafficLight, keyof typeof scoreColors.upf> = {
+  green: "low",
+  yellow: "moderate",
+  red: "high",
+};
+
+const UPF_LEVEL_LABEL_KEY: Record<keyof typeof scoreColors.upf, TranslationKey> = {
+  low: "upfLevelLow",
+  moderate: "upfLevelModerate",
+  high: "upfLevelHigh",
+};
+
+/**
+ * Goal Match's first-pass rule (PROMPT K.4): NOVA 1-2 OR Nutri-Score A/B → match; NOVA 3-4 OR
+ * Nutri-Score D/E → no match. NOVA alone already partitions every possible value into exactly
+ * one of those two buckets (no middle value), so the only real ambiguity is Nutri-Score's own
+ * middle grade (C) and "unknown"/"not-applicable" — those never override NOVA because they
+ * don't independently signal "good" or "bad" in the rule as stated. That leaves genuine
+ * disagreement (e.g. NOVA 4 but Nutri-Score A) as the one case actually needing a resolution:
+ * resolved in favor of NOVA, since NOVA is this app's already-established primary signal (the
+ * traffic light and UPF Level card on this same screen are NOVA-only) and has no ambiguous
+ * middle grade the way Nutri-Score does. Net effect: the boolean below is fully decided by
+ * NOVA; Nutri-Score is not looked at at all for the boolean, only NOVA's <=2/>=3 split — stated
+ * plainly here rather than pretending Nutri-Score has more influence than it actually does.
+ */
+function computeGoalMatch(novaGroup: NovaGroup): boolean {
+  return novaGroup <= 2;
+}
+
+export default function ProductAnalysis() {
+  const { result: rawResult } = useLocalSearchParams<{ result: string }>();
+  const router = useRouter();
+  const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
+  const [segment, setSegment] = useState(0);
+  const [profileState, setProfileState] = useState<"loading" | "unavailable" | ProfileResponse>("loading");
+
+  const result = useMemo<AnalysisResult | null>(() => {
+    if (!rawResult) return null;
+    try {
+      return JSON.parse(rawResult) as AnalysisResult;
+    } catch {
+      return null;
+    }
+  }, [rawResult]);
+
+  useEffect(() => {
+    let cancelled = false;
+    // ล้มเหลวไม่ว่าเหตุผลอะไร (ไม่ได้ล็อกอิน / ยังไม่ทำ onboarding / server error / เน็ตหลุด)
+    // ก็ถือเป็น "ไม่มีเป้าหมายให้เทียบตอนนี้" เหมือนกันหมดสำหรับการ์ดนี้โดยเฉพาะ — การ์ดนี้เป็นแค่
+    // ส่วนเสริม ไม่ควรมี retry/error UI แยกของตัวเองที่ทำให้หน้าทั้งหน้าดูซับซ้อนเกินจำเป็น
+    getMyProfile()
+      .then((profile) => {
+        if (!cancelled) setProfileState(profile ?? "unavailable");
+      })
+      .catch(() => {
+        if (!cancelled) setProfileState("unavailable");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function notAvailableYet() {
+    Alert.alert(t("notAvailableYet"));
+  }
+
+  function handleSegmentChange(index: number) {
+    if (index === 2) {
+      router.push("/upgrade");
+      return;
+    }
+    setSegment(index);
+  }
+
+  if (!result) {
+    // ปกติมาจาก scan.tsx เสมอพร้อม result จริง — กันไว้เฉยๆ ไม่ควรเกิดขึ้นจริงในเส้นทางปกติ
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
+        <NavBar variant="pushed" title={t("productAnalysisTitle")} back={() => router.back()} />
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl }}>
+          <Text style={[type("body"), { color: colors.text2, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
+      <NavBar
+        variant="pushed"
+        title={t("productAnalysisTitle")}
+        back={() => router.back()}
+        trailing={
+          // ยังไม่มีฟีเจอร์บันทึกสินค้าโปรด (favorite) ที่ backend เลย — ปุ่มมีจริงตาม HANDOFF
+          // แต่ยังไม่ทำอะไรจริง แสดง "ยังไม่เปิดให้ใช้งาน" แทนการแกล้งทำเป็นบันทึกสำเร็จ
+          <Pressable onPress={notAvailableYet} hitSlop={8} accessibilityRole="button">
+            <Icon name="heart" size={22} color={colors.text2} />
+          </Pressable>
+        }
+      />
+
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxl, gap: space.lg }}>
+        <Segmented
+          items={[
+            { label: t("segmentSimple") },
+            { label: t("segmentExplain") },
+            { label: t("segmentDeepDive"), badge: true },
+          ]}
+          index={segment}
+          onChange={handleSegmentChange}
+        />
+
+        <ProductHeader result={result} />
+
+        {result.confidence === "low" ? (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.sm,
+              backgroundColor: colors.surface2,
+              borderRadius: radius.card,
+              padding: space.md,
+            }}
+          >
+            <Icon name="exclamationmark.triangle" size={18} color={colors.warning} />
+            <Text style={[type("footnote"), { color: colors.text2, flex: 1 }]}>{t("lowConfidenceWarning")}</Text>
+          </View>
+        ) : null}
+
+        {segment === 0 ? (
+          <>
+            <UpfLevelCard trafficLight={result.trafficLight} />
+            <KeyNotesCard keyNotes={result.keyNotes} hasNutrimentSource={Boolean(result.barcode)} />
+            <AllergenAlertsCard result={result} />
+            <GoalMatchCard novaGroup={result.novaGroup} profileState={profileState} />
+          </>
+        ) : (
+          <ExplainContent result={result} />
+        )}
+
+        <View style={{ gap: space.sm, marginTop: space.sm }}>
+          <Button title={t("addToMealLogButton")} variant="primary" onPress={notAvailableYet} />
+          <Button title={t("scanAnotherButton")} variant="secondary" onPress={() => router.back()} />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function ProductHeader({ result }: { result: AnalysisResult }) {
+  const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
+  const nutriGrade = toNutriGrade(result.nutriscoreGrade);
+
+  return (
+    <View>
+      <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-start" }}>
+        {result.imageUrl ? (
+          <Image source={{ uri: result.imageUrl }} style={{ width: 64, height: 64, borderRadius: radius.tile }} />
+        ) : (
+          <View
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: radius.tile,
+              backgroundColor: colors.surface2,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name="cube" size={26} color={colors.text3} />
+          </View>
+        )}
+        <View style={{ flex: 1 }}>
+          <Text style={[type("title3"), { color: colors.text1 }]} numberOfLines={2}>
+            {result.name}
+          </Text>
+          {result.brand ? (
+            <Text style={[type("subhead"), { color: colors.text2 }]} numberOfLines={1}>
+              {result.brand}
+            </Text>
+          ) : null}
+          {/* ผลจาก /api/analyze-label ไม่มีชื่อสินค้าจริงเลย (ดูหมายเหตุที่ AnalysisResult ใน
+              lib/types.ts) — rawText (ข้อความดิบที่ AI อ่านได้จากฉลาก) มีประโยชน์กว่าไม่แสดงอะไรเลย */}
+          {!result.barcode && result.rawText ? (
+            <Text style={[type("footnote"), { color: colors.text3 }]} numberOfLines={2}>
+              {result.rawText}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+
+      <View style={{ flexDirection: "row", gap: space.xl, marginTop: space.md }}>
+        <View style={{ alignItems: "center", gap: 4 }}>
+          <ScoreBadge kind="nova" value={result.novaGroup} />
+          <Text style={[type("caption", "600"), { color: colors.text2 }]}>NOVA</Text>
+        </View>
+        <View style={{ alignItems: "center", gap: 4 }}>
+          {nutriGrade ? (
+            <>
+              <ScoreBadge kind="nutri" value={nutriGrade} />
+              <Text style={[type("caption", "600"), { color: colors.text2 }]}>{t("nutritionScoreLabel")}</Text>
+            </>
+          ) : (
+            <>
+              <View
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 28,
+                  backgroundColor: colors.surface2,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={[type("title2"), { color: colors.text3, fontWeight: "700" }]}>?</Text>
+              </View>
+              <Text style={[type("caption", "600"), { color: colors.text3 }]}>{t("nutritionScoreLabel")}</Text>
+            </>
+          )}
+        </View>
+      </View>
+
+      <Text style={[type("footnote"), { color: colors.text2, marginTop: space.sm }]}>
+        {nutriGrade ? t(NUTRI_DESC_KEY[nutriGrade]) : t("nutriScoreUnavailable")}
+      </Text>
+    </View>
+  );
+}
+
+function UpfLevelCard({ trafficLight }: { trafficLight: TrafficLight }) {
+  const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
+  const level = UPF_LEVEL_BY_TRAFFIC[trafficLight];
+  const color = colors[scoreColors.upf[level]];
+
+  return (
+    <Card>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+        <ListRowIconTile icon="gauge" hue={color} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type("footnote", "600"), { color: colors.text2 }]}>{t("upfLevelLabel")}</Text>
+          <Text style={[type("headline"), { color }]}>{t(UPF_LEVEL_LABEL_KEY[level])}</Text>
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+/**
+ * `keyNotes: []` is genuinely ambiguous in general (see docs/API_CONTRACT.md — could mean
+ * "checked, nothing notable" or "no nutriment data to check"), but /api/analyze-label's
+ * response is a documented special case: keyNotes is ALWAYS [] there (Gemini never supplies
+ * nutriments), so an empty array from that path is guaranteed "no data", never "all clear".
+ * A NOVA 4 ultra-processed product read from a label photo must not show "No notable
+ * concerns" — that reads as an all-clear it never earned. `hasNutrimentSource` distinguishes
+ * the two paths (true only for /api/scan-sourced results, which is the only source known to
+ * ever populate keyNotes with real content) — same null-vs-[] discipline as AllergenAlertsCard.
+ */
+function KeyNotesCard({ keyNotes, hasNutrimentSource }: { keyNotes: string[]; hasNutrimentSource: boolean }) {
+  const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
+
+  return (
+    <Card>
+      <Text style={[type("headline"), { color: colors.text1, marginBottom: space.sm }]}>{t("keyNotesLabel")}</Text>
+      {keyNotes.length === 0 ? (
+        <Text style={[type("subhead"), { color: colors.text2 }]}>
+          {hasNutrimentSource ? t("keyNotesEmpty") : t("keyNotesUnavailable")}
+        </Text>
+      ) : (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+          {keyNotes.map((note, i) => (
+            <NoteTag key={`${note}-${i}`} label={note} />
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * Visually matches Chip's unselected pill styling, but a plain non-interactive View —
+ * key notes aren't selectable, so a Pressable with accessibilityRole="button" here would
+ * be a dead button (announced as tappable to screen readers, does nothing on press).
+ */
+function NoteTag({ label }: { label: string }) {
+  const { colors } = useAppearance();
+  const type = useType();
+
+  return (
+    <View
+      style={{
+        minHeight: 44,
+        paddingHorizontal: space.lg,
+        paddingVertical: space.xs,
+        borderRadius: radius.pill,
+        borderWidth: 1,
+        borderColor: colors.hairline,
+        backgroundColor: colors.surface2,
+        justifyContent: "center",
+      }}
+    >
+      <Text style={[type("subhead", "600"), { color: colors.text1, textAlign: "center" }]}>{label}</Text>
+    </View>
+  );
+}
+
+function AllergenAlertsCard({ result }: { result: AnalysisResult }) {
+  const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
+
+  const { status, matches } = { status: result.allergenCheckStatus, matches: result.myAllergenMatches };
+
+  // ⚠️ ต้องดู allergenCheckStatus ก่อนเสมอ (ดู docs/API_CONTRACT.md) — "No allergens detected"
+  // แสดงได้ก็ต่อเมื่อ "checked" เท่านั้น ห้ามแสดงข้อความเดียวกันตอน not_logged_in/source_unreliable
+  // เพราะนั่นจะกลายเป็นการบอกว่าปลอดภัยทั้งที่ไม่เคยตรวจจริง (เคสจริงที่เคยเกิด — ดู lib/api.ts)
+  let body: string;
+  let tint: string;
+  let icon: Parameters<typeof Icon>[0]["name"] = "exclamationmark.triangle";
+
+  if (status === "checked" && matches !== null && matches.length === 0) {
+    body = t("noAllergensDetected");
+    tint = colors.success;
+    icon = "checkmark";
+  } else if (status === "checked" && matches !== null && matches.length > 0) {
+    body = t("youAreAllergicToPrefix") + matches.join(", ");
+    tint = colors.danger;
+  } else if (status === "not_logged_in") {
+    body = t("allergenCheckLoginPrompt");
+    tint = colors.text3;
+  } else {
+    // source_unreliable
+    body = t("allergenCheckUnreliable");
+    tint = colors.warning;
+  }
+
+  return (
+    <Card>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md }}>
+        <ListRowIconTile icon={icon} hue={tint} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type("footnote", "600"), { color: colors.text2 }]}>{t("allergenAlertsLabel")}</Text>
+          <Text style={[type("body"), { color: colors.text1 }]}>{body}</Text>
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+function GoalMatchCard({
+  novaGroup,
+  profileState,
+}: {
+  novaGroup: NovaGroup;
+  profileState: "loading" | "unavailable" | ProfileResponse;
+}) {
+  const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
+
+  if (profileState === "loading") {
+    return <Card loading>{null}</Card>;
+  }
+
+  const goalId = profileState === "unavailable" ? null : profileState.goal;
+
+  if (!goalId) {
+    return (
+      <Card>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <ListRowIconTile icon="target" hue={colors.text3} />
+          <View style={{ flex: 1 }}>
+            <Text style={[type("footnote", "600"), { color: colors.text2 }]}>{t("goalMatchLabel")}</Text>
+            <Text style={[type("body"), { color: colors.text2 }]}>{t("goalMatchNotAvailable")}</Text>
+          </View>
+        </View>
+      </Card>
+    );
+  }
+
+  const goal = GOALS.find((g) => g.id === goalId);
+  const matched = computeGoalMatch(novaGroup);
+  const tint = matched ? colors.success : colors.danger;
+
+  return (
+    <Card>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+        <ListRowIconTile icon={goal?.icon ?? "target"} hue={goal?.hue ?? colors.text3} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type("footnote", "600"), { color: colors.text2 }]}>{t("goalMatchLabel")}</Text>
+          <Text style={[type("body"), { color: colors.text1 }]}>
+            {matched ? t("goalMatchesGoalPrefix") : t("goalDoesNotMatchGoalPrefix")}
+            {goal ? t(goal.titleKey) : goalId}
+          </Text>
+        </View>
+        <Icon name={matched ? "checkmark" : "xmark"} size={20} color={tint} />
+      </View>
+      <Text style={[type("caption"), { color: colors.text3, marginTop: space.sm }]}>{t("goalMatchDisclaimer")}</Text>
+    </Card>
+  );
+}
+
+function ExplainContent({ result }: { result: AnalysisResult }) {
+  const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
+
+  return (
+    <>
+      <Card>
+        <Text style={[type("headline"), { color: colors.text1, marginBottom: space.sm }]}>{t("whyIsThisUpf")}</Text>
+        <Text style={[type("body"), { color: colors.text1 }]}>{result.upfExplainer}</Text>
+      </Card>
+
+      <Card>
+        <Text style={[type("headline"), { color: colors.text1, marginBottom: space.sm }]}>
+          {t("ingredientBreakdownLabel")}
+        </Text>
+        {result.ingredients.length === 0 ? (
+          <Text style={[type("subhead"), { color: colors.text2 }]}>{t("noIngredientData")}</Text>
+        ) : (
+          <View style={{ gap: space.sm }}>
+            {result.ingredients.map((ingredient, i) => (
+              <Card key={`${ingredient}-${i}`} variant="inset">
+                <Text style={[type("body"), { color: colors.text1 }]}>{ingredient}</Text>
+              </Card>
+            ))}
+          </View>
+        )}
+      </Card>
+
+      <KeyNotesCard keyNotes={result.keyNotes} hasNutrimentSource={Boolean(result.barcode)} />
+    </>
+  );
+}

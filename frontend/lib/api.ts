@@ -8,7 +8,7 @@
  * 2. `found: false` ไม่ใช่ error — เป็น response 200 ปกติ ให้เอา message ไปแสดงแล้วพาไปหน้าถ่ายรูป
  */
 import { getSupabase, isSupabaseConfigured } from "./supabase";
-import type { AnalyzeLabelResponse, ApiError, ScanResponse } from "./types";
+import type { AnalyzeLabelResponse, ApiError, ProfileResponse, ScanResponse } from "./types";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -137,4 +137,31 @@ export async function analyzeLabel(
   if (!response.ok) await readError(response);
 
   return (await response.json()) as AnalyzeLabelResponse;
+}
+
+/**
+ * `GET /api/me` — โปรไฟล์ของผู้ใช้ที่ล็อกอินอยู่
+ *
+ * คืน `null` ทั้งกรณี "ไม่ได้ล็อกอิน" (ไม่มี token ให้ส่ง) และกรณี "ล็อกอินแล้วแต่ยังไม่เคยทำ
+ * onboarding" (backend ตอบ 404 — ดู docs/API_CONTRACT.md หัวข้อ 3) เพราะผู้เรียกตอนนี้ (Goal
+ * Match การ์ดในหน้า Product Analysis) สนใจแค่ "มีเป้าหมายให้เทียบไหม" ไม่ได้ต้องแยกสองเคสนี้
+ * ออกจากกัน — ถ้ามีจุดอื่นในอนาคตที่ต้องแยก ("ไปหน้า Log In" vs "ไปหน้า onboarding") ค่อยเพิ่ม
+ * เป็นฟังก์ชันใหม่ตอนนั้น ไม่ใช่ทำให้ฟังก์ชันนี้คืน error แยกตั้งแต่ตอนที่ยังไม่มีใครใช้
+ */
+export async function getMyProfile(): Promise<ProfileResponse | null> {
+  const baseUrl = requireApiUrl();
+  const headers = await authHeaders();
+  if (!headers.Authorization) return null;
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/me`, { headers });
+  } catch (err) {
+    toNetworkError(err);
+  }
+
+  if (response.status === 404) return null;
+  if (!response.ok) await readError(response);
+
+  return (await response.json()) as ProfileResponse;
 }
