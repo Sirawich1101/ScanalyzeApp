@@ -255,6 +255,42 @@ export const en = {
   ingredientBreakdownLabel: "Ingredient Breakdown",
   noIngredientData: "No ingredient data available",
 
+  // Screen 12 — Add to Meal Log
+  mealTypeLabel: "Meal Type",
+  mealTypeBreakfast: "Breakfast",
+  mealTypeLunch: "Lunch",
+  mealTypeDinner: "Dinner",
+  mealTypeSnack: "Snack",
+  portionSizeLabel: "Portion Size",
+  portionSingular: "portion",
+  portionsPlural: "portions",
+  portionSizeDisclaimer:
+    "1 portion = a 100g reference amount. Real serving sizes aren't available yet.",
+  timeLabel: "Time",
+  notesLabel: "Notes (optional)",
+  mealLogNeedsBarcodeTitle: "Can't log this item yet",
+  mealLogNeedsBarcodeBody:
+    "Only barcode-scanned products can be added to the meal log right now — items identified from a photo aren't in the catalog yet.",
+
+  // Screen 13 — Meal Log
+  dailySummaryLabel: "Daily Summary",
+  mealTodaySingular: "meal today",
+  mealsTodayPlural: "meals today",
+  fat: "Fat",
+  upfMetricLabel: "UPF",
+  summaryExcludesPrefix: "Totals don't include ",
+  summaryExcludesItemSingular: " item with no nutrition data.",
+  summaryExcludesItemPlural: " items with no nutrition data.",
+  searchMealsPlaceholder: "Search meals…",
+  segmentAllLabel: "All",
+  todayLabel: "Today",
+  mealLogEntryNoNutritionData: "No nutrition data for this product",
+  mealLogEmptyLine: "No meals logged today yet.",
+  mealLogAllLoggedLine: "That's everything logged today.",
+  mealLogNoResultsLine: "No meals match your search.",
+  mealLogClearSearchButton: "Clear search",
+  mealLogLoginPrompt: "Log in to see your meal log",
+
   // ปุ่มเปลี่ยนภาษา
   languageName: "English",
 } as const;
@@ -476,6 +512,41 @@ export const th: Record<TranslationKey, string> = {
   whyIsThisUpf: "ทำไมถึงจัดเป็นอาหารแปรรูปขั้นสูง",
   ingredientBreakdownLabel: "แยกส่วนประกอบ",
   noIngredientData: "ไม่มีข้อมูลส่วนประกอบ",
+
+  // จอ 12 — เพิ่มลงบันทึกมื้ออาหาร
+  mealTypeLabel: "ประเภทมื้อ",
+  mealTypeBreakfast: "เช้า",
+  mealTypeLunch: "กลางวัน",
+  mealTypeDinner: "เย็น",
+  mealTypeSnack: "ของว่าง",
+  portionSizeLabel: "ปริมาณ",
+  portionSingular: "หน่วยบริโภค",
+  portionsPlural: "หน่วยบริโภค",
+  portionSizeDisclaimer: "1 หน่วยบริโภค = ปริมาณอ้างอิง 100 กรัม ยังไม่มีข้อมูลขนาดหน่วยบริโภคจริง",
+  timeLabel: "เวลา",
+  notesLabel: "บันทึกเพิ่มเติม (ไม่บังคับ)",
+  mealLogNeedsBarcodeTitle: "ยังบันทึกรายการนี้ไม่ได้",
+  mealLogNeedsBarcodeBody:
+    "ตอนนี้บันทึกลงมื้ออาหารได้เฉพาะสินค้าที่สแกนบาร์โค้ดเท่านั้น — สินค้าที่ระบุจากรูปถ่ายยังไม่มีในแคตตาล็อก",
+
+  // จอ 13 — บันทึกมื้ออาหาร
+  dailySummaryLabel: "สรุปวันนี้",
+  mealTodaySingular: "มื้อวันนี้",
+  mealsTodayPlural: "มื้อวันนี้",
+  fat: "ไขมัน",
+  upfMetricLabel: "UPF",
+  summaryExcludesPrefix: "ยอดรวมไม่รวม ",
+  summaryExcludesItemSingular: " รายการที่ไม่มีข้อมูลโภชนาการ",
+  summaryExcludesItemPlural: " รายการที่ไม่มีข้อมูลโภชนาการ",
+  searchMealsPlaceholder: "ค้นหามื้ออาหาร...",
+  segmentAllLabel: "ทั้งหมด",
+  todayLabel: "วันนี้",
+  mealLogEntryNoNutritionData: "ไม่มีข้อมูลโภชนาการสำหรับสินค้านี้",
+  mealLogEmptyLine: "ยังไม่มีมื้ออาหารที่บันทึกวันนี้",
+  mealLogAllLoggedLine: "บันทึกครบแล้วสำหรับวันนี้",
+  mealLogNoResultsLine: "ไม่พบมื้ออาหารที่ค้นหา",
+  mealLogClearSearchButton: "ล้างการค้นหา",
+  mealLogLoginPrompt: "เข้าสู่ระบบเพื่อดูบันทึกการกิน",
 
   languageName: "ไทย",
 };

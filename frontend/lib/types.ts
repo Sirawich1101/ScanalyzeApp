@@ -122,6 +122,47 @@ export interface AnalysisResult {
   confidence?: "high" | "medium" | "low";
 }
 
+/** ค่า mealType ที่ frontend ส่ง/แสดง — backend ไม่ validate (ดู API_CONTRACT.md หัวข้อ 8) แต่
+ * ฝั่งนี้ยึดชุดค่าตายตัวนี้เพื่อให้ตรงกับ Meal Type ที่ HANDOFF screen 12/13 สเปกไว้จริง */
+export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+
+/** `GET /api/meal-log` entries[] — คัดลอกจาก docs/API_CONTRACT.md หัวข้อ 7 */
+export interface MealLogEntry {
+  id: string;
+  barcode: string | null;
+  product: string | null;
+  brand: string | null;
+  time: string;
+  portions: number;
+  mealType: string | null;
+  nova: NovaGroup | null;
+  nutriScore: string | null;
+  /**
+   * 🔴 null = สินค้านี้ไม่มี nutriments ให้คำนวณเลย (เช่นบันทึกจากรูปถ่ายที่ผ่าน Gemini) —
+   * ห้ามแสดงเป็น 0 เด็ดขาด (0 แปลว่า "มีข้อมูลแล้วบังเอิญเป็นศูนย์") และไม่ถูกนับรวมใน summary
+   * ด้านล่างเลย (ดู docs/API_CONTRACT.md หัวข้อ 7 — เป็น decision ที่บันทึกไว้แล้ว ไม่ใช่ของใหม่)
+   */
+  cal: number | null;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
+}
+
+/** `GET /api/meal-log` — คัดลอกจาก docs/API_CONTRACT.md หัวข้อ 7 */
+export interface MealLogResponse {
+  date: string;
+  entries: MealLogEntry[];
+  summary: {
+    cal: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    /** % ของเอนทรีที่เป็น NOVA 4 — นับจาก nova_group เสมอ ไม่ใช่จาก nutriments จึงนับได้ครบ
+     * ทุกเอนทรีแม้บางเอนทรีจะไม่มีข้อมูลโภชนาการเลยก็ตาม (ต่างจาก cal/protein/carbs/fat ด้านบน) */
+    upfPercent: number;
+  };
+}
+
 /** `GET /api/me` — คัดลอกจาก docs/API_CONTRACT.md */
 export interface ProfileResponse {
   displayName: string | null;

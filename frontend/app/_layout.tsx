@@ -84,6 +84,9 @@ export default function RootLayout() {
               screen. transparentModal keeps Home mounted/visible behind it natively,
               instead of adjust-goals.tsx having to re-render a fake copy of Home itself. */}
           <Stack.Screen name="adjust-goals" options={{ presentation: "transparentModal", animation: "fade" }} />
+          {/* HANDOFF screen 12 — sheet over Product Analysis, same reasoning as adjust-goals
+              above: keep the screen behind mounted/visible instead of re-rendering it. */}
+          <Stack.Screen name="add-to-meal-log" options={{ presentation: "transparentModal", animation: "fade" }} />
         </Stack>
       </AppearanceProvider>
     </LanguageProvider>

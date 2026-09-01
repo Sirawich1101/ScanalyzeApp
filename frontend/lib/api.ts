@@ -8,7 +8,7 @@
  * 2. `found: false` ไม่ใช่ error — เป็น response 200 ปกติ ให้เอา message ไปแสดงแล้วพาไปหน้าถ่ายรูป
  */
 import { getSupabase, isSupabaseConfigured } from "./supabase";
-import type { AnalyzeLabelResponse, ApiError, ProfileResponse, ScanResponse } from "./types";
+import type { AnalyzeLabelResponse, ApiError, MealLogResponse, MealType, ProfileResponse, ScanResponse } from "./types";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -164,4 +164,47 @@ export async function getMyProfile(): Promise<ProfileResponse | null> {
   if (!response.ok) await readError(response);
 
   return (await response.json()) as ProfileResponse;
+}
+
+/**
+ * `GET /api/meal-log` — บันทึกการกินของ "วันนี้ตามเวลาไทย" (backend เป็นคน default วันที่ให้เอง
+ * ไม่ต้องคำนวณ Bangkok time ฝั่งนี้ซ้ำ) ต้องล็อกอินเสมอ (ต่างจาก getMyProfile ที่ยอมให้ไม่ล็อกอิน
+ * แล้วคืน null) — ไม่ล็อกอินคือ 401 จริง ให้ throw ออกไปให้ผู้เรียกจัดการเป็น error state ตรงๆ
+ * เพราะ "บันทึกการกินของฉัน" ไม่มีความหมายเป็น fallback เงียบๆ แบบ Goal Match การ์ด
+ */
+export async function getMealLog(): Promise<MealLogResponse> {
+  const baseUrl = requireApiUrl();
+  const headers = await authHeaders();
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/meal-log`, { headers });
+  } catch (err) {
+    toNetworkError(err);
+  }
+
+  if (!response.ok) await readError(response);
+  return (await response.json()) as MealLogResponse;
+}
+
+/** `POST /api/meal-log` — เพิ่มบันทึกการกิน 1 รายการ (ดู docs/API_CONTRACT.md หัวข้อ 8) */
+export async function postMealLog(input: {
+  barcode: string;
+  portions: number;
+  mealType: MealType | null;
+}): Promise<void> {
+  const baseUrl = requireApiUrl();
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/meal-log`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify(input),
+    });
+  } catch (err) {
+    toNetworkError(err);
+  }
+
+  if (!response.ok) await readError(response);
 }

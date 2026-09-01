@@ -18,8 +18,14 @@ import { useType } from "@/lib/theme/useType";
 import { Icon } from "./Icon";
 
 export interface SegmentedItem {
+  /** Empty string renders an icon-only segment (e.g. screen 13's meal-type filter, HANDOFF's
+   * "All + 4 meal icons") — accessibilityLabel below must be set in that case since there's no
+   * visible text for a screen reader to read. */
   label: string;
   badge?: boolean;
+  icon?: Parameters<typeof Icon>[0]["name"];
+  /** Falls back to `label` — only needed when label is empty (icon-only segment). */
+  accessibilityLabel?: string;
 }
 
 export interface SegmentedProps {
@@ -98,7 +104,7 @@ export function Segmented({ items, index, onChange, disabled, fitContent, glass 
         const selected = i === index;
         return (
           <Pressable
-            key={item.label}
+            key={`${i}-${item.label || item.icon}`}
             onLayout={(e) => measureItem(i, e)}
             onPress={() => {
               const x = widths.slice(0, i).reduce((a, b) => a + b, 0);
@@ -106,6 +112,7 @@ export function Segmented({ items, index, onChange, disabled, fitContent, glass 
             }}
             disabled={disabled}
             accessibilityRole="tab"
+            accessibilityLabel={item.label ? undefined : item.accessibilityLabel}
             accessibilityState={{ selected, disabled: !!disabled }}
             style={({ pressed }) => [
               styles.item,
@@ -113,12 +120,17 @@ export function Segmented({ items, index, onChange, disabled, fitContent, glass 
               pressed && !disabled ? { opacity: 0.85 } : null,
             ]}
           >
-            <Text
-              style={[type("subhead"), { color: selected ? colors.brandPrimary : colors.text3, fontWeight: selected ? "600" : "400" }]}
-              numberOfLines={1}
-            >
-              {item.label}
-            </Text>
+            {item.icon ? (
+              <Icon name={item.icon} size={18} color={selected ? colors.brandPrimary : colors.text3} />
+            ) : null}
+            {item.label ? (
+              <Text
+                style={[type("subhead"), { color: selected ? colors.brandPrimary : colors.text3, fontWeight: selected ? "600" : "400" }]}
+                numberOfLines={1}
+              >
+                {item.label}
+              </Text>
+            ) : null}
             {item.badge ? <Icon name="crown" size={12} color={colors.brandPrimary} /> : null}
           </Pressable>
         );

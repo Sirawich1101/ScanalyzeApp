@@ -13,7 +13,7 @@
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Card } from "@/components/ui/Card";
@@ -40,6 +40,21 @@ export default function Home() {
   const type = useType();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(0);
+
+  // Meal Log (screen 13) now exists — wiring this tab is the one part of "no dead buttons"
+  // this screen was still missing. Overview has no screen yet (Group C+), same "not available
+  // yet" treatment as every other unbuilt destination in this app rather than a silent no-op.
+  function handleTabChange(index: number) {
+    if (index === 2) {
+      router.push("/meal-log");
+      return;
+    }
+    if (index === 1) {
+      Alert.alert(t("notAvailableYet"));
+      return;
+    }
+    setActiveTab(index);
+  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
@@ -152,7 +167,7 @@ export default function Home() {
             { label: string; icon: (typeof TABS)[number]["icon"] },
           ]}
           active={activeTab}
-          onChange={setActiveTab}
+          onChange={handleTabChange}
         />
       </View>
     </SafeAreaView>

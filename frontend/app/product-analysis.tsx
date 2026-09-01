@@ -42,23 +42,11 @@ import { getMyProfile } from "@/lib/api";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { toNutriGrade, type NutriGrade } from "@/lib/nutriGrade";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { radius, scoreColors, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
 import type { AnalysisResult, NovaGroup, ProfileResponse, TrafficLight } from "@/lib/types";
-
-type NutriGrade = "A" | "B" | "C" | "D" | "E";
-const NUTRI_GRADES: readonly NutriGrade[] = ["A", "B", "C", "D", "E"];
-
-/** OFF/DB store grades lowercase ('a'-'e') — ScoreBadge's scoreColors.nutri keys are uppercase.
- * Also handles "unknown"/"not-applicable" (real OFF values, confirmed live earlier this
- * session) and the cache-hit case where the field is missing entirely — all fall through to
- * null, meaning "no badge", never a guessed letter. */
-function toNutriGrade(raw: string | null | undefined): NutriGrade | null {
-  if (!raw) return null;
-  const upper = raw.toUpperCase();
-  return (NUTRI_GRADES as readonly string[]).includes(upper) ? (upper as NutriGrade) : null;
-}
 
 const NUTRI_DESC_KEY: Record<NutriGrade, TranslationKey> = {
   A: "nutriScoreDescA",
@@ -156,6 +144,26 @@ export default function ProductAnalysis() {
     );
   }
 
+  function handleAddToMealLog() {
+    // TS doesn't carry the outer `if (!result) return` narrowing into this nested function
+    // declaration's closure — redundant at runtime (this is only ever called after that render
+    // guard already passed) but needed for the type checker.
+    if (!result) return;
+
+    // POST /api/meal-log requires a barcode already in the products catalog (API_CONTRACT.md
+    // §8) — a photo-only scan (AI Meal Scan, no barcode) can never satisfy that, so this isn't
+    // "not available yet" (which implies it'll work later for this same item) — it's a real,
+    // permanent constraint for this specific product. Different message, not the generic stub.
+    if (!result.barcode) {
+      Alert.alert(t("mealLogNeedsBarcodeTitle"), t("mealLogNeedsBarcodeBody"));
+      return;
+    }
+    router.push({
+      pathname: "/add-to-meal-log",
+      params: { barcode: result.barcode, name: result.name, brand: result.brand ?? "" },
+    });
+  }
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
       <NavBar
@@ -212,7 +220,7 @@ export default function ProductAnalysis() {
         )}
 
         <View style={{ gap: space.sm, marginTop: space.sm }}>
-          <Button title={t("addToMealLogButton")} variant="primary" onPress={notAvailableYet} />
+          <Button title={t("addToMealLogButton")} variant="primary" onPress={handleAddToMealLog} />
           <Button title={t("scanAnotherButton")} variant="secondary" onPress={() => router.back()} />
         </View>
       </ScrollView>
