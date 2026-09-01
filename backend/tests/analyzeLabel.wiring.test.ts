@@ -40,12 +40,15 @@ test("pipeline /api/analyze-label: novaReason จาก Gemini กลายเ�
     rawText: parsed.rawText,
     upfExplainer,
     keyNotes,
+    nutrimentsAvailable: false,
   };
 
   // upfExplainer ต้องเท่ากับ novaReason เป๊ะ (ตามที่ตัดสินใจไว้: ใช้ตรงๆ ไม่สร้าง template ทับ)
   assert.equal(response.upfExplainer, "พบผงชูรส (INS621) จึงจัดเป็น NOVA 4");
   assert.equal(response.upfExplainer, response.novaReason);
   assert.deepEqual(response.keyNotes, []);
+  // ต้องส่ง false มาตรงๆ เสมอ — frontend ต้องแยก "ไม่มีข้อมูลให้ตรวจ" จาก "ตรวจแล้วไม่พบ" ได้
+  assert.equal(response.nutrimentsAvailable, false);
   // ฟิลด์เดิมต้องยังอยู่ครบ ไม่ถูกแทนที่หรือเปลี่ยนชื่อ
   assert.deepEqual(response.ingredients, ["แป้งสาลี", "น้ำตาล", "ผงชูรส"]);
   assert.equal(response.trafficLight, "red");

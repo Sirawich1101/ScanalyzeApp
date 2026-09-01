@@ -73,6 +73,9 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
       rawText: parsed.rawText,
       upfExplainer,
       keyNotes,
+      // เป็น false เสมอสำหรับ endpoint นี้ — เหตุผลเดียวกับ keyNotes ด้านบน (Gemini ไม่เคยให้
+      // nutriments มาเลย) ส่งมาตรงๆ ให้ frontend ไม่ต้องเดาว่า keyNotes: [] แปลว่าอะไร
+      nutrimentsAvailable: false,
     };
 
     if (barcode) {

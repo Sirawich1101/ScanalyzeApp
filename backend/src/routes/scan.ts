@@ -69,6 +69,11 @@ scanRouter.post("/scan", async (req, res) => {
       myAllergenMatches: allergenCheck.matches,
       upfExplainer,
       keyNotes,
+      // เกิดจากบั๊กที่พบจริง: keyNotes: [] มีสองความหมายที่ต่างกันสิ้นเชิง — "ตรวจแล้วไม่พบ
+      // อะไรน่ากังวล" กับ "ไม่มี nutriments ให้ตรวจเลย" — frontend เดาจาก barcode !== null
+      // ไม่ได้ (แถวที่มี barcode ก็ยังมี nutriments เป็น null ได้จริง เช่นสินค้าที่ OFF ไม่มี
+      // nutriments แต่มี nova_group/nutriscore) ต้องส่งสัญญาณจริงมาให้ตรงๆ
+      nutrimentsAvailable: Boolean(offFields.nutriments),
     });
   } catch (err) {
     console.error("[scan]", err);

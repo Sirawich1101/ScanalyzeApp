@@ -61,6 +61,7 @@ function fromScanResponse(res: ScanResponse): AnalysisResult | null {
     myAllergenMatches: res.myAllergenMatches ?? null,
     upfExplainer: res.upfExplainer ?? "",
     keyNotes: res.keyNotes ?? [],
+    nutrimentsAvailable: res.nutrimentsAvailable ?? false,
   };
 }
 
@@ -81,6 +82,7 @@ function fromAnalyzeLabelResponse(res: AnalyzeLabelResponse, unidentifiedLabel: 
     myAllergenMatches: res.myAllergenMatches,
     upfExplainer: res.upfExplainer,
     keyNotes: res.keyNotes,
+    nutrimentsAvailable: res.nutrimentsAvailable,
     rawText: res.rawText,
     confidence: res.confidence,
   };

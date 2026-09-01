@@ -203,7 +203,7 @@ export default function ProductAnalysis() {
         {segment === 0 ? (
           <>
             <UpfLevelCard trafficLight={result.trafficLight} />
-            <KeyNotesCard keyNotes={result.keyNotes} hasNutrimentSource={Boolean(result.barcode)} />
+            <KeyNotesCard keyNotes={result.keyNotes} nutrimentsAvailable={result.nutrimentsAvailable} />
             <AllergenAlertsCard result={result} />
             <GoalMatchCard novaGroup={result.novaGroup} profileState={profileState} />
           </>
@@ -323,16 +323,15 @@ function UpfLevelCard({ trafficLight }: { trafficLight: TrafficLight }) {
 }
 
 /**
- * `keyNotes: []` is genuinely ambiguous in general (see docs/API_CONTRACT.md — could mean
- * "checked, nothing notable" or "no nutriment data to check"), but /api/analyze-label's
- * response is a documented special case: keyNotes is ALWAYS [] there (Gemini never supplies
- * nutriments), so an empty array from that path is guaranteed "no data", never "all clear".
- * A NOVA 4 ultra-processed product read from a label photo must not show "No notable
- * concerns" — that reads as an all-clear it never earned. `hasNutrimentSource` distinguishes
- * the two paths (true only for /api/scan-sourced results, which is the only source known to
- * ever populate keyNotes with real content) — same null-vs-[] discipline as AllergenAlertsCard.
+ * `keyNotes: []` is genuinely ambiguous — it means either "checked, nothing notable" or
+ * "no nutriment data to check", and the backend now says which via `nutrimentsAvailable`
+ * (docs/API_CONTRACT.md §1). Previously this was inferred as `Boolean(result.barcode)`
+ * (assuming any barcode-sourced result has real nutriments), which is wrong: a real scanned
+ * product can still have `nutriments: null` at the source (confirmed on-device with a Nestlé
+ * water bottle — NutriScore showed "no data" while Key Notes showed "no notable concerns" for
+ * the same product, an outright contradiction). Must read the real signal, not infer one.
  */
-function KeyNotesCard({ keyNotes, hasNutrimentSource }: { keyNotes: string[]; hasNutrimentSource: boolean }) {
+function KeyNotesCard({ keyNotes, nutrimentsAvailable }: { keyNotes: string[]; nutrimentsAvailable: boolean }) {
   const { t } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
@@ -342,7 +341,7 @@ function KeyNotesCard({ keyNotes, hasNutrimentSource }: { keyNotes: string[]; ha
       <Text style={[type("headline"), { color: colors.text1, marginBottom: space.sm }]}>{t("keyNotesLabel")}</Text>
       {keyNotes.length === 0 ? (
         <Text style={[type("subhead"), { color: colors.text2 }]}>
-          {hasNutrimentSource ? t("keyNotesEmpty") : t("keyNotesUnavailable")}
+          {nutrimentsAvailable ? t("keyNotesEmpty") : t("keyNotesUnavailable")}
         </Text>
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
@@ -507,7 +506,7 @@ function ExplainContent({ result }: { result: AnalysisResult }) {
         )}
       </Card>
 
-      <KeyNotesCard keyNotes={result.keyNotes} hasNutrimentSource={Boolean(result.barcode)} />
+      <KeyNotesCard keyNotes={result.keyNotes} nutrimentsAvailable={result.nutrimentsAvailable} />
     </>
   );
 }

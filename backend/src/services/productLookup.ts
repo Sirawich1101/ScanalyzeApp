@@ -29,6 +29,28 @@ interface OffCatalogFields {
   nutriments: Record<string, unknown> | null;
 }
 
+/**
+ * ชื่อสินค้าที่จะแสดงจริง — ลำดับ fallback:
+ *   1. name_th / name_en (มีภาษาที่ยืนยันได้จริง)
+ *   2. brand (+ quantity ถ้ามี) — เชื่อถือได้เพราะเป็นชื่อทางการค้า/ตัวเลข ไม่ใช่ข้อความอิสระ
+ *      จึงไม่มีความเสี่ยงเรื่องภาษาแบบฟิลด์ product_name ทั่วไปของ OFF (ดูคอมเมนต์ที่
+ *      searchOpenFoodFacts ด้านล่างว่าทำไมถึงไม่ใช้ฟิลด์ทั่วไปนั้นเป็น fallback)
+ *   3. ข้อความ "ไม่ทราบชื่อสินค้า" — เมื่อ OFF ไม่มีข้อมูลอะไรเลยที่ใช้ได้จริงๆ (พบได้จริง เช่น
+ *      สินค้าน้ำดื่มบางยี่ห้อที่ OFF มีแค่ nova_group/nutriscore/brand แต่ไม่เคยมีใครกรอกชื่อ
+ *      แบบมีภาษาไว้เลย — ยืนยันจากบาร์โค้ดจริงที่เจอระหว่างทดสอบ)
+ */
+export function fallbackName(
+  nameTh: string | null,
+  nameEn: string | null,
+  brand: string | null,
+  quantity: string | null
+): string {
+  if (nameTh) return nameTh;
+  if (nameEn) return nameEn;
+  if (brand) return quantity ? `${brand} ${quantity}` : brand;
+  return "ไม่ทราบชื่อสินค้า";
+}
+
 // Layer 1: ค้นใน Supabase ก่อน (ข้อมูลที่เคยบันทึกไว้แล้ว)
 export async function searchSupabase(
   barcode: string
@@ -54,7 +76,7 @@ export async function searchSupabase(
 
   return {
     barcode: data.barcode,
-    name: data.name_th || data.name_en || "ไม่ทราบชื่อสินค้า",
+    name: fallbackName(data.name_th, data.name_en, data.brand, data.quantity),
     imageUrl: data.image_url,
     ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
     novaGroup,
@@ -73,11 +95,20 @@ export async function searchSupabase(
     // เพิ่มมาให้ scan.ts's cache-hit path ได้ upfExplainer/keyNotes คุณภาพเท่ากับที่มาจาก
     // searchOpenFoodFacts สดๆ — ก่อนหน้านี้แถวจาก cache ไม่มี 2 ฟิลด์นี้เลย ทำให้ upfExplainer
     // เป็น template เปล่าๆ (ไม่มีรายชื่อวัตถุเจือปนอาหาร) และ keyNotes เป็น [] เสมอ ทั้งที่ข้อมูลมีอยู่
-    // ในตารางจริงแล้ว (เขียนไว้ตอน saveToSupabase()/seed-from-dump.ts เขียนแถวนี้ตั้งแต่แรก) — ไม่ใส่
-    // ฟิลด์อื่นของ OffCatalogFields เพิ่ม (name_en/brand/nutriscore_grade ฯลฯ) เพราะไม่มีอะไรต้องใช้
-    // ตอนนี้ ใส่เท่าที่จำเป็นจริงเท่านั้น
+    // ในตารางจริงแล้ว (เขียนไว้ตอน saveToSupabase()/seed-from-dump.ts เขียนแถวนี้ตั้งแต่แรก)
     additivesTags: data.additives_tags ?? [],
     nutriments: data.nutriments ?? null,
+
+    // เพิ่มมาทีหลัง (พบจริงจากสแกนสินค้าจริงบนอุปกรณ์): แถวที่ไม่มี name_en/name_th เลยแต่มี
+    // brand เก็บไว้ (เช่นน้ำดื่มบางยี่ห้อ) ก่อนหน้านี้ cache-hit ไม่คืน brand/nutriscore_grade
+    // เลยแม้ตารางจะมีค่าจริงอยู่ ทำให้หน้าจอ Product Analysis โชว์ NutriScore เป็น "?" และหา
+    // ชื่อสินค้าจาก fallbackName ไม่ได้ (ไม่มี brand ให้ fallback ไปด้วย) ทั้งที่ข้อมูลมีอยู่แล้วจริงๆ —
+    // ตอนค้นสด (searchOpenFoodFacts) คืนฟิลด์พวกนี้อยู่แล้ว จุดนี้แค่ทำให้ cache-hit เท่ากัน
+    nameEn: data.name_en ?? null,
+    nameTh: data.name_th ?? null,
+    brand: data.brand ?? null,
+    quantity: data.quantity ?? null,
+    nutriscoreGrade: data.nutriscore_grade ?? null,
   };
 }
 
@@ -108,13 +139,15 @@ export async function searchOpenFoodFacts(
   // ยอมให้ name_en/ingredients_text_en เป็น null บ่อยกว่า ดีกว่าใส่ภาษาผิดเข้าไปแบบมั่นใจผิดๆ
   const nameTh: string | null = p.product_name_th || null;
   const nameEn: string | null = p.product_name_en || null;
+  const brand: string | null = p.brands || null;
+  const quantity: string | null = p.quantity || null;
   const ingredientsTextTh: string | null = p.ingredients_text_th || null;
   const ingredientsTextEn: string | null = p.ingredients_text_en || null;
   const ingredientsText = ingredientsTextTh || ingredientsTextEn || "";
 
   return {
     barcode,
-    name: nameTh || nameEn || "ไม่ทราบชื่อสินค้า",
+    name: fallbackName(nameTh, nameEn, brand, quantity),
     imageUrl: p.image_url ?? null,
     ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
     novaGroup,
@@ -126,8 +159,8 @@ export async function searchOpenFoodFacts(
     // ฟิลด์ของ schema ใหม่ที่ Product เดิมไม่มี — ดูคอมเมนต์ที่ OffCatalogFields ด้านบน
     nameEn,
     nameTh,
-    brand: p.brands || null,
-    quantity: p.quantity || null,
+    brand,
+    quantity,
     nutriscoreGrade: p.nutriscore_grade ?? null,
     ecoscoreGrade: p.ecoscore_grade ?? null,
     ingredientsTextEn,

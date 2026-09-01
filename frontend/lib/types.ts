@@ -34,15 +34,17 @@ export interface Product {
   /**
    * ⚠️ ไม่ได้อยู่ใน API_CONTRACT.md อย่างเป็นทางการ — ride along จาก backend's OffCatalogFields
    * (backend/src/services/productLookup.ts) เฉพาะบาง path เท่านั้น:
-   *   - source: "openfoodfacts" (ค้นสด) → มีเสมอ
-   *   - source: "supabase" (cache hit)  → **ไม่มีเลย** (ยืนยันจากโค้ดจริง — searchSupabase()
-   *     ไม่ได้ query คอลัมน์นี้ตั้งใจ เพราะตอนเขียนฟังก์ชันนั้นยังไม่มีอะไรต้องใช้ค่านี้)
+   *   - source: "openfoodfacts" (ค้นสด) → มีเสมอถ้า OFF มีข้อมูลนี้จริง
+   *   - source: "supabase" (cache hit)  → มีได้เหมือนกัน **ถ้าแถวที่บันทึกไว้มีค่านี้จริง**
+   *     (แก้แล้วจากเดิมที่ searchSupabase() ไม่คืนฟิลด์นี้เลยแม้ตารางจะมีค่าอยู่ — พบเป็นบั๊กจริง
+   *     ตอนสแกนสินค้าน้ำดื่มบนอุปกรณ์จริงแล้ว NutriScore ขึ้น "?" ทั้งที่ DB มีเกรดเก็บไว้)
    *   - source: "gemini"                → ไม่มีเลย (Gemini ไม่ให้ nutriscore มา)
-   * แปลว่า undefined ที่นี่ "ไม่ได้แปลว่าไม่มี Nutri-Score จริงๆ" อาจแค่แปลว่า cache hit —
-   * ต้องแสดงเป็น "ไม่มีข้อมูล" ไม่ใช่เดาเป็นเกรดใดเกรดหนึ่ง ห้ามสมมติว่าไม่มีค่านี้แปลว่าแย่ที่สุด
+   * แปลว่า undefined/null ที่นี่ "ไม่ได้แปลว่าไม่มี Nutri-Score จริงๆ" อาจแค่แปลว่าสินค้านี้ไม่มี
+   * ข้อมูลนี้อยู่ที่แหล่งข้อมูลต้นทางเลย — ต้องแสดงเป็น "ไม่มีข้อมูล" ไม่ใช่เดาเป็นเกรดใดเกรดหนึ่ง
+   * ห้ามสมมติว่าไม่มีค่านี้แปลว่าแย่ที่สุด
    */
   nutriscoreGrade?: string | null;
-  /** เหตุผลเดียวกับ nutriscoreGrade ด้านบน — มีเฉพาะ source: "openfoodfacts" เท่านั้น */
+  /** เหตุผลเดียวกับ nutriscoreGrade ด้านบน */
   brand?: string | null;
 }
 
@@ -57,6 +59,12 @@ export interface ScanResponse {
   /** มีเฉพาะตอน found: true — ดู docs/API_CONTRACT.md หัวข้อ 1 */
   upfExplainer?: string;
   keyNotes?: string[];
+  /**
+   * 🔴 ต้องเช็คก่อนแปลความหมาย keyNotes: [] เสมอ — [] เกิดได้ทั้งจาก "ตรวจแล้วไม่พบอะไรน่ากังวล"
+   * (nutrimentsAvailable: true) และ "ไม่มี nutriments ให้ตรวจเลย" (false) ห้ามเดาจาก barcode !== null
+   * เพราะสินค้าที่มี barcode ก็ยังมี nutriments เป็น null ได้จริง (ดู docs/API_CONTRACT.md หัวข้อ 1)
+   */
+  nutrimentsAvailable?: boolean;
 }
 
 export interface AnalyzeLabelResponse {
@@ -75,6 +83,8 @@ export interface AnalyzeLabelResponse {
   upfExplainer: string;
   /** เป็น [] เสมอ — Gemini ไม่มี nutriments ให้คำนวณ */
   keyNotes: string[];
+  /** เป็น false เสมอ — เหตุผลเดียวกับ keyNotes ด้านบน */
+  nutrimentsAvailable: boolean;
 }
 
 /**
@@ -104,6 +114,8 @@ export interface AnalysisResult {
   myAllergenMatches: string[] | null;
   upfExplainer: string;
   keyNotes: string[];
+  /** ต้องเช็คก่อนแปลความหมาย keyNotes: [] เสมอ — ดู docs/API_CONTRACT.md หัวข้อ 1 */
+  nutrimentsAvailable: boolean;
   /** เฉพาะผลจาก /api/analyze-label — ข้อความดิบที่ AI อ่านได้จากฉลาก */
   rawText?: string;
   /** เฉพาะผลจาก /api/analyze-label — "low" ควรเตือนให้ถ่ายใหม่ (ตาม API_CONTRACT.md) */
