@@ -4,6 +4,7 @@ export interface MealLogProductJoin {
   name_en: string | null;
   name_th: string | null;
   brand: string | null;
+  quantity: string | null;
   nova_group: number | null;
   nutriscore_grade: string | null;
   nutriments: Record<string, unknown> | null;
@@ -47,7 +48,7 @@ export async function getMealLogEntriesForRange(
   const { data, error } = await supabase
     .from("meal_log_entries")
     .select(
-      "id, barcode, portions, meal_type, logged_at, products(name_en, name_th, brand, nova_group, nutriscore_grade, nutriments)"
+      "id, barcode, portions, meal_type, logged_at, products(name_en, name_th, brand, quantity, nova_group, nutriscore_grade, nutriments)"
     )
     .eq("user_id", userId)
     .gte("logged_at", startUTC.toISOString())

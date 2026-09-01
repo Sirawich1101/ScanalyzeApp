@@ -43,6 +43,7 @@ import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { toNutriGrade, type NutriGrade } from "@/lib/nutriGrade";
+import { isBrandDerivedName } from "@/lib/productDisplay";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { radius, scoreColors, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -158,9 +159,12 @@ export default function ProductAnalysis() {
       Alert.alert(t("mealLogNeedsBarcodeTitle"), t("mealLogNeedsBarcodeBody"));
       return;
     }
+    // ไม่ส่ง brand ต่อถ้ามันคือที่มาของ name เอง (fallbackName ตกไปใช้ brand ตอนไม่มี
+    // name_th/name_en) — ไม่งั้นจอ 12 จะโชว์ "ชื่อ • ชื่อ" ซ้ำกันเป๊ะ (ดู isBrandDerivedName)
+    const displayBrand = result.brand && !isBrandDerivedName(result.name, result.brand) ? result.brand : "";
     router.push({
       pathname: "/add-to-meal-log",
-      params: { barcode: result.barcode, name: result.name, brand: result.brand ?? "" },
+      params: { barcode: result.barcode, name: result.name, brand: displayBrand },
     });
   }
 
@@ -257,7 +261,7 @@ function ProductHeader({ result }: { result: AnalysisResult }) {
           <Text style={[type("title3"), { color: colors.text1 }]} numberOfLines={2}>
             {result.name}
           </Text>
-          {result.brand ? (
+          {result.brand && !isBrandDerivedName(result.name, result.brand) ? (
             <Text style={[type("subhead"), { color: colors.text2 }]} numberOfLines={1}>
               {result.brand}
             </Text>
@@ -493,7 +497,9 @@ function ExplainContent({ result }: { result: AnalysisResult }) {
   return (
     <>
       <Card>
-        <Text style={[type("headline"), { color: colors.text1, marginBottom: space.sm }]}>{t("whyIsThisUpf")}</Text>
+        <Text style={[type("headline"), { color: colors.text1, marginBottom: space.sm }]}>
+          {t("whyThisNovaClassification")}
+        </Text>
         <Text style={[type("body"), { color: colors.text1 }]}>{result.upfExplainer}</Text>
       </Card>
 

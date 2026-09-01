@@ -168,13 +168,14 @@ export default function AddToMealLog() {
 
       {error ? <Text style={[type("footnote"), { color: colors.danger, marginTop: space.md }]}>{error}</Text> : null}
 
-      <View style={{ flexDirection: "row", gap: space.sm, marginTop: space.xl }}>
-        <View style={{ flex: 1 }}>
-          <Button title={t("cancel")} variant="secondary" onPress={dismiss} disabled={submitting} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button title={t("addToMealLogButton")} variant="primary" onPress={handleSubmit} loading={submitting} />
-        </View>
+      {/* แนวตั้ง ไม่ใช่แถวเดียวกัน 50/50 — "เพิ่มลงบันทึกมื้ออาหาร" เป็นสตริงปุ่มที่ยาวที่สุดในแอป
+          ตามที่ thai-copy-glossary.md เตือนไว้ตรงๆ ("longest button string — stress-test it") ถ้า
+          บีบครึ่งแถวจะถูกตัดเหลือ "เพิ่มลงบันทึกมื้อ…" เหมือนที่พบจริง — ใช้ full-width สองปุ่มซ้อนกัน
+          แบบเดียวกับที่ product-analysis.tsx ใช้ปุ่มคำเดียวกันนี้อยู่แล้วโดยไม่มีปัญหา แทนที่จะย่อคำไทย
+          ที่ glossary ล็อกไว้ */}
+      <View style={{ gap: space.sm, marginTop: space.xl }}>
+        <Button title={t("addToMealLogButton")} variant="primary" onPress={handleSubmit} loading={submitting} />
+        <Button title={t("cancel")} variant="secondary" onPress={dismiss} disabled={submitting} />
       </View>
     </SheetPanel>
   );

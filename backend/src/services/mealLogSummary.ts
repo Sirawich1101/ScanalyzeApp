@@ -1,4 +1,5 @@
 import type { MealLogRow } from "./mealLogStore";
+import { fallbackName, firstBrandAlias } from "./productLookup";
 
 /**
  * "วันนี้" เทียบเวลาไทย (Asia/Bangkok, UTC+7 คงที่ ไม่มี DST) ไม่ใช่ UTC — ผู้ใช้แอปนี้อยู่ไทย
@@ -62,11 +63,18 @@ export interface MealLogResponse {
   date: string;
   entries: MealLogEntryResponse[];
   summary: {
-    cal: number;
-    protein: number;
-    carbs: number;
-    fat: number;
-    upfPercent: number;
+    /**
+     * null = ไม่มีเอนทรีไหนเลยที่มีค่านี้จริง (ไม่มีเอนทรีเลย หรือมีแต่ทุกเอนทรีมี nutriments เป็น
+     * null) — ต่างจาก 0 ที่แปลว่า "รวมแล้วได้ศูนย์จริงๆ จากเอนทรีที่มีข้อมูล" เช่นเดียวกับที่
+     * MealLogEntryResponse ข้างบนแยก null จาก 0 ในระดับเอนทรีเดี่ยว ปัญหาเดิมคือระดับสรุปยอด
+     * เคยกลับไปทำเป็น 0 เสมอ (0/0 → 0) ซึ่งอ่านเหมือน "วัดแล้วได้ศูนย์" ทั้งที่ไม่มีอะไรให้วัดเลย
+     */
+    cal: number | null;
+    protein: number | null;
+    carbs: number | null;
+    fat: number | null;
+    /** เช่นเดียวกับข้างบน — null เมื่อไม่มีเอนทรีเลยในวันนั้น (0/0 หา % ไม่ได้จริง ไม่ใช่ 0%) */
+    upfPercent: number | null;
   };
 }
 
@@ -75,28 +83,50 @@ export interface MealLogResponse {
  * โภชนาการ) จะมี cal/protein/carbs/fat เป็น null ในรายการเอนทรีเดี่ยว (ต่างจาก 0 ที่แปลว่า
  * "มีข้อมูลแล้วบังเอิญเป็นศูนย์") และไม่ถูกนับเข้ายอดรวมของวันนั้นเลย — ไม่ใช่นับเป็น 0 ที่จะทำให้
  * ยอดรวมดูต่ำกว่าความจริงแบบเงียบๆ
+ *
+ * แต่ละ macro นับเอนทรีที่ "มีข้อมูลจริง" (qualifying) แยกกัน เพราะเอนทรีหนึ่งอาจมี cal แต่ไม่มี
+ * protein (nutriments ของ OFF มักไม่ครบทุกคีย์) — ถ้าไม่มีเอนทรีไหนมีข้อมูลของ macro นั้นเลย
+ * (qualifying count เป็น 0) summary ของ macro นั้นเป็น null ไม่ใช่ 0 เหตุผลเดียวกับที่เอนทรีเดี่ยว
+ * แยก null จาก 0 — "ไม่มีอะไรมารวมเลย" ไม่เหมือน "รวมแล้วได้ศูนย์"
  */
 export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogResponse {
   let totalCal = 0;
   let totalProtein = 0;
   let totalCarbs = 0;
   let totalFat = 0;
+  let calCount = 0;
+  let proteinCount = 0;
+  let carbsCount = 0;
+  let fatCount = 0;
   let novaFourCount = 0;
 
   const entries = rows.map((row) => {
     const product = row.products;
     const nutriments = product?.nutriments;
     const portions = Number(row.portions) || 0;
+    const brand = firstBrandAlias(product?.brand ?? null);
 
     const per100Cal = nutrimentPer100g(nutriments, "energy-kcal_100g");
     const per100Protein = nutrimentPer100g(nutriments, "proteins_100g");
     const per100Carbs = nutrimentPer100g(nutriments, "carbohydrates_100g");
     const per100Fat = nutrimentPer100g(nutriments, "fat_100g");
 
-    if (per100Cal !== null) totalCal += per100Cal * portions;
-    if (per100Protein !== null) totalProtein += per100Protein * portions;
-    if (per100Carbs !== null) totalCarbs += per100Carbs * portions;
-    if (per100Fat !== null) totalFat += per100Fat * portions;
+    if (per100Cal !== null) {
+      totalCal += per100Cal * portions;
+      calCount += 1;
+    }
+    if (per100Protein !== null) {
+      totalProtein += per100Protein * portions;
+      proteinCount += 1;
+    }
+    if (per100Carbs !== null) {
+      totalCarbs += per100Carbs * portions;
+      carbsCount += 1;
+    }
+    if (per100Fat !== null) {
+      totalFat += per100Fat * portions;
+      fatCount += 1;
+    }
 
     const novaGroup = product?.nova_group ?? null;
     if (novaGroup === 4) novaFourCount += 1;
@@ -104,8 +134,14 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
     return {
       id: row.id,
       barcode: row.barcode,
-      product: product?.name_th || product?.name_en || null,
-      brand: product?.brand ?? null,
+      // ใช้ fallbackName เดียวกับ productLookup.ts (product-analysis.tsx ก็อ่านชื่อจากที่เดียวกัน
+      // นี้) — ก่อนหน้านี้จอนี้อ่านแค่ name_th || name_en เอง ไม่ fallback ไป brand เหมือนที่อื่น
+      // ทำให้สินค้าเดียวกัน (เช่นน้ำดื่มที่ไม่มี name_th/name_en แต่มี brand) โชว์ชื่อคนละอย่างกัน
+      // ระหว่างจอ Product Analysis กับจอ Meal Log — แต่ต้องมี `product` (แถว join) อยู่จริงก่อน
+      // ไม่งั้น fallbackName(null,null,null,null) จะได้ "ไม่ทราบชื่อสินค้า" ทั้งที่ไม่มีสินค้าให้ join
+      // เจอเลยตั้งแต่แรก (ต่างจากเคส "มีสินค้าแต่ไม่มีชื่อ") — เคสนั้นควรยังเป็น null เหมือนเดิม
+      product: product ? fallbackName(product.name_th, product.name_en, brand, product.quantity) : null,
+      brand,
       time: row.logged_at,
       portions: row.portions,
       mealType: row.meal_type,
@@ -118,17 +154,18 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
     };
   });
 
-  // เปอร์เซ็นต์ของเอนทรีที่เป็น NOVA 4 (อาหารแปรรูปขั้นสูง) — ไม่มีเอนทรีเลยถือเป็น 0% ไม่ใช่ NaN (0/0)
-  const upfPercent = entries.length > 0 ? Math.round((novaFourCount / entries.length) * 100) : 0;
+  // เปอร์เซ็นต์ของเอนทรีที่เป็น NOVA 4 (อาหารแปรรูปขั้นสูง) — ไม่มีเอนทรีเลย หา % ไม่ได้จริง (0/0)
+  // ต่างจาก "มีเอนทรีแล้วไม่มีสักอันเป็น NOVA 4" ซึ่งเป็น 0% ที่วัดได้จริง
+  const upfPercent = entries.length > 0 ? Math.round((novaFourCount / entries.length) * 100) : null;
 
   return {
     date,
     entries,
     summary: {
-      cal: Math.round(totalCal),
-      protein: Math.round(totalProtein * 10) / 10,
-      carbs: Math.round(totalCarbs * 10) / 10,
-      fat: Math.round(totalFat * 10) / 10,
+      cal: calCount > 0 ? Math.round(totalCal) : null,
+      protein: proteinCount > 0 ? Math.round(totalProtein * 10) / 10 : null,
+      carbs: carbsCount > 0 ? Math.round(totalCarbs * 10) / 10 : null,
+      fat: fatCount > 0 ? Math.round(totalFat * 10) / 10 : null,
       upfPercent,
     },
   };

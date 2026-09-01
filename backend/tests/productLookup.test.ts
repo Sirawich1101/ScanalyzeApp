@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fallbackName } from "../src/services/productLookup";
+import { fallbackName, firstBrandAlias } from "../src/services/productLookup";
 
 /**
  * ทดสอบ fallbackName() ตรงๆ — ฟังก์ชัน pure ล้วนๆ ไม่แตะ Supabase/fetch เลย จึงไม่ต้อง mock
@@ -33,4 +33,21 @@ test("fallbackName: ไม่มีข้อมูลอะไรเลยจร
 
 test("fallbackName: มี quantity แต่ไม่มี brand → ห้ามโผล่ quantity เดี่ยวๆ (ไม่มีความหมายถ้าไม่มียี่ห้อ)", () => {
   assert.equal(fallbackName(null, null, null, "550ml"), "ไม่ทราบชื่อสินค้า");
+});
+
+/**
+ * เคสจริงที่ทำให้ต้องมีฟังก์ชันนี้: brand ของ OFF เป็น "Nestlé, เนสเล่" (ชื่อเดียวกันคนละอักษร
+ * ไม่ใช่ยี่ห้อสองยี่ห้อ) — ก่อนหน้านี้ทั้ง fallbackName และหน้าจอที่โชว์ brand ตรงๆ ใช้ค่านี้ทั้งก้อน
+ */
+test("firstBrandAlias: มีหลายชื่อคั่นด้วยจุลภาค → เอาตัวแรกเท่านั้น", () => {
+  assert.equal(firstBrandAlias("Nestlé, เนสเล่"), "Nestlé");
+});
+
+test("firstBrandAlias: มีชื่อเดียว ไม่มีจุลภาค → คืนค่าเดิม (ตัด whitespace หัวท้ายให้)", () => {
+  assert.equal(firstBrandAlias(" Ferrero "), "Ferrero");
+});
+
+test("firstBrandAlias: null หรือค่าว่าง → null", () => {
+  assert.equal(firstBrandAlias(null), null);
+  assert.equal(firstBrandAlias(""), null);
 });

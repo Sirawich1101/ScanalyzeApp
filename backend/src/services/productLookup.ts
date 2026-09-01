@@ -51,6 +51,20 @@ export function fallbackName(
   return "ไม่ทราบชื่อสินค้า";
 }
 
+/**
+ * Open Food Facts' `brands` field is a comma-separated list of aliases (พบจริง: "Nestlé, เนสเล่"
+ * — ชื่อเดียวกันคนละอักษร ไม่ใช่ยี่ห้อสองยี่ห้อ), ไม่ใช่ชื่อยี่ห้อเดี่ยวๆ — เอาตัวแรกพอ
+ *
+ * เรียกที่จุดอ่านค่าเสมอ (searchSupabase อ่านจาก DB, searchOpenFoodFacts อ่านจาก OFF สดๆ, และ
+ * mealLogSummary อ่านจาก products join) แทนที่จะเรียกครั้งเดียวตอนเขียนลง DB — แถวเก่าที่เคย
+ * เซฟค่าดิบไว้ก่อนฟังก์ชันนี้จะมีอยู่แล้วต้องได้ผลลัพธ์เดียวกัน โดยไม่ต้อง backfill/migration
+ */
+export function firstBrandAlias(brand: string | null): string | null {
+  if (!brand) return null;
+  const first = brand.split(",")[0]?.trim();
+  return first || null;
+}
+
 // Layer 1: ค้นใน Supabase ก่อน (ข้อมูลที่เคยบันทึกไว้แล้ว)
 export async function searchSupabase(
   barcode: string
@@ -73,10 +87,11 @@ export async function searchSupabase(
   const novaGroup = (data.nova_group ?? 4) as NovaGroup;
   const ingredientsText: string = data.ingredients_text_th || data.ingredients_text_en || "";
   const allergenTags: string[] = data.allergens_tags ?? [];
+  const brand = firstBrandAlias(data.brand);
 
   return {
     barcode: data.barcode,
-    name: fallbackName(data.name_th, data.name_en, data.brand, data.quantity),
+    name: fallbackName(data.name_th, data.name_en, brand, data.quantity),
     imageUrl: data.image_url,
     ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
     novaGroup,
@@ -106,7 +121,7 @@ export async function searchSupabase(
     // ตอนค้นสด (searchOpenFoodFacts) คืนฟิลด์พวกนี้อยู่แล้ว จุดนี้แค่ทำให้ cache-hit เท่ากัน
     nameEn: data.name_en ?? null,
     nameTh: data.name_th ?? null,
-    brand: data.brand ?? null,
+    brand,
     quantity: data.quantity ?? null,
     nutriscoreGrade: data.nutriscore_grade ?? null,
   };
@@ -139,7 +154,7 @@ export async function searchOpenFoodFacts(
   // ยอมให้ name_en/ingredients_text_en เป็น null บ่อยกว่า ดีกว่าใส่ภาษาผิดเข้าไปแบบมั่นใจผิดๆ
   const nameTh: string | null = p.product_name_th || null;
   const nameEn: string | null = p.product_name_en || null;
-  const brand: string | null = p.brands || null;
+  const brand: string | null = firstBrandAlias(p.brands || null);
   const quantity: string | null = p.quantity || null;
   const ingredientsTextTh: string | null = p.ingredients_text_th || null;
   const ingredientsTextEn: string | null = p.ingredients_text_en || null;

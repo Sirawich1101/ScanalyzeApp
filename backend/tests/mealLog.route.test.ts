@@ -136,7 +136,7 @@ test("GET /api/meal-log: รวมยอด cal/protein/carbs/fat จาก nutr
   });
 });
 
-test("GET /api/meal-log: สินค้าไม่มี nutriments เลย (เช่นมาจาก Gemini) ต้องได้ null ไม่ใช่ NaN และไม่ถูกนับเข้ายอดรวม", async (t) => {
+test("GET /api/meal-log: สินค้าไม่มี nutriments เลย (เช่นมาจาก Gemini) ต้องได้ null ทั้งเอนทรีเดี่ยวและ summary — summary.cal เป็น null ไม่ใช่ 0 เพราะไม่มีเอนทรีไหนมีข้อมูลเลยสักตัว (qualifying count 0)", async (t) => {
   t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
   t.mock.method(mealLogStore, "getMealLogEntriesForRange", async () => [
     {
@@ -163,15 +163,16 @@ test("GET /api/meal-log: สินค้าไม่มี nutriments เลย 
     assert.equal(res.status, 200);
     assert.equal(body.entries[0].cal, null);
     assert.equal(body.entries[0].protein, null);
-    // ไม่มีข้อมูลโภชนาการเลย ยอดรวมของวันต้องเป็น 0 ไม่ใช่ NaN
-    assert.equal(body.summary.cal, 0);
+    // ไม่มีเอนทรีไหนมีข้อมูลโภชนาการเลยสักตัว (qualifying count เป็น 0) → summary.cal เป็น null
+    // ไม่ใช่ 0 ที่จะอ่านผิดเป็น "วันนี้กินแล้ว 0 แคล" ทั้งที่ไม่มีอะไรให้วัดเลย
+    assert.equal(body.summary.cal, null);
     assert.equal(Number.isNaN(body.summary.cal), false);
-    // แต่ยังนับเข้า upfPercent ได้ปกติ (มาจาก nova_group ไม่ใช่ nutriments)
+    // แต่ยังนับเข้า upfPercent ได้ปกติ (มาจาก nova_group ไม่ใช่ nutriments — เอนทรีนี้มีอยู่จริง)
     assert.equal(body.summary.upfPercent, 100);
   });
 });
 
-test("GET /api/meal-log: ไม่มีเอนทรีเลยในวันนั้น ต้องได้ summary เป็นศูนย์ทั้งหมด ไม่ใช่ NaN (0/0)", async (t) => {
+test("GET /api/meal-log: ไม่มีเอนทรีเลยในวันนั้น ต้องได้ summary เป็น null ทั้งหมด (0/0 หาค่าไม่ได้จริง ไม่ใช่ 0 ที่วัดได้)", async (t) => {
   t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
   t.mock.method(mealLogStore, "getMealLogEntriesForRange", async () => []);
 
@@ -181,8 +182,8 @@ test("GET /api/meal-log: ไม่มีเอนทรีเลยในวั�
 
     assert.equal(res.status, 200);
     assert.deepEqual(body.entries, []);
-    assert.equal(body.summary.upfPercent, 0);
-    assert.equal(body.summary.cal, 0);
+    assert.equal(body.summary.upfPercent, null);
+    assert.equal(body.summary.cal, null);
   });
 });
 

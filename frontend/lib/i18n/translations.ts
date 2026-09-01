@@ -251,7 +251,11 @@ export const en = {
   goalMatchDisclaimer: "First-pass estimate, not a full nutrition analysis",
   addToMealLogButton: "Add to Meal Log",
   scanAnotherButton: "Scan Another",
-  whyIsThisUpf: "Why is this considered UPF?",
+  // เดิมคือ "Why is this considered UPF?" ตายตัวสำหรับ NOVA 4 อย่างเดียว ทั้งที่การ์ดนี้โชว์ทุก
+  // NOVA group (1-4) — เจอจริงว่า NOVA 1 ก็ยังขึ้นหัวข้อ UPF อยู่ ขัดกับเนื้อความข้างล่างที่บอกว่า
+  // ไม่ใช่อาหารแปรรูปขั้นสูงเลย เปลี่ยนเป็นหัวข้อกลางๆ ที่จริงสำหรับทั้ง 4 กลุ่ม แทนที่จะแยก 4 ข้อความ
+  // (HANDOFF/reskin มีตัวอย่างแค่เคส UPF เคสเดียว ไม่ได้ระบุหัวข้อแยกตาม NOVA group ไว้)
+  whyThisNovaClassification: "Why this NOVA classification?",
   ingredientBreakdownLabel: "Ingredient Breakdown",
   noIngredientData: "No ingredient data available",
 
@@ -509,7 +513,7 @@ export const th: Record<TranslationKey, string> = {
   goalMatchDisclaimer: "เป็นการประเมินเบื้องต้น ไม่ใช่การวิเคราะห์ทางโภชนาการแบบเต็มรูปแบบ",
   addToMealLogButton: "เพิ่มลงบันทึกมื้ออาหาร",
   scanAnotherButton: "สแกนชิ้นต่อไป",
-  whyIsThisUpf: "ทำไมถึงจัดเป็นอาหารแปรรูปขั้นสูง",
+  whyThisNovaClassification: "ทำไมถึงจัดอยู่ใน NOVA กลุ่มนี้",
   ingredientBreakdownLabel: "แยกส่วนประกอบ",
   noIngredientData: "ไม่มีข้อมูลส่วนประกอบ",
 

@@ -27,12 +27,15 @@ test("todayInBangkok: คืนรูปแบบ YYYY-MM-DD เสมอ", () =
   assert.match(todayInBangkok(), /^\d{4}-\d{2}-\d{2}$/);
 });
 
-test("buildMealLogResponse: ไม่มีเอนทรีเลย ต้องได้ summary เป็นศูนย์ทั้งหมด ไม่ใช่ NaN (0/0)", () => {
+test("buildMealLogResponse: ไม่มีเอนทรีเลย ต้องได้ summary เป็น null ทั้งหมด (0/0 หาค่าไม่ได้จริง) ไม่ใช่ NaN และไม่ใช่ 0 ที่แปลว่า 'วัดแล้วได้ศูนย์'", () => {
   const result = buildMealLogResponse("2026-08-28", []);
 
   assert.deepEqual(result.entries, []);
-  assert.equal(result.summary.cal, 0);
-  assert.equal(result.summary.upfPercent, 0);
+  assert.equal(result.summary.cal, null);
+  assert.equal(result.summary.protein, null);
+  assert.equal(result.summary.carbs, null);
+  assert.equal(result.summary.fat, null);
+  assert.equal(result.summary.upfPercent, null);
 });
 
 test("buildMealLogResponse: คูณค่า nutriments ต่อ 100g ด้วย portions แล้วรวมยอด", () => {
@@ -47,6 +50,7 @@ test("buildMealLogResponse: คูณค่า nutriments ต่อ 100g ด้�
         name_en: "Test Product",
         name_th: null,
         brand: null,
+        quantity: null,
         nova_group: 3,
         nutriscore_grade: "c",
         nutriments: { "energy-kcal_100g": 100, proteins_100g: 10, carbohydrates_100g: 20, fat_100g: 5 },
@@ -74,6 +78,7 @@ test("buildMealLogResponse: ไม่มี nutriments (products เป็น nu
         name_en: null,
         name_th: "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)",
         brand: null,
+        quantity: null,
         nova_group: 4,
         nutriscore_grade: null,
         nutriments: null,
@@ -92,8 +97,9 @@ test("buildMealLogResponse: ไม่มี nutriments (products เป็น nu
   assert.equal(result.entries[0].cal, null);
   assert.equal(result.entries[1].product, null);
   assert.equal(result.entries[1].nova, null);
-  assert.equal(result.summary.cal, 0);
-  assert.equal(Number.isNaN(result.summary.cal), false);
+  // ไม่มีเอนทรีไหนมี nutriments เลยสักตัว (qualifying count เป็น 0) → null ไม่ใช่ 0 ที่แปลว่า
+  // "รวมแล้วได้ศูนย์จริง" — ต่างจาก upfPercent ด้านล่างที่นับจาก nova_group ซึ่ง e1 มีอยู่จริง
+  assert.equal(result.summary.cal, null);
   // e1 เป็น NOVA 4, e2 ไม่มีสินค้าเลยจึง nova เป็น null (ไม่นับเป็น NOVA 4) → 1 ใน 2 = 50%
   assert.equal(result.summary.upfPercent, 50);
 });
@@ -110,6 +116,7 @@ test("buildMealLogResponse: ชื่อสินค้าใช้ name_th ก�
         name_en: "English Name",
         name_th: "ชื่อไทย",
         brand: null,
+        quantity: null,
         nova_group: 1,
         nutriscore_grade: null,
         nutriments: null,
@@ -118,4 +125,29 @@ test("buildMealLogResponse: ชื่อสินค้าใช้ name_th ก�
   ]);
 
   assert.equal(result.entries[0].product, "ชื่อไทย");
+});
+
+test("buildMealLogResponse: ไม่มี name_th/name_en เลยแต่มี brand → ใช้ fallbackName ตกไปที่ brand เดียวกับ productLookup.ts (แก้บั๊กที่จอ Product Analysis กับจอ Meal Log เคยโชว์ชื่อสินค้าเดียวกันไม่ตรงกัน)", () => {
+  const result = buildMealLogResponse("2026-08-28", [
+    {
+      id: "e1",
+      barcode: "8850124003829",
+      portions: 1,
+      meal_type: null,
+      logged_at: "2026-08-28T02:00:00.000Z",
+      products: {
+        name_en: null,
+        name_th: null,
+        brand: "Nestlé, เนสเล่",
+        quantity: null,
+        nova_group: 1,
+        nutriscore_grade: "a",
+        nutriments: null,
+      },
+    },
+  ]);
+
+  // firstBrandAlias ตัดเหลือตัวแรกก่อนเข้า fallbackName — ไม่ใช่ "Nestlé, เนสเล่" ทั้งก้อน
+  assert.equal(result.entries[0].product, "Nestlé");
+  assert.equal(result.entries[0].brand, "Nestlé");
 });

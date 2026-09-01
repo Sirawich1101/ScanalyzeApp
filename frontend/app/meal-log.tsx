@@ -18,6 +18,13 @@
  *     product with no nutrition data was also logged and isn't in that number.
  *   - upfPercent is computed from nova_group, which every entry has — never affected by missing
  *     nutriments, so no disclaimer applies to that one metric.
+ *   - Each summary metric (cal/protein/carbs/fat/upfPercent) is `number | null` — `null` means no
+ *     entry today contributed anything to that specific metric (zero qualifying entries, not
+ *     "measured and it's zero"). Found on-device: one logged item with no nutrition data used to
+ *     render this as a real "0 / 0g / 0g / 0g / 0%" alongside the correct exclusion disclaimer —
+ *     technically not wrong per-field, but read together as "you ate nothing today," which isn't
+ *     what happened. Rendered here the same honest way the entry rows already treat a missing
+ *     macro: an em dash, not a number.
  *
  * Two artboard details that don't match the real API, found while building this:
  *   - The artboard shows a product thumbnail per entry; GET /api/meal-log's entries have no
@@ -45,6 +52,7 @@ import { TabBar } from "@/components/ui/TabBar";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { toNutriGrade } from "@/lib/nutriGrade";
+import { isBrandDerivedName } from "@/lib/productDisplay";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -165,7 +173,10 @@ export default function MealLog() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.lg }}>
-          <DailySummaryCard data={data!} excludedCount={excludedCount} />
+          {/* ไม่มีเอนทรีเลย (บัญชีใหม่/ยังไม่ได้บันทึกอะไรวันนี้) แปลว่าทุก metric เป็น null หมด —
+              การ์ดที่เต็มไปด้วย "— — — — —" เหนือ EmptyState ด้านล่างที่บอกเรื่องเดียวกันอยู่แล้ว
+              (ยังไม่มีอะไรให้สรุป) ซ้ำซ้อนโดยไม่จำเป็น ไม่โชว์การ์ดนี้เลยดีกว่าโชว์การ์ดที่ไม่มีอะไรจะสรุป */}
+          {allEntries.length > 0 ? <DailySummaryCard data={data!} excludedCount={excludedCount} /> : null}
 
           <Input
             variant="text"
@@ -248,11 +259,14 @@ function DailySummaryCard({ data, excludedCount }: { data: MealLogResponse; excl
         {count} {t(count === 1 ? "mealTodaySingular" : "mealsTodayPlural")}
       </Text>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Metric value={String(Math.round(data.summary.cal))} label={t("calories")} />
-        <Metric value={`${round1(data.summary.protein)}g`} label={t("protein")} />
-        <Metric value={`${round1(data.summary.carbs)}g`} label={t("carbs")} />
-        <Metric value={`${round1(data.summary.fat)}g`} label={t("fat")} />
-        <Metric value={`${data.summary.upfPercent}%`} label={t("upfMetricLabel")} />
+        <Metric value={data.summary.cal !== null ? String(Math.round(data.summary.cal)) : "—"} label={t("calories")} />
+        <Metric value={data.summary.protein !== null ? `${round1(data.summary.protein)}g` : "—"} label={t("protein")} />
+        <Metric value={data.summary.carbs !== null ? `${round1(data.summary.carbs)}g` : "—"} label={t("carbs")} />
+        <Metric value={data.summary.fat !== null ? `${round1(data.summary.fat)}g` : "—"} label={t("fat")} />
+        <Metric
+          value={data.summary.upfPercent !== null ? `${data.summary.upfPercent}%` : "—"}
+          label={t("upfMetricLabel")}
+        />
       </View>
       {excludedCount > 0 ? (
         <Text style={[type("caption"), { color: colors.text3, marginTop: space.sm }]}>
@@ -286,12 +300,17 @@ function MealLogEntryRow({ entry }: { entry: MealLogEntry }) {
   const timeLabel = new Date(entry.time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const portionUnit = entry.portions === 1 ? t("portionSingular") : t("portionsPlural");
   const anyNutrition = hasAnyNutrition(entry);
+  // fallbackName() (backend) ตกไปใช้ brand ตรงๆ เป็น product name ตอนไม่มี name_th/name_en —
+  // ถ้า product กับ brand เป็นข้อความเดียวกัน ไม่ต้องโชว์ brand ซ้ำอีกบรรทัดใต้ title (ดู
+  // isBrandDerivedName / product-analysis.tsx ที่เจอบั๊กเดียวกันนี้มาก่อน)
+  const brandSubtitle =
+    entry.brand && !isBrandDerivedName(entry.product ?? "", entry.brand) ? entry.brand : undefined;
 
   return (
     <Card variant="inset">
       <ListRow
         title={entry.product ?? "—"}
-        subtitle={entry.brand ?? undefined}
+        subtitle={brandSubtitle}
         leading={
           <View
             style={{

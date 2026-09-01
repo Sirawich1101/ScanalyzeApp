@@ -153,13 +153,19 @@ export interface MealLogResponse {
   date: string;
   entries: MealLogEntry[];
   summary: {
-    cal: number;
-    protein: number;
-    carbs: number;
-    fat: number;
+    /**
+     * 🔴 null = ไม่มีเอนทรีไหนเลยในวันนี้ที่มีค่านี้จริง (นับแยกทีละ macro — เอนทรีหนึ่งอาจมี cal
+     * แต่ไม่มี protein) ห้ามแสดงเป็น 0 เด็ดขาด เหตุผลเดียวกับที่ MealLogEntry ด้านบนแยก null จาก 0
+     * แค่ยกขึ้นมาอีกชั้น: "ไม่มีอะไรมารวมเลย" ไม่ใช่ "รวมแล้วได้ศูนย์จริง"
+     */
+    cal: number | null;
+    protein: number | null;
+    carbs: number | null;
+    fat: number | null;
     /** % ของเอนทรีที่เป็น NOVA 4 — นับจาก nova_group เสมอ ไม่ใช่จาก nutriments จึงนับได้ครบ
-     * ทุกเอนทรีแม้บางเอนทรีจะไม่มีข้อมูลโภชนาการเลยก็ตาม (ต่างจาก cal/protein/carbs/fat ด้านบน) */
-    upfPercent: number;
+     * ทุกเอนทรีแม้บางเอนทรีจะไม่มีข้อมูลโภชนาการเลยก็ตาม (ต่างจาก cal/protein/carbs/fat ด้านบน)
+     * null เมื่อไม่มีเอนทรีเลยในวันนั้น (0/0 หา % ไม่ได้จริง ไม่ใช่ 0% ที่วัดได้) */
+    upfPercent: number | null;
   };
 }
 
