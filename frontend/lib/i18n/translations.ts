@@ -92,6 +92,12 @@ export const en = {
   allergenAlerts: "Allergen Alerts",
   allergenAlertsHint: "Get warnings about specific allergens",
   commonAllergens: "Common Allergens",
+  searchAllergens: "Search Allergens",
+  searchAllergensPlaceholder: "Type an allergen name...",
+  // ต่างจาก "no results" ทั่วไป — บอกเหตุผลจริงว่าทำไมหาไม่เจอ (ดู PROMPT J.8 item 4: ห้ามให้
+  // ผู้ใช้เข้าใจผิดว่าพิมพ์อะไรก็ได้แล้วแอปจะตรวจสอบให้)
+  allergenSearchNoMatch:
+    "No match. Product allergen data only records 14 internationally standardised allergens, so anything outside that list can't be checked here.",
 
   // ซิงก์ onboarding ขึ้น backend ไม่สำเร็จ (04/05/06 ใช้ dialog เดียวกันหมด — ดู lib/profile.ts's
   // syncOrWarn) ข้อมูลยังอยู่ใน AsyncStorage เสมอไม่ว่าจะเลือกอะไร ข้อความจึงบอกตรงๆ ว่าไปต่อได้จริง
@@ -405,6 +411,10 @@ export const th: Record<TranslationKey, string> = {
   allergenAlerts: "แจ้งเตือนสารก่อภูมิแพ้",
   allergenAlertsHint: "เตือนเมื่อพบสารที่คุณระบุ",
   commonAllergens: "สารก่อภูมิแพ้ที่พบบ่อย",
+  searchAllergens: "ค้นหาสารก่อภูมิแพ้",
+  searchAllergensPlaceholder: "พิมพ์ชื่อสารก่อภูมิแพ้...",
+  allergenSearchNoMatch:
+    "ไม่พบรายการที่ตรงกัน ข้อมูลสารก่อภูมิแพ้ของสินค้าบันทึกไว้แค่ 14 ชนิดตามมาตรฐานสากลเท่านั้น สิ่งที่อยู่นอกรายการนี้ แอปจึงตรวจสอบให้ไม่ได้",
 
   onboardingSyncFailedTitle: "บันทึกขึ้นบัญชีไม่สำเร็จ",
   onboardingSyncFailedBody:
