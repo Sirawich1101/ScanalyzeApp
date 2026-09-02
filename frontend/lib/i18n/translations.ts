@@ -65,8 +65,16 @@ export const en = {
   activityVeryHint: "6–7 days a week",
 
   // หน้าเป้าหมายสุขภาพ
-  healthGoalTitle: "What's your health goal?",
-  healthGoalSubtitle: "Help us personalize your food recommendations",
+  // เปลี่ยนกรอบคำถามจาก "เป้าหมายชีวิตคืออะไร" (เลือกแล้วเหมือนต้องทิ้งอีก 5 ข้อ) เป็น "อยากเริ่ม
+  // จากอะไรก่อน" (จุดเริ่มต้น ไม่ใช่คำประกาศถาวร) — ดู PROMPT K.5 ทั้งชื่อคำถามและ subtitle ที่บอก
+  // ตรงๆ ว่าเปลี่ยนได้ที่หน้าโปรไฟล์ ต้องเห็น ณ ตอนเลือกเลย ไม่ใช่ไปเจอทีหลังตอนเข้า Profile เอง
+  //
+  // subtitle เดิม "Help us personalize your food recommendations" เป็นการโอ้อวด — เช็คแล้วว่า goal
+  // ไม่ได้ปรับ logic อะไรเลยในแอปวันนี้ (computeGoalMatch ใน product-analysis.tsx ดู NOVA อย่างเดียว
+  // ไม่แตะ goal เลย) goal ถูกอ่านแค่โชว์ชื่อ/ไอคอนบนการ์ด Goal Match เท่านั้น ประโยคใหม่จึงพูดแค่สิ่งที่
+  // เกิดขึ้นจริง (โชว์คู่กับผลสแกน) ไม่ใช่สัญญาว่าจะ "ปรับให้เหมาะกับคุณ" ที่ยังไม่มีจริง (ดู PROMPT K.5)
+  healthGoalTitle: "What would you like to focus on first?",
+  healthGoalSubtitle: "It'll show up on your scan results — change it anytime in Profile.",
   goalLoseWeight: "Lose Weight",
   goalLoseWeightHint: "Reduce calorie intake",
   goalBuildMuscle: "Build Muscle",
@@ -175,6 +183,9 @@ export const en = {
   yourProfile: "Your Profile",
   metricYears: "yrs",
   yourGoal: "Your Goal",
+  // เดียวกับ subtitle ของ health-goal.tsx แต่ตัด "in Profile" ออก เพราะอยู่ในหน้า Profile อยู่แล้ว
+  // (ดู PROMPT K.5) ให้สองจอ "อ่านสอดคล้องกัน" ตามที่ขอ ไม่ใช่ก็อปประโยคเดียวกันมาทั้งดุ้น
+  goalChangeHint: "Not a fixed choice — change it anytime.",
   yourAllergens: "Your Allergens",
   noAllergensSet: "None set",
   change: "Change",
@@ -385,8 +396,8 @@ export const th: Record<TranslationKey, string> = {
   activityVery: "ออกกำลังกายหนัก",
   activityVeryHint: "6–7 วันต่อสัปดาห์",
 
-  healthGoalTitle: "เป้าหมายสุขภาพของคุณคืออะไร",
-  healthGoalSubtitle: "เพื่อแนะนำอาหารให้ตรงกับคุณ",
+  healthGoalTitle: "ตอนนี้อยากโฟกัสอะไรก่อน",
+  healthGoalSubtitle: "จะโชว์คู่กับผลสแกนของคุณ เปลี่ยนได้ทุกเมื่อที่หน้าโปรไฟล์",
   goalLoseWeight: "ลดน้ำหนัก",
   goalLoseWeightHint: "ลดพลังงานที่ได้รับ",
   goalBuildMuscle: "เพิ่มกล้ามเนื้อ",
@@ -477,6 +488,7 @@ export const th: Record<TranslationKey, string> = {
   yourProfile: "โปรไฟล์ของคุณ",
   metricYears: "ปี",
   yourGoal: "เป้าหมายของคุณ",
+  goalChangeHint: "เปลี่ยนได้ทุกเมื่อ ไม่ใช่ตัวเลือกที่ตายตัว",
   yourAllergens: "สารก่อภูมิแพ้ของคุณ",
   noAllergensSet: "ยังไม่มีรายการ",
   change: "เปลี่ยน",

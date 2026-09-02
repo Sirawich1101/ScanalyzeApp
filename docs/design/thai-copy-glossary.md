@@ -54,8 +54,9 @@ translation you or Claude Design writes. Apple in particular checks this at revi
 |---|---|
 | Skip | ข้าม |
 | Continue | ถัดไป |
-| What's your health goal? | เป้าหมายสุขภาพของคุณคืออะไร |
-| Help us personalize your food recommendations | เพื่อแนะนำอาหารให้ตรงกับคุณ |
+| What would you like to focus on first? | ตอนนี้อยากโฟกัสอะไรก่อน |
+| It'll show up on your scan results — change it anytime in Profile. | จะโชว์คู่กับผลสแกนของคุณ เปลี่ยนได้ทุกเมื่อที่หน้าโปรไฟล์ |
+| Not a fixed choice — change it anytime. | เปลี่ยนได้ทุกเมื่อ ไม่ใช่ตัวเลือกที่ตายตัว |
 | Lose Weight / Reduce calorie intake | ลดน้ำหนัก / ลดพลังงานที่ได้รับ |
 | Build Muscle / Increase protein intake | เพิ่มกล้ามเนื้อ / เพิ่มโปรตีน |
 | Maintain Health / Balanced nutrition | ดูแลสุขภาพ / โภชนาการสมดุล |
@@ -146,7 +147,7 @@ translation you or Claude Design writes. Apple in particular checks this at revi
 
 ---
 
-## B. The six calls worth knowing about
+## B. The seven calls worth knowing about
 
 1. **Calories → พลังงาน, not แคลอรี่.** It is what the Thai FDA label says, and it is shorter —
    which matters because the Daily Summary crams five metrics into one row.
@@ -160,6 +161,19 @@ translation you or Claude Design writes. Apple in particular checks this at revi
 5. **UPF → อาหารแปรรูปขั้นสูง.** Thai media also uses อาหารแปรรูปขั้นสุด and อาหารแปรรูปสูง —
    pick one and never mix. ขั้นสูง is the most common.
 6. **Provider buttons use the providers' own Thai strings.** Not yours.
+7. **The goal question asks what to start with, not who you are.** "เป้าหมายสุขภาพของคุณคืออะไร"
+   (retired — was "What's your health goal?") read as a one-time, exclusive declaration, when the
+   data model, the Profile "Change" flow, and every user testing it actually treat it as a starting
+   point among six things everyone cares about. "ตอนนี้อยากโฟกัสอะไรก่อน" ("What would you like to
+   focus on first?") asks for a starting focus instead. The old subtitle ("Help us personalize your
+   food recommendations" / "เพื่อแนะนำอาหารให้ตรงกับคุณ") was also retired — it promised
+   personalization the app doesn't do (goal only ever changes what a card *says*, never what it
+   *decides*, see Goal Match below). The new one names the one real, honest effect ("shows up on
+   your scan results") and where to change it ("...เปลี่ยนได้ทุกเมื่อที่หน้าโปรไฟล์" / "...change it
+   anytime in Profile") in the same breath, rather than leaving the user to discover Profile has a
+   Change button on their own. Don't reuse either retired string anywhere it might still be
+   copy-pasted from — including the reskin artboard, which was written before this reframe and
+   still shows the old question on screen 04's mockup.
 
 ---
 

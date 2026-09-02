@@ -362,6 +362,13 @@ export default function Profile() {
 
       <Sheet visible={goalSheetOpen} onDismiss={() => setGoalSheetOpen(false)}>
         <View style={{ gap: space.md }}>
+          <View>
+            <Text style={[type("headline"), { color: colors.text1 }]}>{t("yourGoal")}</Text>
+            {/* เดียวกับกรอบคำถามที่ health-goal.tsx ใช้ตอน onboarding (PROMPT K.5) — ให้สอง
+                จอที่เลือกเป้าหมายเดียวกันอ่านสอดคล้องกัน ไม่ใช่จอนี้ให้ความรู้สึกว่าเปลี่ยนไม่ได้
+                ทั้งที่ตัว Sheet นี้เองคือทางเข้ามาเปลี่ยนอยู่แล้ว */}
+            <Text style={[type("footnote"), { color: colors.text2, marginTop: 2 }]}>{t("goalChangeHint")}</Text>
+          </View>
           {GOAL_ROWS.map((row, i) => (
             <View key={i} style={{ flexDirection: "row", gap: space.md }}>
               {row.map((goal) => (
