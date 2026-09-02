@@ -147,7 +147,9 @@ test("buildMealLogResponse: ไม่มี name_th/name_en เลยแต่�
     },
   ]);
 
-  // firstBrandAlias ตัดเหลือตัวแรกก่อนเข้า fallbackName — ไม่ใช่ "Nestlé, เนสเล่" ทั้งก้อน
+  // product: firstBrandAlias ตัดเหลือตัวแรกก่อนเข้า fallbackName (name เป็นค่าคงที่ต่อ response
+  // ไม่จำเป็นต้องรู้ภาษา) — แต่ brand ที่ส่งกลับต้องเป็นค่าดิบทั้งก้อน ไม่ตัดทิ้ง ให้ frontend เลือก
+  // ชื่อที่ตรงภาษาปัจจุบันเอง ณ เวลา render (เปลี่ยนภาษาแล้วไม่ต้อง fetch ใหม่ถึงจะเห็นชื่ออีกแบบ)
   assert.equal(result.entries[0].product, "Nestlé");
-  assert.equal(result.entries[0].brand, "Nestlé");
+  assert.equal(result.entries[0].brand, "Nestlé, เนสเล่");
 });

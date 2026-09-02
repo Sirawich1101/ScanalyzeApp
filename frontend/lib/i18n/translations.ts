@@ -231,6 +231,10 @@ export const en = {
   nutriScoreDescC: "Moderate nutritional quality",
   nutriScoreDescD: "Poor nutritional quality",
   nutriScoreDescE: "Very poor nutritional quality",
+  // เกรดนี้มาจาก field แยกของ Open Food Facts เอง ไม่ได้คำนวณจาก nutriments ของเราเอง — สินค้าหนึ่ง
+  // มีเกรดจริงพร้อมกับ nutrimentsAvailable เป็น false ได้ (ดู KeyNotesCard) อ่านพร้อมกันแล้วดู
+  // ขัดแย้งถ้าไม่บอกที่มา — โชว์เฉพาะตอน nutrimentsAvailable เป็น false
+  nutriScoreProvenanceDisclaimer: "From Open Food Facts — no detailed nutrition data available for this product",
   upfLevelLabel: "UPF Level",
   upfLevelHigh: "High",
   upfLevelModerate: "Moderate",
@@ -493,6 +497,7 @@ export const th: Record<TranslationKey, string> = {
   nutriScoreDescC: "คุณค่าทางโภชนาการปานกลาง",
   nutriScoreDescD: "คุณค่าทางโภชนาการต่ำ",
   nutriScoreDescE: "คุณค่าทางโภชนาการต่ำมาก",
+  nutriScoreProvenanceDisclaimer: "จาก Open Food Facts — ไม่มีข้อมูลโภชนาการละเอียดสำหรับสินค้านี้",
   upfLevelLabel: "ระดับการแปรรูป",
   upfLevelHigh: "สูง",
   upfLevelModerate: "ปานกลาง",

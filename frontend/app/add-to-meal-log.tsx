@@ -40,6 +40,7 @@ import { Input } from "@/components/ui/Input";
 import { Stepper } from "@/components/ui/Stepper";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { pickBrandAlias } from "@/lib/productDisplay";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -59,7 +60,7 @@ const MAX_PORTIONS = 20;
 export default function AddToMealLog() {
   const { barcode, name, brand } = useLocalSearchParams<{ barcode: string; name: string; brand?: string }>();
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
   const insets = useSafeAreaInsets();
@@ -75,7 +76,8 @@ export default function AddToMealLog() {
   }
 
   async function handleSubmit() {
-    if (!barcode) return;
+    // ปุ่มถูก disable ไว้แล้วตอน mealType เป็น null (ดู Button ด้านล่าง) — กันซ้ำเฉยๆ
+    if (!barcode || !mealType) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -103,7 +105,11 @@ export default function AddToMealLog() {
   }
 
   const portionUnit = portions === 1 ? t("portionSingular") : t("portionsPlural");
-  const subtitle = brand ? `${name} • ${brand}` : name;
+  // brand ที่มาจาก router param เป็นค่าดิบ (อาจมีหลายชื่อคั่นด้วยจุลภาค) — product-analysis.tsx
+  // ตัดสินใจแล้วว่าไม่ซ้ำกับ name ก่อนส่งมา (ไม่งั้นจะเป็น "") เหลือแค่เลือกชื่อที่ตรงภาษาปัจจุบัน
+  // ตรงนี้ ณ เวลา render — ต้องทำที่นี่ไม่ใช่ตอน push เพราะ language state เปลี่ยนได้หลังหน้านี้เปิดแล้ว
+  const displayBrand = pickBrandAlias(brand || null, language);
+  const subtitle = displayBrand ? `${name} • ${displayBrand}` : name;
 
   return (
     <SheetPanel onDismiss={dismiss} insetBottom={insets.bottom}>
@@ -174,7 +180,17 @@ export default function AddToMealLog() {
           แบบเดียวกับที่ product-analysis.tsx ใช้ปุ่มคำเดียวกันนี้อยู่แล้วโดยไม่มีปัญหา แทนที่จะย่อคำไทย
           ที่ glossary ล็อกไว้ */}
       <View style={{ gap: space.sm, marginTop: space.xl }}>
-        <Button title={t("addToMealLogButton")} variant="primary" onPress={handleSubmit} loading={submitting} />
+        {/* mealType เป็น null ได้จริงที่ backend (POST /api/meal-log ไม่ validate ค่านี้ — ดู
+            API_CONTRACT.md) แต่ปล่อยให้บันทึกแบบไม่เลือกมื้อได้จากจอนี้จะทำให้เอนทรีนั้นหายไปจาก
+            ทุกแท็บมื้ออาหารบนจอ 13 (เจอเข้าได้แค่ผ่านแท็บ "All" เท่านั้น) — บังคับเลือกก่อนกดที่นี่
+            แทนที่จะเดาค่า default (เช่นจากเวลาปัจจุบัน) ให้ผู้ใช้ */}
+        <Button
+          title={t("addToMealLogButton")}
+          variant="primary"
+          onPress={handleSubmit}
+          loading={submitting}
+          disabled={mealType === null}
+        />
         <Button title={t("cancel")} variant="secondary" onPress={dismiss} disabled={submitting} />
       </View>
     </SheetPanel>

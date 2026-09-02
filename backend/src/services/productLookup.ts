@@ -55,9 +55,12 @@ export function fallbackName(
  * Open Food Facts' `brands` field is a comma-separated list of aliases (พบจริง: "Nestlé, เนสเล่"
  * — ชื่อเดียวกันคนละอักษร ไม่ใช่ยี่ห้อสองยี่ห้อ), ไม่ใช่ชื่อยี่ห้อเดี่ยวๆ — เอาตัวแรกพอ
  *
- * เรียกที่จุดอ่านค่าเสมอ (searchSupabase อ่านจาก DB, searchOpenFoodFacts อ่านจาก OFF สดๆ, และ
- * mealLogSummary อ่านจาก products join) แทนที่จะเรียกครั้งเดียวตอนเขียนลง DB — แถวเก่าที่เคย
- * เซฟค่าดิบไว้ก่อนฟังก์ชันนี้จะมีอยู่แล้วต้องได้ผลลัพธ์เดียวกัน โดยไม่ต้อง backfill/migration
+ * ใช้เฉพาะตอนสร้าง `name` ผ่าน fallbackName() เท่านั้น (name เป็นค่าคงที่ต่อ response ครั้งนั้น
+ * ไม่จำเป็นต้องรู้ภาษา) — ⚠️ ฟิลด์ `brand` เปล่าๆ ที่ตอบกลับไปตรงๆ (searchSupabase/
+ * searchOpenFoodFacts/mealLogSummary) ตั้งใจ "ไม่" เรียกฟังก์ชันนี้ ส่งค่าดิบทั้งก้อนไปแทน — การเลือก
+ * ชื่อที่ตรงภาษาปัจจุบันสำหรับแสดงผลทำที่ frontend ณ เวลา render (lib/productDisplay.ts's
+ * pickBrandAlias) เพราะ backend ไม่รู้ภาษาปัจจุบันของแอปเลย และต่อให้รู้ ค่าที่ตัดทิ้งไปแล้วตอน fetch
+ * ก็ไม่มีทางเปลี่ยนสดตอนผู้ใช้สลับภาษาได้ ต้อง fetch ใหม่เท่านั้น
  */
 export function firstBrandAlias(brand: string | null): string | null {
   if (!brand) return null;
@@ -87,11 +90,16 @@ export async function searchSupabase(
   const novaGroup = (data.nova_group ?? 4) as NovaGroup;
   const ingredientsText: string = data.ingredients_text_th || data.ingredients_text_en || "";
   const allergenTags: string[] = data.allergens_tags ?? [];
-  const brand = firstBrandAlias(data.brand);
+  // ⚠️ ใช้ firstBrandAlias() (ตัดเหลือชื่อแรก, ไม่รู้จักภาษา) แค่ตอนสร้างชื่อสินค้า — name เป็นค่า
+  // คงที่ต่อ response ครั้งนี้ ไม่จำเป็นต้องขึ้นกับภาษา ต่างจากฟิลด์ brand เปล่าๆ ด้านล่างที่ต้องส่ง
+  // ค่าดิบ (ทุกชื่อยี่ห้อคั่นด้วยจุลภาค) ต่อไปทั้งก้อน ให้ frontend เลือกชื่อที่ตรงภาษาปัจจุบันเอง ณ
+  // เวลา render จริง (ดู lib/productDisplay.ts's pickBrandAlias) — ถ้าเลือกทิ้งไปที่นี่ก่อน สลับ
+  // ภาษาที่หน้าจอจะไม่มีข้อมูลอีกชื่อให้เลือกใหม่เลย ต้อง fetch ใหม่ถึงจะเปลี่ยน (ผิดตามที่ต้องการ)
+  const nameBrand = firstBrandAlias(data.brand);
 
   return {
     barcode: data.barcode,
-    name: fallbackName(data.name_th, data.name_en, brand, data.quantity),
+    name: fallbackName(data.name_th, data.name_en, nameBrand, data.quantity),
     imageUrl: data.image_url,
     ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
     novaGroup,
@@ -121,7 +129,8 @@ export async function searchSupabase(
     // ตอนค้นสด (searchOpenFoodFacts) คืนฟิลด์พวกนี้อยู่แล้ว จุดนี้แค่ทำให้ cache-hit เท่ากัน
     nameEn: data.name_en ?? null,
     nameTh: data.name_th ?? null,
-    brand,
+    // ดิบ ไม่ตัดเหลือชื่อเดียว — ดูหมายเหตุที่ nameBrand ด้านบนว่าทำไม
+    brand: data.brand ?? null,
     quantity: data.quantity ?? null,
     nutriscoreGrade: data.nutriscore_grade ?? null,
   };
@@ -154,7 +163,10 @@ export async function searchOpenFoodFacts(
   // ยอมให้ name_en/ingredients_text_en เป็น null บ่อยกว่า ดีกว่าใส่ภาษาผิดเข้าไปแบบมั่นใจผิดๆ
   const nameTh: string | null = p.product_name_th || null;
   const nameEn: string | null = p.product_name_en || null;
-  const brand: string | null = firstBrandAlias(p.brands || null);
+  // brand ดิบ (อาจมีหลายชื่อคั่นด้วยจุลภาค เช่น "Nestlé, เนสเล่") ส่งต่อทั้งก้อน — nameBrand ตัดเหลือ
+  // ชื่อแรกใช้แค่สร้าง name ด้านล่าง (ดูหมายเหตุยาวที่ nameBrand ใน searchSupabase ข้างบน เหตุผลเดียวกัน)
+  const brand: string | null = p.brands || null;
+  const nameBrand = firstBrandAlias(brand);
   const quantity: string | null = p.quantity || null;
   const ingredientsTextTh: string | null = p.ingredients_text_th || null;
   const ingredientsTextEn: string | null = p.ingredients_text_en || null;
@@ -162,7 +174,7 @@ export async function searchOpenFoodFacts(
 
   return {
     barcode,
-    name: fallbackName(nameTh, nameEn, brand, quantity),
+    name: fallbackName(nameTh, nameEn, nameBrand, quantity),
     imageUrl: p.image_url ?? null,
     ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
     novaGroup,

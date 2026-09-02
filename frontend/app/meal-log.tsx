@@ -52,7 +52,7 @@ import { TabBar } from "@/components/ui/TabBar";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { toNutriGrade } from "@/lib/nutriGrade";
-import { isBrandDerivedName } from "@/lib/productDisplay";
+import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -292,7 +292,7 @@ function Metric({ value, label }: { value: string; label: string }) {
 }
 
 function MealLogEntryRow({ entry }: { entry: MealLogEntry }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
 
@@ -301,10 +301,13 @@ function MealLogEntryRow({ entry }: { entry: MealLogEntry }) {
   const portionUnit = entry.portions === 1 ? t("portionSingular") : t("portionsPlural");
   const anyNutrition = hasAnyNutrition(entry);
   // fallbackName() (backend) ตกไปใช้ brand ตรงๆ เป็น product name ตอนไม่มี name_th/name_en —
-  // ถ้า product กับ brand เป็นข้อความเดียวกัน ไม่ต้องโชว์ brand ซ้ำอีกบรรทัดใต้ title (ดู
-  // isBrandDerivedName / product-analysis.tsx ที่เจอบั๊กเดียวกันนี้มาก่อน)
+  // ถ้า product กับ brand เป็นข้อความเดียวกัน (เทียบกับ brand ดิบ ไม่ใช่ชื่อที่เลือกแล้ว — ดู
+  // isBrandDerivedName) ไม่ต้องโชว์ brand ซ้ำอีกบรรทัดใต้ title — ถ้าไม่ซ้ำ ค่อยเลือกชื่อที่ตรง
+  // ภาษาปัจจุบันมาโชว์ (entry.brand ที่ backend ส่งมาเป็นค่าดิบ ไม่ตัดทิ้งเหลือชื่อเดียว)
   const brandSubtitle =
-    entry.brand && !isBrandDerivedName(entry.product ?? "", entry.brand) ? entry.brand : undefined;
+    (entry.brand && !isBrandDerivedName(entry.product ?? "", entry.brand)
+      ? pickBrandAlias(entry.brand, language)
+      : null) ?? undefined;
 
   return (
     <Card variant="inset">

@@ -43,7 +43,7 @@ import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { toNutriGrade, type NutriGrade } from "@/lib/nutriGrade";
-import { isBrandDerivedName } from "@/lib/productDisplay";
+import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { radius, scoreColors, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -233,10 +233,15 @@ export default function ProductAnalysis() {
 }
 
 function ProductHeader({ result }: { result: AnalysisResult }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
   const nutriGrade = toNutriGrade(result.nutriscoreGrade);
+  // brand ที่ backend ส่งมาเป็นค่าดิบ (อาจมีหลายชื่อคั่นด้วยจุลภาค เช่น "Nestlé, เนสเล่") ตั้งใจไม่
+  // ตัดทิ้งไว้ก่อน — เลือกชื่อที่ตรงภาษาปัจจุบันตรงนี้ ณ เวลา render แทน เพราะ `language` มาจาก
+  // useLanguage() (context, re-render สดตอนสลับภาษา) ถ้าไปเลือกทิ้งที่ backend ตอน fetch สลับภาษา
+  // จะไม่เห็นชื่ออีกแบบจนกว่าจะสแกนใหม่
+  const displayBrand = pickBrandAlias(result.brand, language);
 
   return (
     <View>
@@ -263,7 +268,7 @@ function ProductHeader({ result }: { result: AnalysisResult }) {
           </Text>
           {result.brand && !isBrandDerivedName(result.name, result.brand) ? (
             <Text style={[type("subhead"), { color: colors.text2 }]} numberOfLines={1}>
-              {result.brand}
+              {displayBrand}
             </Text>
           ) : null}
           {/* ผลจาก /api/analyze-label ไม่มีชื่อสินค้าจริงเลย (ดูหมายเหตุที่ AnalysisResult ใน
@@ -310,6 +315,16 @@ function ProductHeader({ result }: { result: AnalysisResult }) {
       <Text style={[type("footnote"), { color: colors.text2, marginTop: space.sm }]}>
         {nutriGrade ? t(NUTRI_DESC_KEY[nutriGrade]) : t("nutriScoreUnavailable")}
       </Text>
+      {/* nutriscoreGrade มาจาก field แยกต่างหากของ Open Food Facts เอง ไม่ได้คำนวณจาก nutriments
+          column ของเรา — เจอจริงว่าสินค้าหนึ่งมีเกรดนี้ (เช่น "A") แต่ nutrimentsAvailable เป็น false
+          พร้อมกันได้ (KeyNotesCard ด้านล่างขึ้น "ยังไม่มีข้อมูลโภชนาการให้ตรวจสอบ") — ทั้งสองข้อความ
+          ถูกทั้งคู่แยกกัน แต่อ่านพร้อมกันแล้วดูขัดแย้งกับผู้ใช้ทั่วไป จึงต้องบอกที่มา/ข้อจำกัดของเกรดนี้
+          ตรงๆ แทนที่จะซ่อนเกรดไป (เกรดนี้เป็นข้อมูลจริงที่มีแหล่งที่มา ไม่ควรซ่อน) */}
+      {nutriGrade && !result.nutrimentsAvailable ? (
+        <Text style={[type("caption"), { color: colors.text3, marginTop: 2 }]}>
+          {t("nutriScoreProvenanceDisclaimer")}
+        </Text>
+      ) : null}
     </View>
   );
 }

@@ -104,7 +104,13 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
     const product = row.products;
     const nutriments = product?.nutriments;
     const portions = Number(row.portions) || 0;
-    const brand = firstBrandAlias(product?.brand ?? null);
+    // brand ที่ส่งกลับไปเป็นค่าดิบ (อาจมีหลายชื่อคั่นด้วยจุลภาค) ไม่ตัดเหลือชื่อเดียวที่นี่ —
+    // frontend เลือกชื่อที่ตรงภาษาปัจจุบันเอง ณ เวลา render (lib/productDisplay.ts's
+    // pickBrandAlias) ถ้าตัดทิ้งไปก่อนตรงนี้ สลับภาษาที่จอจะไม่มีอีกชื่อให้เลือกใหม่เลย ต้อง
+    // fetch ใหม่ถึงจะเปลี่ยน — nameBrand ด้านล่างใช้แค่สร้าง product name ที่เป็นค่าคงที่ต่อ
+    // response นี้อยู่แล้ว ไม่จำเป็นต้องรู้ภาษา
+    const rawBrand = product?.brand ?? null;
+    const nameBrand = firstBrandAlias(rawBrand);
 
     const per100Cal = nutrimentPer100g(nutriments, "energy-kcal_100g");
     const per100Protein = nutrimentPer100g(nutriments, "proteins_100g");
@@ -140,8 +146,8 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
       // ระหว่างจอ Product Analysis กับจอ Meal Log — แต่ต้องมี `product` (แถว join) อยู่จริงก่อน
       // ไม่งั้น fallbackName(null,null,null,null) จะได้ "ไม่ทราบชื่อสินค้า" ทั้งที่ไม่มีสินค้าให้ join
       // เจอเลยตั้งแต่แรก (ต่างจากเคส "มีสินค้าแต่ไม่มีชื่อ") — เคสนั้นควรยังเป็น null เหมือนเดิม
-      product: product ? fallbackName(product.name_th, product.name_en, brand, product.quantity) : null,
-      brand,
+      product: product ? fallbackName(product.name_th, product.name_en, nameBrand, product.quantity) : null,
+      brand: rawBrand,
       time: row.logged_at,
       portions: row.portions,
       mealType: row.meal_type,
