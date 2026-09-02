@@ -103,9 +103,9 @@ export default function Profile() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
       <NavBar variant="pushed" title={t("profileTitle")} back={() => router.back()} />
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl }}>
-        <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", paddingTop: space.lg }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxl }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: space.md, paddingTop: space.lg }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.lg, flex: 1 }}>
             <View
               style={{
                 width: 72,
@@ -120,9 +120,16 @@ export default function Profile() {
             >
               <Text style={[type("title1"), { color: colors.onBrand }]}>{initial}</Text>
             </View>
-            <View>
-              <Text style={[type("title2"), { color: colors.text1 }]}>{name}</Text>
-              <Text style={[type("subhead"), { color: colors.text2 }]}>{email ?? ""}</Text>
+            {/* flexShrink so a real (unbounded-length) name/email never pushes Edit off-row or
+                wraps awkwardly — the old mock values ("Jules"/jules@scanalyze.app) happened to
+                always fit, but real session data doesn't come with that guarantee. */}
+            <View style={{ flexShrink: 1 }}>
+              <Text style={[type("title2"), { color: colors.text1 }]} numberOfLines={1}>
+                {name}
+              </Text>
+              <Text style={[type("subhead"), { color: colors.text2 }]} numberOfLines={1}>
+                {email ?? ""}
+              </Text>
             </View>
           </View>
           {/* No screen exists to edit the display name/avatar itself — auth is real now, but
@@ -131,7 +138,9 @@ export default function Profile() {
           <Button title={t("edit")} variant="text" height={32} onPress={() => Alert.alert(t("notAvailableYet"))} />
         </View>
 
-        <Text style={[type("title3"), { color: colors.text1, marginTop: 22, marginBottom: 10 }]}>{t("yourProfile")}</Text>
+        <Text style={[type("title3"), { color: colors.text1, marginTop: space.xxl, marginBottom: space.md }]}>
+          {t("yourProfile")}
+        </Text>
 
         {/* Explicit 2-up rows, not a flex-wrap grid — same reasoning as health-goal.tsx's
             GOAL_ROWS: RN's Yoga doesn't equalize cross-axis size across wrapped lines the
@@ -173,7 +182,7 @@ export default function Profile() {
 
         <View
           style={[
-            { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.surface1, borderRadius: radius.card, padding: 16, marginTop: 16 },
+            { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.surface1, borderRadius: radius.card, padding: 16, marginTop: space.xl },
             elevation.E1.rn,
           ]}
         >
@@ -211,7 +220,7 @@ export default function Profile() {
             borderWidth: 1,
             borderColor: colors.hairline,
             overflow: "hidden",
-            marginTop: 16,
+            marginTop: space.xl,
           }}
         >
           <ListRow
@@ -225,12 +234,14 @@ export default function Profile() {
             title={t("changePassword")}
             onPress={() => Alert.alert(t("notAvailableYet"))}
             trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+            leading={<Icon name="lock" size={20} color={colors.text2} />}
           />
           <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
           <ListRow
             title={t("changeEmail")}
             onPress={() => Alert.alert(t("notAvailableYet"))}
             trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+            leading={<Icon name="envelope" size={20} color={colors.text2} />}
           />
         </View>
       </ScrollView>
@@ -298,24 +309,26 @@ function MetricTile({
         elevation.E1.rn,
       ]}
     >
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
-          <View
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 9,
-              backgroundColor: colors.surface2,
-              borderWidth: 1,
-              borderColor: colors.hairline,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon name={icon} size={16} color={colors.text2} />
-          </View>
-          <Text style={[type("subhead"), { color: colors.text2 }]}>{label}</Text>
+      {/* Icon + label + pencil in one row with a single fixed gap, not space-between — space-between
+          pinned the pencil to the tile's far right edge, so its distance from the label text tracked
+          the label's own length (far away for short labels like "Age", crowding long ones like
+          "Current Weight") instead of staying constant. */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: space.xs }}>
+        <View
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 9,
+            backgroundColor: colors.surface2,
+            borderWidth: 1,
+            borderColor: colors.hairline,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon name={icon} size={16} color={colors.text2} />
         </View>
+        <Text style={[type("subhead"), { color: colors.text2 }]}>{label}</Text>
         <Pressable onPress={onEdit} hitSlop={8} style={({ pressed }) => [{ width: 22, height: 22, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.7 }]}>
           <Icon name="pencil" size={13} color={colors.text3} />
         </Pressable>

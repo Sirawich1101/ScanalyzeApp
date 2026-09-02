@@ -75,7 +75,7 @@ export default function Settings() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
       <NavBar variant="pushed" title="" transparent back={() => router.back()} />
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxl }}>
         <Text style={[type("largeTitle"), { color: colors.text1, marginTop: space.xs, marginBottom: space.lg }]}>
           {t("settingsTitle")}
         </Text>
@@ -103,7 +103,7 @@ export default function Settings() {
           />
         </SettingsCard>
 
-        <SettingsCard style={{ marginTop: 14 }}>
+        <SettingsCard style={{ marginTop: space.lg }}>
           <SettingsRow icon="sun.max">
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("appearanceLabel")}</Text>
             <AppearanceSegmented mode={mode} onChange={setMode} />
@@ -122,7 +122,7 @@ export default function Settings() {
           </SettingsRow>
         </SettingsCard>
 
-        <SettingsCard style={{ marginTop: 14 }}>
+        <SettingsCard style={{ marginTop: space.lg }}>
           <SettingsRow icon="crown" onPress={() => router.push("/upgrade")}>
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("deepDiveLabel")}</Text>
             <View style={{ height: 22, paddingHorizontal: 9, borderRadius: 11, backgroundColor: colors.brandSurface, alignItems: "center", justifyContent: "center" }}>
@@ -132,8 +132,8 @@ export default function Settings() {
           </SettingsRow>
         </SettingsCard>
 
-        <SettingsCard style={{ marginTop: 14 }}>
-          <SettingsRow icon="bell">
+        <SettingsCard style={{ marginTop: space.lg }}>
+          <SettingsRow icon="bell" onPress={notAvailableYet}>
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("notificationsLabel")}</Text>
             <Text style={[type("footnote"), { color: colors.text3 }]}>{t("comingSoon")}</Text>
             <Icon name="chevron.right" size={17} color={colors.text3} />
@@ -155,7 +155,10 @@ export default function Settings() {
           </SettingsRow>
         </SettingsCard>
 
-        <SettingsCard style={{ marginTop: 26 }}>
+        {/* Extra gap (xxl, not the lg used between the cards above) — a deliberate wider
+            separation ahead of the destructive actions, the same "danger zone gets its own
+            breathing room" convention as native iOS/Android settings screens. */}
+        <SettingsCard style={{ marginTop: space.xxl }}>
           <Pressable onPress={handleLogOut} style={{ height: 52, alignItems: "center", justifyContent: "center" }}>
             <Text style={[type("body"), { color: colors.danger }]}>{t("logOut")}</Text>
           </Pressable>

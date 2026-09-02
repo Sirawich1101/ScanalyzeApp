@@ -59,6 +59,8 @@ const ANDROID_ICON: Partial<Record<SFSymbol, AndroidSymbol>> = {
   "doc.text": "description",
   pencil: "edit",
   envelope: "mail",
+  // เพิ่มตอนเติมไอคอนแถว "Change Password" ในจอ 16 Profile — Material มีตัวตรง
+  lock: "lock",
   // เพิ่มตอนสร้างจอ 12/13 Meal Log — ตาม HANDOFF §6
   "cup.and.saucer": "local_cafe", // Breakfast — ไม่มีตัวตรง ใช้ถ้วยกาแฟแทน
   "sun.max": "light_mode", // Lunch
