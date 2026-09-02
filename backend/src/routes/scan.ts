@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { searchSupabase, searchOpenFoodFacts, saveToSupabase } from "../services/productLookup";
+import { searchSupabase, searchOpenFoodFacts, saveToSupabase, splitIngredientsText } from "../services/productLookup";
 import { buildUpfExplainer, buildKeyNotes } from "../services/productExplainer";
 import { resolveAllergenCheck } from "../lib/auth";
 import type { Product } from "../types";
@@ -18,6 +18,8 @@ export const scanRouter = Router();
 type ProductWithOffFields = Product & {
   additivesTags?: string[];
   nutriments?: Record<string, unknown> | null;
+  ingredientsTextEn?: string | null;
+  ingredientsTextTh?: string | null;
 };
 
 scanRouter.post("/scan", async (req, res) => {
@@ -62,6 +64,15 @@ scanRouter.post("/scan", async (req, res) => {
       additivesTags: offFields.additivesTags,
     });
 
+    // product.ingredients (Product เดิม) ยังอยู่เพื่อความเข้ากันได้กับ contract เดิม (path ที่มาจาก
+    // Gemini ก็ยังใช้ฟิลด์นี้อยู่ — ไม่มีข้อความสองภาษาให้แยก) แต่จอ Ingredient Breakdown อ่านสองฟิลด์
+    // นี้แทน: ingredients_text_th ของ OFF บางแถวมีคำแปลอังกฤษปนอยู่ในเนื้อข้อความเอง (พบจริง บาร์โค้ด
+    // 8859473101316) ในขณะที่ ingredients_text_en (ถ้ามี) มักจะสะอาดกว่า — ส่งทั้งสองก้อนไปแยกกัน
+    // (เหมือน upfExplainer) ให้ frontend เลือกตาม useLanguage() ปัจจุบัน ณ เวลา render แทนที่จะยุบ
+    // เหลือภาษาเดียว (เดิม ingredients ยุบเป็น _th ก่อนเสมอ ไม่ว่าแอปตั้งภาษาอะไร)
+    const ingredientsEn = offFields.ingredientsTextEn ? splitIngredientsText(offFields.ingredientsTextEn) : [];
+    const ingredientsTh = offFields.ingredientsTextTh ? splitIngredientsText(offFields.ingredientsTextTh) : [];
+
     return res.status(200).json({
       found: true,
       product,
@@ -69,6 +80,8 @@ scanRouter.post("/scan", async (req, res) => {
       myAllergenMatches: allergenCheck.matches,
       upfExplainerEn: upfExplainer.en,
       upfExplainerTh: upfExplainer.th,
+      ingredientsEn,
+      ingredientsTh,
       keyNotes,
       // เกิดจากบั๊กที่พบจริง: keyNotes: [] มีสองความหมายที่ต่างกันสิ้นเชิง — "ตรวจแล้วไม่พบ
       // อะไรน่ากังวล" กับ "ไม่มี nutriments ให้ตรวจเลย" — frontend เดาจาก barcode !== null

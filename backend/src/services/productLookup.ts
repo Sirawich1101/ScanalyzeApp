@@ -68,6 +68,50 @@ export function firstBrandAlias(brand: string | null): string | null {
   return first || null;
 }
 
+/**
+ * แยกรายการส่วนผสมของ OFF (ingredients_text_th/_en) เป็นชิ้นๆ — ต้องแยกแค่จุลภาคระดับบนสุดเท่านั้น
+ * ไม่ใช่ .split(",") ตรงๆ (บั๊กจริงที่พบ: "ผลิตจากโปรตีนนมเข้มข้น 9.1%, นมผงเต็มมันเนย 5%, และเวย์
+ * โปรตีนเข้มข้น 1.1%)" ถูกตัดขาดกลางวงเล็บ เพราะจุลภาคข้างในก็โดนตัดไปด้วย — ยืนยันจากสินค้าจริง
+ * บาร์โค้ด 8859473101316 "Sunshine Dairy" บัตเตอร์สก็อตช์)
+ *
+ * รองรับแค่วงเล็บกลม ASCII "()" เท่านั้น — ยังไม่เจอวงเล็บแบบอื่น (เช่นวงเล็บเต็มความกว้าง ｟｠/（）)
+ * ในข้อมูลจริงของ OFF ที่ตรวจสอบมา ถ้าเจอค่อยเพิ่มเข้า OPEN/CLOSE ด้านล่าง — โครงสร้างฟังก์ชันรองรับ
+ * หลายคู่วงเล็บพร้อมกันอยู่แล้ว
+ *
+ * depth ถูก clamp ไว้ที่ 0 เสมอ ไม่ปล่อยให้ติดลบ — ข้อมูลจริงมีวงเล็บไม่สมดุลได้ (บาร์โค้ดเดียวกันนี้
+ * เอง ingredients_text_en ลงท้ายด้วย "...Artificial flavoring)" ที่มี ")" เกินมาไม่มีคู่เปิด) ถ้าไม่
+ * clamp ตัวนับจะติดลบแล้วทำให้จุลภาคหลังจากนั้นถูกนับว่า "อยู่ในวงเล็บ" ทั้งที่จริงๆ ไม่มีวงเล็บเปิด
+ * ค้างอยู่เลย
+ */
+const BRACKET_OPEN = "(";
+const BRACKET_CLOSE = ")";
+
+export function splitIngredientsText(text: string): string[] {
+  const result: string[] = [];
+  let depth = 0;
+  let current = "";
+
+  for (const ch of text) {
+    if (BRACKET_OPEN.includes(ch)) {
+      depth += 1;
+      current += ch;
+    } else if (BRACKET_CLOSE.includes(ch)) {
+      depth = Math.max(0, depth - 1);
+      current += ch;
+    } else if (ch === "," && depth === 0) {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+
+  const last = current.trim();
+  if (last) result.push(last);
+
+  return result.filter(Boolean);
+}
+
 // Layer 1: ค้นใน Supabase ก่อน (ข้อมูลที่เคยบันทึกไว้แล้ว)
 export async function searchSupabase(
   barcode: string
@@ -90,6 +134,9 @@ export async function searchSupabase(
   const novaGroup = (data.nova_group ?? 4) as NovaGroup;
   const ingredientsText: string = data.ingredients_text_th || data.ingredients_text_en || "";
   const allergenTags: string[] = data.allergens_tags ?? [];
+  // ⚠️ ingredients_text_th ของ OFF บางแถวมีภาษาอังกฤษปนอยู่ในตัวข้อความเองจริงๆ (ผู้กรอกข้อมูลใส่
+  // คำแปลอังกฤษไว้ในวงเล็บถัดจากคำไทยทุกคำ — พบจริงจากบาร์โค้ด 8859473101316) ไม่ใช่ backend เอาสอง
+  // ฟิลด์มาต่อกันเอง — ปล่อยผ่านตามข้อมูลจริง ไม่ตัดข้อความทิ้งเอง เสี่ยงทำส่วนผสมจริงหายไป
   // ⚠️ ใช้ firstBrandAlias() (ตัดเหลือชื่อแรก, ไม่รู้จักภาษา) แค่ตอนสร้างชื่อสินค้า — name เป็นค่า
   // คงที่ต่อ response ครั้งนี้ ไม่จำเป็นต้องขึ้นกับภาษา ต่างจากฟิลด์ brand เปล่าๆ ด้านล่างที่ต้องส่ง
   // ค่าดิบ (ทุกชื่อยี่ห้อคั่นด้วยจุลภาค) ต่อไปทั้งก้อน ให้ frontend เลือกชื่อที่ตรงภาษาปัจจุบันเอง ณ
@@ -101,7 +148,7 @@ export async function searchSupabase(
     barcode: data.barcode,
     name: fallbackName(data.name_th, data.name_en, nameBrand, data.quantity),
     imageUrl: data.image_url,
-    ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
+    ingredients: ingredientsText ? splitIngredientsText(ingredientsText) : [],
     novaGroup,
     trafficLight: novaGroupToTrafficLight(novaGroup),
     // allergens_tags แถวที่มาจาก Gemini เป็นชื่อไทยตรงๆ ไม่ใช่ tag แบบ en:xxx ของ OFF (ดูหมายเหตุ
@@ -133,6 +180,11 @@ export async function searchSupabase(
     brand: data.brand ?? null,
     quantity: data.quantity ?? null,
     nutriscoreGrade: data.nutriscore_grade ?? null,
+    // เหตุผลเดียวกับ nameEn/nameTh ด้านบน (cache-hit เดิมไม่คืนเลยแม้ตารางจะมีค่าอยู่) — เพิ่มมาให้
+    // scan.ts คำนวณ ingredientsEn/ingredientsTh (รายการส่วนผสมแยกภาษา) ได้จาก cache-hit เท่ากับที่
+    // ค้นสด แทนที่จะมีแค่ ingredients ที่ยุบเหลือภาษาเดียวไปแล้ว
+    ingredientsTextEn: data.ingredients_text_en ?? null,
+    ingredientsTextTh: data.ingredients_text_th ?? null,
   };
 }
 
@@ -176,7 +228,7 @@ export async function searchOpenFoodFacts(
     barcode,
     name: fallbackName(nameTh, nameEn, nameBrand, quantity),
     imageUrl: p.image_url ?? null,
-    ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
+    ingredients: ingredientsText ? splitIngredientsText(ingredientsText) : [],
     novaGroup,
     trafficLight: novaGroupToTrafficLight(novaGroup),
     allergensInProduct: normalizeAllergenTags(allergenTags),

@@ -82,9 +82,14 @@ export interface AllergenCheck {
 /**
  * ตรวจว่าผู้ใช้แพ้อะไรในสินค้านี้บ้าง
  *
- * คืน matches เป็น [] เฉพาะกรณีที่ "ตรวจแล้วจริงๆ และไม่พบ" เท่านั้น
- * กรณีอื่น (ไม่ได้ล็อกอิน / แหล่งข้อมูลไม่ระบุสารก่อภูมิแพ้) คืน null เสมอ
- * เพื่อไม่ให้ frontend เผลอแสดงว่าปลอดภัยทั้งที่ยังไม่เคยตรวจ
+ * คืน matches เป็น [] เฉพาะกรณีที่ "ตรวจแล้วจริงๆ กับรายการที่ผู้ใช้ตั้งไว้จริง และไม่พบ" เท่านั้น
+ * กรณีอื่น (ไม่ได้ล็อกอิน / ไม่เคยตั้งรายการสารก่อภูมิแพ้เลย / แหล่งข้อมูลไม่ระบุสารก่อภูมิแพ้) คืน
+ * null เสมอ เพื่อไม่ให้ frontend เผลอแสดงว่าปลอดภัยทั้งที่ยังไม่เคยตรวจอะไรจริงจัง
+ *
+ * ⚠️ เช็ค allergensVerified ก่อน userAllergens.length เสมอ ห้ามสลับลำดับ — สินค้าที่ข้อมูลไม่น่าเชื่อถือ
+ * ต้องได้ "source_unreliable" (คำเตือนที่แรงกว่า "ยังไม่ได้ตั้งรายการ") ไม่ว่าผู้ใช้จะตั้งรายการไว้หรือไม่
+ * ก็ตาม — ผู้ใช้ที่ไม่มีรายการสแกนสินค้าที่ข้อมูลก็ไม่น่าเชื่อถือด้วย ควรเห็นข้อความเรื่องข้อมูลสินค้า
+ * ไม่ใช่เรื่องรายการของตัวเอง
  */
 export async function resolveAllergenCheck(
   authHeader: string | undefined,
@@ -97,5 +102,10 @@ export async function resolveAllergenCheck(
   if (!allergensVerified) return { status: "source_unreliable", matches: null };
 
   const userAllergens = await getUserAllergens(userId);
+  // ว่าง = ยังไม่เคยตั้งรายการเลย (onboarding ยังเขียนแค่ AsyncStorage ไม่เคยเขียนขึ้นตารางนี้จริง —
+  // ตอนนี้จึงเป็นผู้ใช้ทุกคน) เทียบสินค้ากับรายการว่างเปล่าได้ [] เสมอโดยไม่มีความหมายอะไรเลย ต้องแยก
+  // ออกจาก "checked" ก่อนจะเรียก matchUserAllergens — ดู AllergenCheckStatus's no_allergen_profile
+  if (userAllergens.length === 0) return { status: "no_allergen_profile", matches: null };
+
   return { status: "checked", matches: matchUserAllergens(allergensInProduct, userAllergens) };
 }

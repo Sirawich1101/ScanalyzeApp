@@ -52,6 +52,8 @@ function fromScanResponse(res: ScanResponse): AnalysisResult | null {
     brand: product.brand ?? null,
     imageUrl: product.imageUrl,
     ingredients: product.ingredients,
+    ingredientsEn: res.ingredientsEn ?? [],
+    ingredientsTh: res.ingredientsTh ?? [],
     novaGroup: product.novaGroup,
     trafficLight: product.trafficLight,
     nutriscoreGrade: product.nutriscoreGrade ?? null,
@@ -74,6 +76,11 @@ function fromAnalyzeLabelResponse(res: AnalyzeLabelResponse, unidentifiedLabel: 
     brand: null,
     imageUrl: null,
     ingredients: res.ingredients,
+    // Gemini คืน ingredients มาเป็น array เดียว ไม่มีคำแปลสองภาษาให้จริง (ต่างจาก novaReason ที่ขอให้
+    // Gemini ตอบสองภาษาในคำตอบเดียวกันได้) ใส่ค่าเดียวกันทั้งคู่ไว้ก่อน — คงพฤติกรรมเดิมของ path นี้
+    // (โชว์ภาษาเดียวกันไม่ว่าแอปตั้งภาษาอะไร) ยังไม่ใช่สิ่งที่รายงานนี้ขอให้แก้
+    ingredientsEn: res.ingredients,
+    ingredientsTh: res.ingredients,
     novaGroup: res.novaGroup,
     trafficLight: res.trafficLight,
     nutriscoreGrade: null,

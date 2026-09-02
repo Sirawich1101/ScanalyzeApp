@@ -13,16 +13,23 @@ export type TrafficLight = "green" | "yellow" | "red";
  * ผลการตรวจสารก่อภูมิแพ้ให้ผู้ใช้
  *
  * 🔴 ต้องอ่านค่านี้ "ก่อนเสมอ" แล้วค่อยดู myAllergenMatches
- * - "checked"           → ตรวจแล้วจริง เชื่อ myAllergenMatches ได้
- * - "not_logged_in"     → ยังไม่ล็อกอิน จึงไม่รู้ว่าผู้ใช้แพ้อะไร — ห้ามบอกว่าปลอดภัย
- * - "source_unreliable" → แหล่งข้อมูลไม่ได้ระบุสารก่อภูมิแพ้ — ห้ามบอกว่าปลอดภัย
+ * - "checked"             → ตรวจแล้วจริง (ผู้ใช้มีรายการสารก่อภูมิแพ้ตั้งไว้จริง) เชื่อ myAllergenMatches ได้
+ * - "not_logged_in"       → ยังไม่ล็อกอิน จึงไม่รู้ว่าผู้ใช้แพ้อะไร — ห้ามบอกว่าปลอดภัย
+ * - "no_allergen_profile" → ล็อกอินแล้ว แต่ยังไม่เคยตั้งรายการสารก่อภูมิแพ้เลย — ห้ามบอกว่าปลอดภัย
+ *   (เทียบสินค้ากับรายการว่างเปล่าได้ [] เสมอโดยไม่มีความหมายอะไรเลย ต่างจาก "checked" ที่แปลว่าเทียบ
+ *   กับรายการจริง — เคสจริงที่พบ: สินค้านม (นมโปรตีนเข้มข้น/เวย์โปรตีน) กับผู้ใช้ที่ยังไม่ตั้งรายการ
+ *   เคยขึ้น "ไม่พบสารก่อภูมิแพ้" สีเขียวทั้งที่สินค้ามีนมชัดเจน)
+ * - "source_unreliable"   → แหล่งข้อมูลไม่ได้ระบุสารก่อภูมิแพ้ — ห้ามบอกว่าปลอดภัย
  */
-export type AllergenCheckStatus = "checked" | "not_logged_in" | "source_unreliable";
+export type AllergenCheckStatus = "checked" | "not_logged_in" | "no_allergen_profile" | "source_unreliable";
 
 export interface Product {
   barcode: string;
   name: string;
   imageUrl: string | null;
+  /** ⚠️ ยุบเหลือภาษาเดียวเสมอ (เลือก th ก่อน en) เก็บไว้เพื่อ contract เดิม/path จาก Gemini เท่านั้น —
+   * จอ Ingredient Breakdown แสดงผลจาก ScanResponse.ingredientsEn/Th (แยกภาษาจริง) แทน ไม่ใช่ฟิลด์นี้
+   * (เหมือน AnalyzeLabelResponse.novaReasonEn/Th ที่ยังอยู่ใน contract แต่ไม่มีจอไหนอ่านตรงๆ แล้ว) */
   ingredients: string[];
   novaGroup: NovaGroup;
   trafficLight: TrafficLight;
@@ -63,6 +70,15 @@ export interface ScanResponse {
    */
   upfExplainerEn?: string;
   upfExplainerTh?: string;
+  /**
+   * 🔴 ไม่ใช่ product.ingredients (ฟิลด์เดิม ยุบเหลือภาษาเดียวเสมอ เก็บไว้เพื่อความเข้ากันได้ย้อนหลัง
+   * เท่านั้น — ดูหมายเหตุที่ Product.ingredients) — สองฟิลด์นี้แยกภาษาจริง ใช้แสดงผลแทน เหตุผลเดียวกับ
+   * upfExplainerEn/Th: ingredients_text_th ของ OFF บางแถวมีคำแปลอังกฤษปนอยู่ในเนื้อข้อความเอง (พบจริง
+   * บาร์โค้ด 8859473101316 — "ผลิตภัณฑ์นมปราศจากน้ำตาลแลคโตส (Lactose Free Milk Product)...") ไม่ใช่
+   * backend เอาสองภาษามาต่อกันเอง — เป็น [] เมื่อ OFF ไม่มีข้อความภาษานั้นเลย ไม่ใช่ null
+   */
+  ingredientsEn?: string[];
+  ingredientsTh?: string[];
   /** รหัส (ตรงกับ TranslationKey) ไม่ใช่ข้อความไทยสำเร็จรูป — t() เองฝั่ง frontend */
   keyNotes?: string[];
   /**
@@ -114,7 +130,14 @@ export interface AnalysisResult {
   name: string;
   brand: string | null;
   imageUrl: string | null;
+  /** ⚠️ ไม่มีจอไหนอ่านฟิลด์นี้แล้ว (ดูหมายเหตุที่ Product.ingredients) — เก็บไว้เพราะยังอยู่ใน
+   * ScanResponse/AnalyzeLabelResponse contract ใช้ ingredientsEn/Th ด้านล่างแสดงผลแทน */
   ingredients: string[];
+  /** สองภาษาเสมอ — เลือกภาษาที่ตรงกับ useLanguage() ปัจจุบัน ณ เวลา render (แบบเดียวกับ upfExplainer)
+   * ผลจาก /api/analyze-label (Gemini) ไม่มีคำแปลสองภาษาให้จริง จึงใส่ ingredients ตัวเดียวกันทั้งคู่ —
+   * ยังคงพฤติกรรมเดิมของ path นั้นไว้ (ยังไม่ใช่สิ่งที่รายงานนี้ขอให้แก้) */
+  ingredientsEn: string[];
+  ingredientsTh: string[];
   novaGroup: NovaGroup;
   trafficLight: TrafficLight;
   /** ดูหมายเหตุที่ Product.nutriscoreGrade — undefined/null ไม่ได้แปลว่า "แย่ที่สุด" */

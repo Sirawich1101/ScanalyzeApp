@@ -18,9 +18,11 @@
  *   - allergenCheckStatus/myAllergenMatches are ALREADY resolved server-side by both /api/scan
  *     and /api/analyze-label — this screen never calls GET /api/me/allergens itself.
  *   - There is NO structured per-ingredient breakdown (no name/role/note per ingredient) in
- *     either endpoint's response — only a flat `ingredients: string[]` plus prose `upfExplainer`
+ *     either endpoint's response — only a flat list of ingredient strings plus prose `upfExplainer`
  *     and short `keyNotes: string[]`. Ingredient Breakdown below is built from that flat list,
- *     not invented per-ingredient roles.
+ *     not invented per-ingredient roles. (Update: the flat list is now bilingual —
+ *     ingredientsEn/ingredientsTh, not the single `ingredients` field this note originally
+ *     described — see ExplainContent below and ScanResponse.ingredientsEn/Th in lib/types.ts.)
  *   - `nutriscoreGrade`/`brand` are present on live Open Food Facts results but MISSING on
  *     Supabase cache-hit results and always missing on Gemini results (confirmed by reading
  *     productLookup.ts directly) — the Nutri-Score badge below has a real "not available"
@@ -419,8 +421,10 @@ function AllergenAlertsCard({ result }: { result: AnalysisResult }) {
   const { status, matches } = { status: result.allergenCheckStatus, matches: result.myAllergenMatches };
 
   // ⚠️ ต้องดู allergenCheckStatus ก่อนเสมอ (ดู docs/API_CONTRACT.md) — "No allergens detected"
-  // แสดงได้ก็ต่อเมื่อ "checked" เท่านั้น ห้ามแสดงข้อความเดียวกันตอน not_logged_in/source_unreliable
-  // เพราะนั่นจะกลายเป็นการบอกว่าปลอดภัยทั้งที่ไม่เคยตรวจจริง (เคสจริงที่เคยเกิด — ดู lib/api.ts)
+  // แสดงได้ก็ต่อเมื่อ "checked" เท่านั้น ห้ามแสดงข้อความเดียวกันตอน not_logged_in/no_allergen_profile/
+  // source_unreliable เพราะนั่นจะกลายเป็นการบอกว่าปลอดภัยทั้งที่ไม่เคยตรวจจริง (เคสจริงที่เคยเกิดกับ
+  // no_allergen_profile: สินค้านมขึ้นเครื่องหมายถูกสีเขียวให้ผู้ใช้ที่ไม่เคยตั้งรายการสารก่อภูมิแพ้เลย —
+  // ดู lib/api.ts และ docs/API_CONTRACT.md's no_allergen_profile)
   let body: string;
   let tint: string;
   let icon: Parameters<typeof Icon>[0]["name"] = "exclamationmark.triangle";
@@ -435,6 +439,14 @@ function AllergenAlertsCard({ result }: { result: AnalysisResult }) {
   } else if (status === "not_logged_in") {
     body = t("allergenCheckLoginPrompt");
     tint = colors.text3;
+  } else if (status === "no_allergen_profile") {
+    // ล็อกอินแล้วแต่ยังไม่เคยตั้งรายการสารก่อภูมิแพ้เลย — เทียบสินค้ากับรายการว่างเปล่าได้ [] เสมอ
+    // โดยไม่มีความหมายอะไรเลย ต้องไม่ปนกับ "checked" (เคสจริงที่พบ: สินค้านมขึ้นเครื่องหมายถูกสีเขียว
+    // "ไม่พบสารก่อภูมิแพ้" ทั้งที่ผู้ใช้ไม่เคยตั้งรายการอะไรเลยให้เทียบ) ไม่มีปุ่มลิงก์ไปตั้งค่า — หน้า
+    // ตั้งค่าสารก่อภูมิแพ้ยังเขียนแค่ AsyncStorage ไม่เคยเขียนขึ้น user_allergens เลย ลิงก์ไปกดแล้วจะ
+    // วนกลับมาสถานะนี้เหมือนเดิม (เหมือน not_logged_in/source_unreliable ด้านบน — ข้อความอย่างเดียว)
+    body = t("allergenCheckNoProfile");
+    tint = colors.warning;
   } else {
     // source_unreliable
     body = t("allergenCheckUnreliable");
@@ -515,6 +527,8 @@ function ExplainContent({ result }: { result: AnalysisResult }) {
   // ยังเป็นไทยล้วน) — ตอนนี้ backend ส่งมาสองภาษาเสมอ เลือกที่นี่ตาม useLanguage() ปัจจุบัน ณ เวลา
   // render เพื่อให้สลับภาษาสดได้ ไม่ต้องสแกนใหม่ (แบบเดียวกับ pickBrandAlias)
   const upfExplainer = language === "th" ? result.upfExplainerTh : result.upfExplainerEn;
+  // เหตุผลเดียวกับ upfExplainer ด้านบน — ดูหมายเหตุที่ ScanResponse.ingredientsEn/Th ใน lib/types.ts
+  const ingredients = language === "th" ? result.ingredientsTh : result.ingredientsEn;
 
   return (
     <>
@@ -529,11 +543,11 @@ function ExplainContent({ result }: { result: AnalysisResult }) {
         <Text style={[type("headline"), { color: colors.text1, marginBottom: space.sm }]}>
           {t("ingredientBreakdownLabel")}
         </Text>
-        {result.ingredients.length === 0 ? (
+        {ingredients.length === 0 ? (
           <Text style={[type("subhead"), { color: colors.text2 }]}>{t("noIngredientData")}</Text>
         ) : (
           <View style={{ gap: space.sm }}>
-            {result.ingredients.map((ingredient, i) => (
+            {ingredients.map((ingredient, i) => (
               <Card key={`${ingredient}-${i}`} variant="inset">
                 <Text style={[type("body"), { color: colors.text1 }]}>{ingredient}</Text>
               </Card>

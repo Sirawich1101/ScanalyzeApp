@@ -25,7 +25,7 @@ const token = data.session?.access_token;
 
 | ส่ง token มาไหม | ผลที่ได้ |
 | :--- | :--- |
-| ✅ ส่ง (token ใช้ได้) | `allergenCheckStatus` เป็น `"checked"` หรือ `"source_unreliable"` |
+| ✅ ส่ง (token ใช้ได้) | `allergenCheckStatus` เป็น `"checked"`, `"no_allergen_profile"`, หรือ `"source_unreliable"` |
 | ❌ ไม่ส่ง / token หมดอายุ | `allergenCheckStatus` เป็น `"not_logged_in"` — ข้อมูลสินค้ายังได้ครบเหมือนเดิม |
 
 **backend ไม่เคยรับ `user_id` จาก request body** — ตัวตนผู้ใช้มาจาก token เท่านั้น ไม่งั้นใครก็อ้างเป็นใครก็ได้
@@ -47,9 +47,10 @@ const token = data.session?.access_token;
 
 | `allergenCheckStatus` | `myAllergenMatches` | แปลว่า | ต้องแสดง |
 | :--- | :--- | :--- | :--- |
-| `"checked"` | `[]` | ตรวจแล้วจริง ไม่พบ | ✅ "ไม่พบสารที่คุณแพ้" |
+| `"checked"` | `[]` | ตรวจแล้วจริง (ผู้ใช้มีรายการสารก่อภูมิแพ้ตั้งไว้จริง) ไม่พบ | ✅ "ไม่พบสารที่คุณแพ้" |
 | `"checked"` | `["กลูเตน"]` | ตรวจแล้ว พบ | ⚠️ "คุณแพ้: กลูเตน" |
 | `"not_logged_in"` | `null` | ยังไม่ล็อกอิน | "เข้าสู่ระบบเพื่อตรวจสารที่คุณแพ้" — **ห้ามบอกว่าปลอดภัย** |
+| `"no_allergen_profile"` | `null` | ล็อกอินแล้ว แต่ยังไม่เคยตั้งรายการสารก่อภูมิแพ้เลย (0 แถวใน `user_allergens`) | "ยังไม่ได้ตั้งค่ารายการสารก่อภูมิแพ้ ตั้งค่าเพื่อให้เราตรวจสอบให้คุณได้" — **ห้ามบอกว่าปลอดภัย** |
 | `"source_unreliable"` | `null` | แหล่งข้อมูลไม่ได้ระบุสารก่อภูมิแพ้ | ⚠️ "ระบบตรวจสารก่อภูมิแพ้ให้ไม่ได้ กรุณาถ่ายรูปฉลาก" — **ห้ามบอกว่าปลอดภัย** |
 
 > 🔴 **ทำไมต้องมี `source_unreliable`** — วัดจริงจากสินค้าไทย 46 รายการพบว่า Open Food Facts มี `allergens_tags`
@@ -57,6 +58,15 @@ const token = data.session?.access_token;
 > ชัดเจน แต่ `allergens_tags` เป็น `[]`
 > ถ้าไม่แยกสถานะนี้ แอปจะบอกคนแพ้ถั่วเหลืองว่าซอสถั่วเหลืองปลอดภัย
 > `[]` จึงต้องแปลว่า "ตรวจแล้วไม่พบ" **เท่านั้น** กรณีตรวจไม่ได้ backend คืน `null` เสมอ
+>
+> 🔴 **ทำไมต้องมี `no_allergen_profile`** — ก่อนหน้านี้ผู้ใช้ที่ล็อกอินแล้วแต่ไม่เคยตั้งรายการสารก่อภูมิแพ้เลย
+> (ตอนนี้เป็นผู้ใช้ **ทุกคน** เพราะหน้า onboarding ยังเขียนแค่ AsyncStorage ไม่เคยเขียนขึ้นตาราง
+> `user_allergens` จริงเลย) จะได้ `status: "checked", matches: []` — เทียบรายการสินค้ากับรายการผู้ใช้ที่
+> ว่างเปล่า ก็ได้ `[]` เสมอโดยไม่มีความหมายอะไรเลย แต่หน้าจอที่ยึดตาราง "checked = เชื่อได้" ตรงนี้ก็โชว์
+> เครื่องหมายถูกสีเขียว "ไม่พบสารก่อภูมิแพ้" ทั้งที่ไม่เคยตรวจอะไรจริงจังเลย — เคสจริงที่พบ: สินค้านม
+> (บาร์โค้ด `8859473101316`, `allergensInProduct` มี "นม" จริง) กับผู้ใช้ที่ยังไม่ตั้งรายการ ก่อนแก้จะขึ้น
+> "ไม่พบสารก่อภูมิแพ้" ทั้งที่สินค้ามีนมชัดเจน — เทียบว่างกับว่าง ไม่ใช่ใบรับรองว่าปลอดภัย
+> (`backend/src/lib/auth.ts`'s `resolveAllergenCheck`)
 
 ---
 
@@ -87,6 +97,8 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
   "myAllergenMatches": ["กลูเตน"],
   "upfExplainerEn": "This product is NOVA 4 (ultra-processed food) — it contains ingredients no one would use to cook at home, such as flavoring agents, preservatives, or emulsifiers, which are markers of advanced industrial processing. Contains food additives in the ingredient list: E322, E471",
   "upfExplainerTh": "สินค้านี้จัดอยู่ใน NOVA 4 (อาหารแปรรูปขั้นสูง) มีส่วนผสมที่ไม่มีใครใช้ทำอาหารที่บ้าน เช่น วัตถุปรุงแต่งรส สารกันเสีย หรืออิมัลซิไฟเออร์ ซึ่งเป็นตัวบ่งชี้ของกระบวนการแปรรูปขั้นสูง พบวัตถุเจือปนอาหารในรายการส่วนผสม: E322, E471",
+  "ingredientsEn": ["Sugar", "Wheat flour"],
+  "ingredientsTh": ["น้ำตาล", "แป้งสาลี"],
   "keyNotes": ["keyNoteHighSugar", "keyNoteAdditiveEmulsifier"],
   "nutrimentsAvailable": true
 }
@@ -99,6 +111,7 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
 - `allergenCheckStatus` / `myAllergenMatches`: อยู่นอก `product` เพราะเป็นข้อมูล "ของผู้ใช้" ไม่ใช่ของสินค้า
 - `upfExplainerEn` / `upfExplainerTh` (string): คำอธิบายว่าทำไมสินค้านี้ถึงจัดอยู่ใน NOVA group นี้ — สินค้าจาก `source: "supabase"`/`"openfoodfacts"` ไม่เคยผ่าน Gemini เลย จึงมาจาก **template ตายตัว 4 แบบต่อภาษา (keyed ตาม `novaGroup`)** เติมด้วยรายชื่อ `additives_tags` จริงของสินค้านั้น — ไม่ใช่คำอธิบายที่ AI สร้างเฉพาะสินค้าชิ้นนี้ (ดู `backend/src/services/productExplainer.ts`)
   — 🔴 **เดิมเป็นฟิลด์เดียว (`upfExplainer: string`) ภาษาไทยตายตัว** พบบั๊กจริงบนอุปกรณ์: แอปตั้งเป็นอังกฤษ หัวข้อ/ป้ายเป็นอังกฤษหมด แต่ข้อความอธิบายเป็นไทยล้วน — แยกเป็นสองฟิลด์เพื่อให้ frontend เลือกภาษาที่ตรงกับที่ผู้ใช้ตั้งไว้ ณ เวลา render ได้ (เหตุผลเดียวกับที่ `brand` ในหัวข้อ 7 ส่งดิบสองภาษาแล้วให้ frontend เลือกเอง — backend ไม่รู้ภาษาปัจจุบันของแอป และค่าที่เลือกทิ้งไปแล้วตอน fetch ไม่มีทางเปลี่ยนสดตอนผู้ใช้สลับภาษาได้)
+- `ingredientsEn` / `ingredientsTh` (string[]): รายการส่วนผสม แยกภาษาจริง แทนที่ `product.ingredients` (ฟิลด์เดิม ยุบเหลือภาษาเดียวเสมอ — ยังอยู่ใน `product` เพื่อความเข้ากันได้ย้อนหลัง แต่ไม่มีจอไหนอ่านโดยตรงแล้ว) เป็น `[]` เมื่อ Open Food Facts ไม่มีข้อความภาษานั้นเลย ไม่ใช่ `null` — 🔴 **แยกส่วนผสมโดย respect วงเล็บ** ไม่ใช่ `.split(",")` ตรงๆ — วัตถุดิบผสม เช่น `"ผลิตจากโปรตีนนมเข้มข้น 9.1%, นมผงเต็มมันเนย 5%"` เขียนอยู่ในวงเล็บเดียวกัน คั่นด้วยจุลภาคข้างในเอง `.split(",")` ตรงๆ จะตัดกลางวงเล็บ ได้ชิ้นส่วนที่วงเล็บไม่ครบคู่ (พบจริงบนอุปกรณ์ บาร์โค้ด `8859473101316`) ดู `splitIngredientsText()` ใน `backend/src/services/productLookup.ts` — ⚠️ `ingredients_text_th` ของ OFF บางแถวมีคำแปลอังกฤษปนอยู่ในเนื้อข้อความไทยเอง (พบจริงบาร์โค้ดเดียวกันนี้: `"ผลิตภัณฑ์นมปราศจากน้ำตาลแลคโตส (Lactose Free Milk Product)..."`) เป็นคุณภาพข้อมูลของ OFF เอง **ไม่ใช่** backend เอาสองฟิลด์มาต่อกัน — `ingredients_text_en` ของแถวเดียวกันนี้สะอาดเป็นอังกฤษล้วน ไม่มีปัญหานี้ ถ้าเจอปัญหานี้ในโหมดไทย ให้รู้ว่าเป็นข้อจำกัดของข้อมูลต้นทาง ไม่ต้องพยายามตัดข้อความทิ้งเอง (เสี่ยงทำส่วนผสมจริงหายไป)
 - `keyNotes` (string[]): **รหัส** (ตรงกับ `TranslationKey` ฝั่ง frontend, `frontend/lib/i18n/translations.ts`) ไม่ใช่ข้อความไทยสำเร็จรูปเหมือนเดิม — มาจากเกณฑ์ UK FSA front-of-pack ต่อ nutriments (`keyNoteHighFat` / `keyNoteHighSaturatedFat` / `keyNoteHighSugar` / `keyNoteHighSodium`) กับหมวด E-number ของ `additives_tags` (`keyNoteAdditiveColorant` / `keyNoteAdditivePreservative` / `keyNoteAdditiveAntioxidant` / `keyNoteAdditiveEmulsifier` / `keyNoteAdditiveAcidityRegulator` / `keyNoteAdditiveFlavorEnhancer` / `keyNoteAdditiveSweetenerOrGlaze`) — เป็นชุดคำศัพท์ปิดไม่กี่แบบ จึงให้ frontend แปลเองแบบเดียวกับข้อความ UI คงที่อื่นๆ แทนที่จะส่งข้อความสำเร็จรูปทีละภาษาแบบ `upfExplainer` ด้านบน (ซึ่งเป็นร้อยแก้วอิสระ แปลด้วยรหัสคงที่ไม่ได้)
 - `nutrimentsAvailable` (boolean): 🔴 **ต้องเช็คก่อนแปลความหมายของ `keyNotes: []`** — `keyNotes` ว่างได้จาก 2 สาเหตุที่ต่างกันสิ้นเชิง: "ตรวจแล้วจริงๆ ไม่พบอะไรน่ากังวล" (`nutrimentsAvailable: true`) กับ "สินค้านี้ไม่มีข้อมูล nutriments ให้ตรวจเลย" (`nutrimentsAvailable: false` — เกิดขึ้นจริงกับสินค้าบางชิ้นที่ OFF มี nova_group/nutriscore แต่ไม่มี nutriments ตัวเลข) ห้ามแสดง `keyNotes: []` เป็น "ไม่มีข้อควรระวัง" เมื่อ `nutrimentsAvailable` เป็น `false` — จะกลายเป็นการบอกว่าปลอดภัยทั้งที่ไม่เคยตรวจ (เคสจริงที่เจอกับสินค้าน้ำดื่ม Nestlé ระหว่างทดสอบบนอุปกรณ์จริง)
 
@@ -146,6 +159,7 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
 ```
 - `novaReasonEn` / `novaReasonTh`: เหตุผลที่ AI จัดกลุ่มนี้ — เอาไปแสดงให้ผู้ใช้เข้าใจได้ว่าทำไมถึงแดง — 🔴 **เดิมเป็นฟิลด์เดียว (`novaReason: string`)** Gemini ตอบเป็นภาษาไทยเสมอเพราะทั้ง prompt เป็นไทย (`geminiPrompt.ts`) ทำให้แอปตั้งเป็นอังกฤษแต่ยังเห็นย่อหน้าอธิบายเป็นภาษาไทย (บั๊กจริงที่พบบนอุปกรณ์) — prompt เปลี่ยนไปสั่ง Gemini ให้ตอบทั้งสองภาษาในคำตอบ JSON เดียวกันแทน (ดู `geminiPrompt.ts`'s `OUTPUT_FORMAT`) ไม่ใช่เรียก Gemini ซ้ำสองครั้งหรือส่ง `lang` แนบไปกับ request (ค่าที่ backend เลือกทิ้งไปแล้วตอน fetch ไม่มีทางเปลี่ยนสดตอนผู้ใช้สลับภาษาได้ — เหตุผลเดียวกับ `brand` หัวข้อ 7 และ `upfExplainer` หัวข้อ 1)
 - `confidence`: `"high" | "medium" | "low"` — ถ้า `"low"` **ควรบอกผู้ใช้ให้ถ่ายใหม่ให้ชัดขึ้น** อย่าแสดงผลเหมือนมั่นใจเต็มที่
+- `allergenCheckStatus`: ใช้ `resolveAllergenCheck()` ตัวเดียวกับ `POST /api/scan` (หัวข้อ 1) จึงเป็น `"no_allergen_profile"` ได้เหมือนกันเมื่อผู้ใช้ล็อกอินแล้วแต่ยังไม่เคยตั้งรายการสารก่อภูมิแพ้เลย — endpoint นี้ตั้ง `allergensVerified: true` เสมอ (Gemini อ่านฉลากจริง เชื่อถือได้) ดังนั้นจะไม่มีวันได้ `"source_unreliable"` เลย ต่างจาก `POST /api/scan`
 - `upfExplainerEn` / `upfExplainerTh`: endpoint นี้เท่ากับ `novaReasonEn` / `novaReasonTh` ตามลำดับเสมอ **เป๊ะๆ ทุกตัวอักษร** — Gemini อธิบายเหตุผลของ NOVA group มาให้อยู่แล้วในตัวทั้งสองภาษา จึงใช้ตรงๆ ไม่มี template มาทับ (ต่างจาก `POST /api/scan` ที่ไม่มี `novaReason` ให้ใช้เลย — ดูฟิลด์นี้ในเอกสารของ endpoint นั้นด้านบน) ใส่ไว้เพื่อให้ frontend อ่านฟิลด์ชื่อเดียวกัน (`upfExplainerEn`/`upfExplainerTh`) ได้ไม่ว่าผลจะมาจาก endpoint ไหน — ⚠️ ถ้า Gemini เผลอตอบมาแค่ภาษาเดียว (อีกภาษาว่าง) `buildUpfExplainer()` ทิ้งทั้งคู่แล้วเติม template ทั้งสองภาษาแทน ไม่ผสมข้อความจริงภาษาหนึ่งกับ template อีกภาษาในคำตอบเดียวกัน
 - `keyNotes` / `nutrimentsAvailable`: เป็น `[]` / `false` เสมอสำหรับ endpoint นี้ — Gemini ไม่เคยให้ตัวเลขโภชนาการ (nutriments) หรือ `additives_tags` กลับมา (อ่านฉลากได้แค่ ingredients/NOVA/allergens/confidence) จึงไม่มีข้อมูลให้คำนวณโน้ตแบบเดียวกับ `POST /api/scan` — ส่ง `nutrimentsAvailable: false` มาตรงๆ เพื่อให้ frontend ใช้กติกาเดียวกับ `POST /api/scan` ได้โดยไม่ต้องจำแยกกฎของ 2 endpoint (ดูคำอธิบายเต็มที่หัวข้อ 1 — `keyNotes` เป็นรหัส/`TranslationKey` เหมือนกัน แม้ endpoint นี้จะได้ `[]` เสมอก็ตาม)
 
@@ -393,7 +407,7 @@ interface Product {
   barcode: string;
   name: string;
   imageUrl: string | null;
-  ingredients: string[];
+  ingredients: string[]; // ⚠️ ยุบเหลือภาษาเดียวเสมอ (th ก่อน en) — ไม่มีจอไหนอ่านตรงๆ แล้ว ใช้ ScanResponse.ingredientsEn/Th แทน (ดูหัวข้อ 1)
   novaGroup: NovaGroup;
   trafficLight: TrafficLight;
   allergensInProduct: string[];   // สารที่ "สินค้า" มี — ไม่ใช่สารที่ผู้ใช้แพ้
@@ -401,7 +415,7 @@ interface Product {
   source: "supabase" | "openfoodfacts" | "gemini";
 }
 
-type AllergenCheckStatus = "checked" | "not_logged_in" | "source_unreliable";
+type AllergenCheckStatus = "checked" | "not_logged_in" | "no_allergen_profile" | "source_unreliable";
 
 interface ScanResponse {
   found: boolean;
@@ -414,6 +428,10 @@ interface ScanResponse {
   // เลือกเองตอน render (เหตุผลเดียวกับ brand ใน MealLogEntry ด้านล่าง)
   upfExplainerEn?: string;
   upfExplainerTh?: string;
+  // รายการส่วนผสมแยกภาษาจริง (ไม่ใช่ product.ingredients ด้านบน) — [] เมื่อ OFF ไม่มีข้อความภาษานั้น
+  // ดูหัวข้อ 1 เรื่อง splitIngredientsText() และคุณภาพข้อมูล ingredients_text_th ของ OFF
+  ingredientsEn?: string[];
+  ingredientsTh?: string[];
   keyNotes?: string[]; // รหัส (TranslationKey ฝั่ง frontend) ไม่ใช่ข้อความไทยสำเร็จรูป — ดูหัวข้อ 1
   nutrimentsAvailable?: boolean; // ต้องเช็คก่อนแปลความหมาย keyNotes: [] — ดูหัวข้อ 1
 }
