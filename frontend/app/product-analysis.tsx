@@ -159,12 +159,12 @@ export default function ProductAnalysis() {
       Alert.alert(t("mealLogNeedsBarcodeTitle"), t("mealLogNeedsBarcodeBody"));
       return;
     }
-    // ไม่ส่ง brand ต่อถ้ามันคือที่มาของ name เอง (fallbackName ตกไปใช้ brand ตอนไม่มี
-    // name_th/name_en) — ไม่งั้นจอ 12 จะโชว์ "ชื่อ • ชื่อ" ซ้ำกันเป๊ะ (ดู isBrandDerivedName)
-    const displayBrand = result.brand && !isBrandDerivedName(result.name, result.brand) ? result.brand : "";
+    // ส่ง brand ดิบต่อไปเสมอ (ไม่ตัดทิ้งตรงนี้) — จอ 12 เลือก alias ตามภาษาปัจจุบันเองตอน render
+    // (ดู isBrandDerivedName ใน add-to-meal-log.tsx) เพราะการตัดสินใจ "ซ้ำกับ name ไหม" ขึ้นกับ
+    // ภาษา ถ้าตัดสินใจค้างไว้ตรงนี้ตอน push ค่าจะไม่สลับตามภาษาอีกฝั่งอีกเลย
     router.push({
       pathname: "/add-to-meal-log",
-      params: { barcode: result.barcode, name: result.name, brand: displayBrand },
+      params: { barcode: result.barcode, name: result.name, brand: result.brand ?? "" },
     });
   }
 
@@ -266,7 +266,7 @@ function ProductHeader({ result }: { result: AnalysisResult }) {
           <Text style={[type("title3"), { color: colors.text1 }]} numberOfLines={2}>
             {result.name}
           </Text>
-          {result.brand && !isBrandDerivedName(result.name, result.brand) ? (
+          {displayBrand && !isBrandDerivedName(result.name, displayBrand) ? (
             <Text style={[type("subhead"), { color: colors.text2 }]} numberOfLines={1}>
               {displayBrand}
             </Text>
@@ -372,8 +372,11 @@ function KeyNotesCard({ keyNotes, nutrimentsAvailable }: { keyNotes: string[]; n
         </Text>
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+          {/* keyNotes เป็นรหัส (TranslationKey) ตั้งแต่ backend แล้ว ไม่ใช่ข้อความไทยสำเร็จรูป —
+              t() ตรงนี้ ไม่ใช่แค่โชว์ note ดิบๆ (ก่อนหน้านี้เป็นบั๊ก: ตั้งแอปเป็นอังกฤษแต่ป้ายพวกนี้
+              ยังเป็นไทยเพราะ backend ส่งข้อความไทยสำเร็จรูปมาตรงๆ) */}
           {keyNotes.map((note, i) => (
-            <NoteTag key={`${note}-${i}`} label={note} />
+            <NoteTag key={`${note}-${i}`} label={t(note as TranslationKey)} />
           ))}
         </View>
       )}
@@ -505,9 +508,13 @@ function GoalMatchCard({
 }
 
 function ExplainContent({ result }: { result: AnalysisResult }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
+  // เดิม backend ส่งมาเป็น string เดียวภาษาไทยตายตัว (พบบั๊กจริง: แอปตั้งเป็นอังกฤษแต่ย่อหน้านี้
+  // ยังเป็นไทยล้วน) — ตอนนี้ backend ส่งมาสองภาษาเสมอ เลือกที่นี่ตาม useLanguage() ปัจจุบัน ณ เวลา
+  // render เพื่อให้สลับภาษาสดได้ ไม่ต้องสแกนใหม่ (แบบเดียวกับ pickBrandAlias)
+  const upfExplainer = language === "th" ? result.upfExplainerTh : result.upfExplainerEn;
 
   return (
     <>
@@ -515,7 +522,7 @@ function ExplainContent({ result }: { result: AnalysisResult }) {
         <Text style={[type("headline"), { color: colors.text1, marginBottom: space.sm }]}>
           {t("whyThisNovaClassification")}
         </Text>
-        <Text style={[type("body"), { color: colors.text1 }]}>{result.upfExplainer}</Text>
+        <Text style={[type("body"), { color: colors.text1 }]}>{upfExplainer}</Text>
       </Card>
 
       <Card>

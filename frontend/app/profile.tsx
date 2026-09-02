@@ -33,7 +33,7 @@ import { UnitField } from "@/components/ui/UnitField";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
-import { loadProfile, MOCK_USER_EMAIL, MOCK_USER_NAME, saveProfile, type UserProfile } from "@/lib/profile";
+import { loadProfile, saveProfile, useDisplayIdentity, type UserProfile } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space, withAlpha } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -56,6 +56,7 @@ export default function Profile() {
   const [editingField, setEditingField] = useState<MetricField | null>(null);
   const [draft, setDraft] = useState("");
   const [goalSheetOpen, setGoalSheetOpen] = useState(false);
+  const { name, initial, email } = useDisplayIdentity();
 
   useEffect(() => {
     loadProfile().then(setProfile);
@@ -117,15 +118,16 @@ export default function Profile() {
                 justifyContent: "center",
               }}
             >
-              <Text style={[type("title1"), { color: colors.onBrand }]}>{MOCK_USER_NAME[0]}</Text>
+              <Text style={[type("title1"), { color: colors.onBrand }]}>{initial}</Text>
             </View>
             <View>
-              <Text style={[type("title2"), { color: colors.text1 }]}>{MOCK_USER_NAME}</Text>
-              <Text style={[type("subhead"), { color: colors.text2 }]}>{MOCK_USER_EMAIL}</Text>
+              <Text style={[type("title2"), { color: colors.text1 }]}>{name}</Text>
+              <Text style={[type("subhead"), { color: colors.text2 }]}>{email ?? ""}</Text>
             </View>
           </View>
-          {/* No screen exists to edit the mock name/email/avatar itself (auth is fully mocked,
-              per login.tsx) — treated as out of scope, same as Change Password/Email below. */}
+          {/* No screen exists to edit the display name/avatar itself — auth is real now, but
+              there's no editable-profile-name screen yet (onboarding never wrote display_name).
+              Treated as out of scope, same as Change Password/Email below. */}
           <Button title={t("edit")} variant="text" height={32} onPress={() => Alert.alert(t("notAvailableYet"))} />
         </View>
 

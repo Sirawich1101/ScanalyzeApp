@@ -40,7 +40,7 @@ import { Input } from "@/components/ui/Input";
 import { Stepper } from "@/components/ui/Stepper";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
-import { pickBrandAlias } from "@/lib/productDisplay";
+import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -105,10 +105,11 @@ export default function AddToMealLog() {
   }
 
   const portionUnit = portions === 1 ? t("portionSingular") : t("portionsPlural");
-  // brand ที่มาจาก router param เป็นค่าดิบ (อาจมีหลายชื่อคั่นด้วยจุลภาค) — product-analysis.tsx
-  // ตัดสินใจแล้วว่าไม่ซ้ำกับ name ก่อนส่งมา (ไม่งั้นจะเป็น "") เหลือแค่เลือกชื่อที่ตรงภาษาปัจจุบัน
-  // ตรงนี้ ณ เวลา render — ต้องทำที่นี่ไม่ใช่ตอน push เพราะ language state เปลี่ยนได้หลังหน้านี้เปิดแล้ว
-  const displayBrand = pickBrandAlias(brand || null, language);
+  // brand ที่มาจาก router param เป็นค่าดิบเสมอ (อาจมีหลายชื่อคั่นด้วยจุลภาค) — product-analysis.tsx
+  // ไม่ตัดทิ้งก่อนส่งมาแล้ว ต้องเลือก alias ตามภาษาปัจจุบัน "และ" เช็คว่าซ้ำกับ name ไหมตรงนี้ทั้งคู่
+  // ณ เวลา render เพราะทั้งสองอย่างขึ้นกับภาษาที่เปลี่ยนได้หลังหน้านี้เปิดแล้ว (ดู isBrandDerivedName)
+  const pickedBrand = pickBrandAlias(brand || null, language);
+  const displayBrand = pickedBrand && !isBrandDerivedName(name, pickedBrand) ? pickedBrand : null;
   const subtitle = displayBrand ? `${name} • ${displayBrand}` : name;
 
   return (

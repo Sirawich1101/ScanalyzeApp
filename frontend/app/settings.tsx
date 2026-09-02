@@ -22,7 +22,7 @@ import { ListRow } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { useLanguage, type Language } from "@/lib/i18n";
-import { MOCK_USER_EMAIL, MOCK_USER_NAME } from "@/lib/profile";
+import { useDisplayIdentity } from "@/lib/profile";
 import { getSupabase } from "@/lib/supabase";
 import { useAppearance, type AppearanceMode } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
@@ -45,6 +45,7 @@ export default function Settings() {
   const type = useType();
   const router = useRouter();
   const [langSheetOpen, setLangSheetOpen] = useState(false);
+  const { name, initial, email } = useDisplayIdentity();
 
   function notAvailableYet() {
     Alert.alert(t("notAvailableYet"));
@@ -81,8 +82,8 @@ export default function Settings() {
 
         <SettingsCard>
           <ListRow
-            title={MOCK_USER_NAME}
-            subtitle={MOCK_USER_EMAIL}
+            title={name}
+            subtitle={email ?? undefined}
             onPress={() => router.push("/profile")}
             leading={
               <View
@@ -95,7 +96,7 @@ export default function Settings() {
                   justifyContent: "center",
                 }}
               >
-                <Text style={[type("headline"), { color: colors.onBrand }]}>{MOCK_USER_NAME[0]}</Text>
+                <Text style={[type("headline"), { color: colors.onBrand }]}>{initial}</Text>
               </View>
             }
             trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}

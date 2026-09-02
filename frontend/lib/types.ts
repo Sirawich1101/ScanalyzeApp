@@ -56,8 +56,14 @@ export interface ScanResponse {
   myAllergenMatches?: string[] | null;
   /** ข้อความภาษาไทยพร้อมแสดงผล ใช้ตอน found === false */
   message?: string;
-  /** มีเฉพาะตอน found: true — ดู docs/API_CONTRACT.md หัวข้อ 1 */
-  upfExplainer?: string;
+  /**
+   * มีเฉพาะตอน found: true — ดู docs/API_CONTRACT.md หัวข้อ 1
+   * 🔴 เดิมเป็นฟิลด์เดียว (upfExplainer) ภาษาไทยตายตัว — พบบั๊กจริง: แอปตั้งเป็นอังกฤษ แต่ย่อหน้า
+   * อธิบายเป็นไทยล้วน แยกสองภาษาให้ frontend เลือกเองตอน render (เหมือน MealLogEntry.brand)
+   */
+  upfExplainerEn?: string;
+  upfExplainerTh?: string;
+  /** รหัส (ตรงกับ TranslationKey) ไม่ใช่ข้อความไทยสำเร็จรูป — t() เองฝั่ง frontend */
   keyNotes?: string[];
   /**
    * 🔴 ต้องเช็คก่อนแปลความหมาย keyNotes: [] เสมอ — [] เกิดได้ทั้งจาก "ตรวจแล้วไม่พบอะไรน่ากังวล"
@@ -71,7 +77,10 @@ export interface AnalyzeLabelResponse {
   ingredients: string[];
   novaGroup: NovaGroup;
   trafficLight: TrafficLight;
-  novaReason: string;
+  /** เดิมเป็นฟิลด์เดียว (novaReason) — Gemini ตอบเป็นไทยเสมอเพราะทั้ง prompt เป็นไทย แยกสองภาษา
+   * ให้ Gemini ตอบทั้งคู่มาในคำตอบ JSON เดียวกัน (ดู backend's geminiPrompt.ts) */
+  novaReasonEn: string;
+  novaReasonTh: string;
   allergensInProduct: string[];
   allergensVerified: boolean;
   allergenCheckStatus: AllergenCheckStatus;
@@ -80,8 +89,10 @@ export interface AnalyzeLabelResponse {
   /** ถ้าเป็น "low" ควรบอกผู้ใช้ให้ถ่ายใหม่ให้ชัดขึ้น */
   confidence: "high" | "medium" | "low";
   rawText: string;
-  upfExplainer: string;
-  /** เป็น [] เสมอ — Gemini ไม่มี nutriments ให้คำนวณ */
+  /** เท่ากับ novaReasonEn/Th เป๊ะๆ เสมอ — ใส่ไว้ให้ชื่อฟิลด์ตรงกับ ScanResponse */
+  upfExplainerEn: string;
+  upfExplainerTh: string;
+  /** เป็น [] เสมอ — Gemini ไม่มี nutriments ให้คำนวณ (รหัส เหมือน ScanResponse) */
   keyNotes: string[];
   /** เป็น false เสมอ — เหตุผลเดียวกับ keyNotes ด้านบน */
   nutrimentsAvailable: boolean;
@@ -112,7 +123,11 @@ export interface AnalysisResult {
   allergensVerified: boolean;
   allergenCheckStatus: AllergenCheckStatus;
   myAllergenMatches: string[] | null;
-  upfExplainer: string;
+  /** สองภาษาเสมอ — เลือกภาษาที่ตรงกับ useLanguage() ปัจจุบัน ณ เวลา render (reactive ตอนสลับภาษา
+   * แบบเดียวกับ brand/pickBrandAlias — ดูหมายเหตุที่ ScanResponse.upfExplainerEn/Th) */
+  upfExplainerEn: string;
+  upfExplainerTh: string;
+  /** รหัส (TranslationKey) ไม่ใช่ข้อความไทยสำเร็จรูป — t() เองตอน render */
   keyNotes: string[];
   /** ต้องเช็คก่อนแปลความหมาย keyNotes: [] เสมอ — ดู docs/API_CONTRACT.md หัวข้อ 1 */
   nutrimentsAvailable: boolean;

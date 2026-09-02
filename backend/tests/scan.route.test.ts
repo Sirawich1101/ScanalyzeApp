@@ -61,9 +61,12 @@ test("POST /api/scan: เจอสินค้าจาก cache (searchSupabase
 
     assert.equal(res.status, 200);
     assert.equal(body.found, true);
-    assert.equal(typeof body.upfExplainer, "string");
-    assert.match(body.upfExplainer, /NOVA 4/);
-    assert.doesNotMatch(body.upfExplainer, /พบวัตถุเจือปนอาหาร/); // ไม่มี additives จริง ไม่ควรมีประโยคนี้
+    assert.equal(typeof body.upfExplainerTh, "string");
+    assert.equal(typeof body.upfExplainerEn, "string");
+    assert.match(body.upfExplainerTh, /NOVA 4/);
+    assert.match(body.upfExplainerEn, /NOVA 4/);
+    assert.doesNotMatch(body.upfExplainerTh, /พบวัตถุเจือปนอาหาร/); // ไม่มี additives จริง ไม่ควรมีประโยคนี้
+    assert.doesNotMatch(body.upfExplainerEn, /food additives/);
     assert.deepEqual(body.keyNotes, []); // ไม่มี nutriments จริง ไม่ควรเดา
     assert.equal(body.nutrimentsAvailable, false); // ต้องแยกจาก "ตรวจแล้วไม่พบ" ให้ชัด
     // ฟิลด์เดิมทั้งหมดต้องยังอยู่ ไม่ถูกเปลี่ยนชื่อหรือแทนที่ — additive only ตามที่สั่ง
@@ -108,9 +111,10 @@ test("POST /api/scan: เจอสินค้าจาก cache (searchSupabase
 
     assert.equal(res.status, 200);
     assert.equal(body.product.source, "supabase"); // ยืนยันว่านี่คือ cache hit ไม่ใช่ค้นสด
-    assert.match(body.upfExplainer, /E322/); // ต้องมีรายการวัตถุเจือปนอาหาร เหมือนตอนค้นสด
-    assert.ok(body.keyNotes.includes("น้ำตาลสูง"));
-    assert.ok(body.keyNotes.includes("ไขมันอิ่มตัวสูง"));
+    assert.match(body.upfExplainerTh, /E322/); // ต้องมีรายการวัตถุเจือปนอาหาร เหมือนตอนค้นสด
+    assert.match(body.upfExplainerEn, /E322/);
+    assert.ok(body.keyNotes.includes("keyNoteHighSugar"));
+    assert.ok(body.keyNotes.includes("keyNoteHighSaturatedFat"));
     assert.ok(body.keyNotes.length > 0); // ก่อน fix จะเป็น [] เสมอสำหรับ cache hit
     assert.equal(body.nutrimentsAvailable, true);
   });
@@ -190,15 +194,16 @@ test("POST /api/scan: เจอสินค้าจาก Open Food Facts ส�
     const body = (await res.json()) as any;
 
     assert.equal(res.status, 200);
-    assert.match(body.upfExplainer, /E322/);
-    assert.ok(body.keyNotes.includes("น้ำตาลสูง"));
-    assert.ok(body.keyNotes.includes("ไขมันอิ่มตัวสูง"));
-    assert.ok(!body.keyNotes.includes("โซเดียม/เกลือสูง")); // salt_100g=0.107 ต่ำกว่าเกณฑ์
+    assert.match(body.upfExplainerTh, /E322/);
+    assert.match(body.upfExplainerEn, /E322/);
+    assert.ok(body.keyNotes.includes("keyNoteHighSugar"));
+    assert.ok(body.keyNotes.includes("keyNoteHighSaturatedFat"));
+    assert.ok(!body.keyNotes.includes("keyNoteHighSodium")); // salt_100g=0.107 ต่ำกว่าเกณฑ์
     assert.equal(body.nutrimentsAvailable, true);
   });
 });
 
-test("POST /api/scan: ไม่พบสินค้าเลย — response ยังเป็น found:false แบบเดิม ไม่มี upfExplainer/keyNotes ปน", async (t) => {
+test("POST /api/scan: ไม่พบสินค้าเลย — response ยังเป็น found:false แบบเดิม ไม่มี upfExplainerEn/Th/keyNotes ปน", async (t) => {
   t.mock.method(productLookup, "searchSupabase", async () => null);
   t.mock.method(productLookup, "searchOpenFoodFacts", async () => null);
 
@@ -212,7 +217,8 @@ test("POST /api/scan: ไม่พบสินค้าเลย — response �
 
     assert.equal(res.status, 200);
     assert.equal(body.found, false);
-    assert.equal(body.upfExplainer, undefined);
+    assert.equal(body.upfExplainerEn, undefined);
+    assert.equal(body.upfExplainerTh, undefined);
     assert.equal(body.keyNotes, undefined);
     assert.equal(body.nutrimentsAvailable, undefined);
   });

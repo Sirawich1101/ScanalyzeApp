@@ -51,27 +51,33 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
       allergensVerified
     );
 
-    // novaReason มาจาก Gemini ตรงๆ อยู่แล้ว buildUpfExplainer จึงคืนค่าเดิมกลับมาเฉยๆ (ไม่สร้าง
-    // template ทับ) — ใส่เป็น upfExplainer ด้วยเพื่อให้ response ทั้งสอง endpoint มีชื่อฟิลด์เดียวกัน
-    // ให้ frontend อ่านแบบเดียวกันได้ไม่ว่าผลจะมาจาก /api/scan หรือ /api/analyze-label
+    // novaReasonEn/Th มาจาก Gemini ตรงๆ อยู่แล้ว (สองภาษา — ดู geminiPrompt.ts's OUTPUT_FORMAT)
+    // buildUpfExplainer จึงคืนค่าเดิมกลับมาเฉยๆ (ไม่สร้าง template ทับ) — ใส่เป็น
+    // upfExplainerEn/Th ด้วยเพื่อให้ response ทั้งสอง endpoint มีชื่อฟิลด์เดียวกัน ให้ frontend
+    // อ่านแบบเดียวกันได้ไม่ว่าผลจะมาจาก /api/scan หรือ /api/analyze-label
     //
     // keyNotes เป็น [] เสมอสำหรับ endpoint นี้ — Gemini ไม่เคยให้ nutriments หรือ additives_tags
     // มาเลย (ดู geminiPrompt.ts's OUTPUT_FORMAT) ไม่ใช่บั๊ก แค่ยังไม่มีข้อมูลให้คำนวณจริง
-    const upfExplainer = buildUpfExplainer({ novaGroup, novaReason: parsed.novaReason });
+    const upfExplainer = buildUpfExplainer({
+      novaGroup,
+      novaReason: { en: parsed.novaReasonEn, th: parsed.novaReasonTh },
+    });
     const keyNotes = buildKeyNotes({ nutriments: null, additivesTags: undefined });
 
     const response = {
       ingredients: parsed.ingredients,
       novaGroup,
       trafficLight: novaGroupToTrafficLight(novaGroup),
-      novaReason: parsed.novaReason,
+      novaReasonEn: parsed.novaReasonEn,
+      novaReasonTh: parsed.novaReasonTh,
       allergensInProduct,
       allergensVerified,
       allergenCheckStatus: allergenCheck.status,
       myAllergenMatches: allergenCheck.matches,
       confidence: parsed.confidence,
       rawText: parsed.rawText,
-      upfExplainer,
+      upfExplainerEn: upfExplainer.en,
+      upfExplainerTh: upfExplainer.th,
       keyNotes,
       // เป็น false เสมอสำหรับ endpoint นี้ — เหตุผลเดียวกับ keyNotes ด้านบน (Gemini ไม่เคยให้
       // nutriments มาเลย) ส่งมาตรงๆ ให้ frontend ไม่ต้องเดาว่า keyNotes: [] แปลว่าอะไร

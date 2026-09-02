@@ -11,16 +11,92 @@
  * โดยไม่ต้องแปลงข้อมูลใหม่
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useEffect, useState } from "react";
 
+import { getMyProfile } from "./api";
 import type { CanonicalAllergen } from "./allergens";
+import { useLanguage } from "./i18n";
+import { getSupabase, isSupabaseConfigured } from "./supabase";
 
 const STORAGE_KEY = "scanalyze.profile.v1";
 
-// Mock persona — no real auth/user profile yet (screen 07 Home's "J" avatar and the
-// login screen both reference this same identity). Shared here so Settings/Profile
-// (screens 15/16) show the exact same name and email rather than two invented copies.
-export const MOCK_USER_NAME = "Jules";
-export const MOCK_USER_EMAIL = "jules@scanalyze.app";
+/**
+ * เดิมหน้า Home/Settings/Profile (screens 07/15/16) โชว์ "Jules" / "jules@scanalyze.app" คงที่
+ * (MOCK_USER_NAME/MOCK_USER_EMAIL เดิม) — auth เป็นของจริงแล้ว ต้องดึงอีเมลจริงจาก session และ
+ * ชื่อจริงจาก user_profiles.display_name (ผ่าน GET /api/me)
+ *
+ * display_name เป็น null ได้จริง (onboarding ยังเขียนแค่ AsyncStorage ไม่เคยเขียนขึ้น backend
+ * เลย ดู lib/profile.ts's UserProfile ด้านล่าง — ไม่มีฟิลด์ชื่อด้วยซ้ำ) — กรณีนี้ตกไปใช้
+ * profileNameFallback (ข้อความกลางๆ ตรงๆ ว่า "ยังไม่รู้จักชื่อ" ไม่ใช่ชื่อปลอมแบบ "Jules")
+ * แทนที่จะโชว์อีเมลซ้ำเป็นชื่อ (ที่นี่มักโชว์คู่กับอีเมลอยู่แล้วบรรทัดถัดไป จะกลายเป็นข้อความ
+ * เดียวกันซ้ำสองบรรทัด — บั๊กคลาสเดียวกับที่ชื่อสินค้า/ยี่ห้อเคยซ้ำกันในจอ Meal Log)
+ */
+export interface CurrentUser {
+  email: string | null;
+  displayName: string | null;
+}
+
+// 3 จอ (07/15/16) เรียก useCurrentUser() แยกกัน — Home mount ใหม่ทุกครั้งที่กลับมาที่แท็บ ถ้าไม่
+// cache จะยิง auth.getSession()/GET /api/me ซ้ำทุกครั้งที่จอไหนก็ตาม mount โดยไม่มีประโยชน์เพิ่ม
+// (ค่าอีเมล/ชื่อไม่เปลี่ยนระหว่าง session) module-level cache นี้ทำให้ mount ที่ 2 เป็นต้นไปอ่านค่า
+// ที่ resolve แล้วได้ทันทีจาก useState initializer โดยไม่ต้องรอ fetch ใหม่ — undefined หมายถึง
+// "ยังไม่เคย resolve ใน session นี้", null หมายถึง "resolve แล้วแต่ไม่มีค่าจริง" ต้องแยกสองสถานะนี้
+// เพราะอีเมล/ชื่อจริงเป็น null ได้ (ไม่ login / ยังไม่มี display_name)
+let cachedEmail: string | null | undefined;
+let cachedDisplayName: string | null | undefined;
+
+export function useCurrentUser(): CurrentUser {
+  const [email, setEmail] = useState<string | null>(cachedEmail ?? null);
+  const [displayName, setDisplayName] = useState<string | null>(cachedDisplayName ?? null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (cachedEmail === undefined) {
+      if (isSupabaseConfigured()) {
+        getSupabase()
+          .auth.getSession()
+          .then(({ data }) => {
+            cachedEmail = data.session?.user?.email ?? null;
+            if (!cancelled) setEmail(cachedEmail);
+          })
+          .catch(() => {
+            // อ่าน session ไม่ได้ก็ถือว่าไม่รู้อีเมล ไม่ใช่เรื่องที่ต้องทำให้จอพัง
+            cachedEmail = null;
+          });
+      } else {
+        cachedEmail = null;
+      }
+    }
+
+    if (cachedDisplayName === undefined) {
+      getMyProfile()
+        .then((profile) => {
+          cachedDisplayName = profile?.displayName ?? null;
+          if (!cancelled) setDisplayName(cachedDisplayName);
+        })
+        .catch(() => {
+          cachedDisplayName = null;
+          if (!cancelled) setDisplayName(null);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { email, displayName };
+}
+
+/** ชื่อที่จะโชว์จริง + อักษรย่อสำหรับวงกลม avatar — ห่อ useCurrentUser ไว้เพราะ 3 จอ (07/15/16)
+ * ต้องได้ผลลัพธ์เดียวกันเป๊ะ ไม่ใช่คำนวณ fallback เองแยกกันจนหน้าตาไม่ตรงกัน */
+export function useDisplayIdentity(): { name: string; initial: string; email: string | null } {
+  const { t } = useLanguage();
+  const { displayName, email } = useCurrentUser();
+  const name = displayName || t("profileNameFallback");
+  return { name, initial: name[0]?.toUpperCase() ?? "?", email };
+}
 
 export interface UserProfile {
   age?: string;

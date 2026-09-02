@@ -67,7 +67,8 @@ scanRouter.post("/scan", async (req, res) => {
       product,
       allergenCheckStatus: allergenCheck.status,
       myAllergenMatches: allergenCheck.matches,
-      upfExplainer,
+      upfExplainerEn: upfExplainer.en,
+      upfExplainerTh: upfExplainer.th,
       keyNotes,
       // เกิดจากบั๊กที่พบจริง: keyNotes: [] มีสองความหมายที่ต่างกันสิ้นเชิง — "ตรวจแล้วไม่พบ
       // อะไรน่ากังวล" กับ "ไม่มี nutriments ให้ตรวจเลย" — frontend เดาจาก barcode !== null

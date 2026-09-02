@@ -3,9 +3,10 @@
  * status → app bar (wordmark · Upgrade · avatar) → hairline → Daily Targets card (4
  * ProgressBars, gap 26) → 2 recent scan rows (gap 12) → ScanAction → TabBar
  *
- * "J" avatar initial is a mock persona (matches the "jules@scanalyze.app" placeholder
- * used on the Login screen) — there's no real auth/user profile yet. The 2 recent-scan
- * rows are mocked product data for the same reason (no backend scan history yet).
+ * Avatar initial now comes from useDisplayIdentity() (lib/profile.ts) — real session email +
+ * user_profiles.display_name via GET /api/me, same identity Settings/Profile (15/16) show,
+ * not the old hardcoded "J" mock persona. The 2 recent-scan rows are still mocked product data
+ * (no backend scan history endpoint yet) — separate gap from user identity, untouched here.
  *
  * Reskin note (Defect 6): "the scan action floats 20pt above the glass tab bar and 20pt
  * in from the right edge, clear of every label." Defect 11: "one ProgressBar everywhere,
@@ -24,6 +25,7 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { ScanAction } from "@/components/ui/ScanAction";
 import { TabBar } from "@/components/ui/TabBar";
 import { useLanguage } from "@/lib/i18n";
+import { useDisplayIdentity } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, layout, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -40,6 +42,7 @@ export default function Home() {
   const type = useType();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(0);
+  const { initial } = useDisplayIdentity();
 
   // Meal Log (screen 13) now exists — wiring this tab is the one part of "no dead buttons"
   // this screen was still missing. Overview has no screen yet (Group C+), same "not available
@@ -110,7 +113,7 @@ export default function Home() {
               justifyContent: "center",
             }}
           >
-            <Text style={[type("headline"), { color: colors.onBrand }]}>J</Text>
+            <Text style={[type("headline"), { color: colors.onBrand }]}>{initial}</Text>
           </Pressable>
         </View>
       </View>

@@ -85,8 +85,9 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
   },
   "allergenCheckStatus": "checked",
   "myAllergenMatches": ["กลูเตน"],
-  "upfExplainer": "สินค้านี้จัดอยู่ใน NOVA 4 (อาหารแปรรูปขั้นสูง) มีส่วนผสมที่ไม่มีใครใช้ทำอาหารที่บ้าน เช่น วัตถุปรุงแต่งรส สารกันเสีย หรืออิมัลซิไฟเออร์ ซึ่งเป็นตัวบ่งชี้ของกระบวนการแปรรูปขั้นสูง พบวัตถุเจือปนอาหารในรายการส่วนผสม: E322, E471",
-  "keyNotes": ["น้ำตาลสูง", "มีอิมัลซิไฟเออร์/สารเพิ่มความคงตัว"],
+  "upfExplainerEn": "This product is NOVA 4 (ultra-processed food) — it contains ingredients no one would use to cook at home, such as flavoring agents, preservatives, or emulsifiers, which are markers of advanced industrial processing. Contains food additives in the ingredient list: E322, E471",
+  "upfExplainerTh": "สินค้านี้จัดอยู่ใน NOVA 4 (อาหารแปรรูปขั้นสูง) มีส่วนผสมที่ไม่มีใครใช้ทำอาหารที่บ้าน เช่น วัตถุปรุงแต่งรส สารกันเสีย หรืออิมัลซิไฟเออร์ ซึ่งเป็นตัวบ่งชี้ของกระบวนการแปรรูปขั้นสูง พบวัตถุเจือปนอาหารในรายการส่วนผสม: E322, E471",
+  "keyNotes": ["keyNoteHighSugar", "keyNoteAdditiveEmulsifier"],
   "nutrimentsAvailable": true
 }
 ```
@@ -96,8 +97,9 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
 - `allergensInProduct`: ชื่อภาษาไทยเสมอ (backend แปลง tag `en:gluten` ของ Open Food Facts เป็น "กลูเตน" ให้แล้ว — ดู `backend/src/lib/allergens.ts`)
 - `allergensVerified`: `false` = แหล่งข้อมูลไม่ได้ระบุสารก่อภูมิแพ้ → `allergensInProduct` ที่ว่าง **ไม่ได้แปลว่าไม่มี**
 - `allergenCheckStatus` / `myAllergenMatches`: อยู่นอก `product` เพราะเป็นข้อมูล "ของผู้ใช้" ไม่ใช่ของสินค้า
-- `upfExplainer` (string): คำอธิบายว่าทำไมสินค้านี้ถึงจัดอยู่ใน NOVA group นี้ — สินค้าจาก `source: "supabase"`/`"openfoodfacts"` ไม่เคยผ่าน Gemini เลย จึงมาจาก **template ตายตัว 4 แบบ (keyed ตาม `novaGroup`)** เติมด้วยรายชื่อ `additives_tags` จริงของสินค้านั้น — ไม่ใช่คำอธิบายที่ AI สร้างเฉพาะสินค้าชิ้นนี้ (ดู `backend/src/services/productExplainer.ts`)
-- `keyNotes` (string[]): โน้ตสั้นๆ (เช่น "น้ำตาลสูง", "มีสารกันเสีย") จากเกณฑ์ UK FSA front-of-pack ต่อ nutriments กับหมวด E-number ของ `additives_tags`
+- `upfExplainerEn` / `upfExplainerTh` (string): คำอธิบายว่าทำไมสินค้านี้ถึงจัดอยู่ใน NOVA group นี้ — สินค้าจาก `source: "supabase"`/`"openfoodfacts"` ไม่เคยผ่าน Gemini เลย จึงมาจาก **template ตายตัว 4 แบบต่อภาษา (keyed ตาม `novaGroup`)** เติมด้วยรายชื่อ `additives_tags` จริงของสินค้านั้น — ไม่ใช่คำอธิบายที่ AI สร้างเฉพาะสินค้าชิ้นนี้ (ดู `backend/src/services/productExplainer.ts`)
+  — 🔴 **เดิมเป็นฟิลด์เดียว (`upfExplainer: string`) ภาษาไทยตายตัว** พบบั๊กจริงบนอุปกรณ์: แอปตั้งเป็นอังกฤษ หัวข้อ/ป้ายเป็นอังกฤษหมด แต่ข้อความอธิบายเป็นไทยล้วน — แยกเป็นสองฟิลด์เพื่อให้ frontend เลือกภาษาที่ตรงกับที่ผู้ใช้ตั้งไว้ ณ เวลา render ได้ (เหตุผลเดียวกับที่ `brand` ในหัวข้อ 7 ส่งดิบสองภาษาแล้วให้ frontend เลือกเอง — backend ไม่รู้ภาษาปัจจุบันของแอป และค่าที่เลือกทิ้งไปแล้วตอน fetch ไม่มีทางเปลี่ยนสดตอนผู้ใช้สลับภาษาได้)
+- `keyNotes` (string[]): **รหัส** (ตรงกับ `TranslationKey` ฝั่ง frontend, `frontend/lib/i18n/translations.ts`) ไม่ใช่ข้อความไทยสำเร็จรูปเหมือนเดิม — มาจากเกณฑ์ UK FSA front-of-pack ต่อ nutriments (`keyNoteHighFat` / `keyNoteHighSaturatedFat` / `keyNoteHighSugar` / `keyNoteHighSodium`) กับหมวด E-number ของ `additives_tags` (`keyNoteAdditiveColorant` / `keyNoteAdditivePreservative` / `keyNoteAdditiveAntioxidant` / `keyNoteAdditiveEmulsifier` / `keyNoteAdditiveAcidityRegulator` / `keyNoteAdditiveFlavorEnhancer` / `keyNoteAdditiveSweetenerOrGlaze`) — เป็นชุดคำศัพท์ปิดไม่กี่แบบ จึงให้ frontend แปลเองแบบเดียวกับข้อความ UI คงที่อื่นๆ แทนที่จะส่งข้อความสำเร็จรูปทีละภาษาแบบ `upfExplainer` ด้านบน (ซึ่งเป็นร้อยแก้วอิสระ แปลด้วยรหัสคงที่ไม่ได้)
 - `nutrimentsAvailable` (boolean): 🔴 **ต้องเช็คก่อนแปลความหมายของ `keyNotes: []`** — `keyNotes` ว่างได้จาก 2 สาเหตุที่ต่างกันสิ้นเชิง: "ตรวจแล้วจริงๆ ไม่พบอะไรน่ากังวล" (`nutrimentsAvailable: true`) กับ "สินค้านี้ไม่มีข้อมูล nutriments ให้ตรวจเลย" (`nutrimentsAvailable: false` — เกิดขึ้นจริงกับสินค้าบางชิ้นที่ OFF มี nova_group/nutriscore แต่ไม่มี nutriments ตัวเลข) ห้ามแสดง `keyNotes: []` เป็น "ไม่มีข้อควรระวัง" เมื่อ `nutrimentsAvailable` เป็น `false` — จะกลายเป็นการบอกว่าปลอดภัยทั้งที่ไม่เคยตรวจ (เคสจริงที่เจอกับสินค้าน้ำดื่ม Nestlé ระหว่างทดสอบบนอุปกรณ์จริง)
 
 ### Response — ไม่เจอสินค้า (200)
@@ -132,18 +134,20 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
   "allergensVerified": true,
   "allergenCheckStatus": "checked",
   "myAllergenMatches": ["กลูเตน"],
-  "novaReason": "พบวัตถุปรุงแต่งรส INS621 และสารแต่งกลิ่น",
+  "novaReasonEn": "Contains MSG (INS621) and flavoring agents",
+  "novaReasonTh": "พบวัตถุปรุงแต่งรส INS621 และสารแต่งกลิ่น",
   "confidence": "high",
   "rawText": "ข้อความที่ AI อ่านได้จากภาพ",
-  "upfExplainer": "พบวัตถุปรุงแต่งรส INS621 และสารแต่งกลิ่น",
+  "upfExplainerEn": "Contains MSG (INS621) and flavoring agents",
+  "upfExplainerTh": "พบวัตถุปรุงแต่งรส INS621 และสารแต่งกลิ่น",
   "keyNotes": [],
   "nutrimentsAvailable": false
 }
 ```
-- `novaReason`: เหตุผลที่ AI จัดกลุ่มนี้ — เอาไปแสดงให้ผู้ใช้เข้าใจได้ว่าทำไมถึงแดง
+- `novaReasonEn` / `novaReasonTh`: เหตุผลที่ AI จัดกลุ่มนี้ — เอาไปแสดงให้ผู้ใช้เข้าใจได้ว่าทำไมถึงแดง — 🔴 **เดิมเป็นฟิลด์เดียว (`novaReason: string`)** Gemini ตอบเป็นภาษาไทยเสมอเพราะทั้ง prompt เป็นไทย (`geminiPrompt.ts`) ทำให้แอปตั้งเป็นอังกฤษแต่ยังเห็นย่อหน้าอธิบายเป็นภาษาไทย (บั๊กจริงที่พบบนอุปกรณ์) — prompt เปลี่ยนไปสั่ง Gemini ให้ตอบทั้งสองภาษาในคำตอบ JSON เดียวกันแทน (ดู `geminiPrompt.ts`'s `OUTPUT_FORMAT`) ไม่ใช่เรียก Gemini ซ้ำสองครั้งหรือส่ง `lang` แนบไปกับ request (ค่าที่ backend เลือกทิ้งไปแล้วตอน fetch ไม่มีทางเปลี่ยนสดตอนผู้ใช้สลับภาษาได้ — เหตุผลเดียวกับ `brand` หัวข้อ 7 และ `upfExplainer` หัวข้อ 1)
 - `confidence`: `"high" | "medium" | "low"` — ถ้า `"low"` **ควรบอกผู้ใช้ให้ถ่ายใหม่ให้ชัดขึ้น** อย่าแสดงผลเหมือนมั่นใจเต็มที่
-- `upfExplainer`: endpoint นี้เท่ากับ `novaReason` เสมอ **เป๊ะๆ ทุกตัวอักษร** — Gemini อธิบายเหตุผลของ NOVA group มาให้อยู่แล้วในตัว จึงใช้ตรงๆ ไม่มี template มาทับ (ต่างจาก `POST /api/scan` ที่ไม่มี `novaReason` ให้ใช้เลย — ดูฟิลด์นี้ในเอกสารของ endpoint นั้นด้านบน) ใส่ไว้เพื่อให้ frontend อ่านฟิลด์เดียวกัน (`upfExplainer`) ได้ไม่ว่าผลจะมาจาก endpoint ไหน
-- `keyNotes` / `nutrimentsAvailable`: เป็น `[]` / `false` เสมอสำหรับ endpoint นี้ — Gemini ไม่เคยให้ตัวเลขโภชนาการ (nutriments) หรือ `additives_tags` กลับมา (อ่านฉลากได้แค่ ingredients/NOVA/allergens/confidence) จึงไม่มีข้อมูลให้คำนวณโน้ตแบบเดียวกับ `POST /api/scan` — ส่ง `nutrimentsAvailable: false` มาตรงๆ เพื่อให้ frontend ใช้กติกาเดียวกับ `POST /api/scan` ได้โดยไม่ต้องจำแยกกฎของ 2 endpoint (ดูคำอธิบายเต็มที่หัวข้อ 1)
+- `upfExplainerEn` / `upfExplainerTh`: endpoint นี้เท่ากับ `novaReasonEn` / `novaReasonTh` ตามลำดับเสมอ **เป๊ะๆ ทุกตัวอักษร** — Gemini อธิบายเหตุผลของ NOVA group มาให้อยู่แล้วในตัวทั้งสองภาษา จึงใช้ตรงๆ ไม่มี template มาทับ (ต่างจาก `POST /api/scan` ที่ไม่มี `novaReason` ให้ใช้เลย — ดูฟิลด์นี้ในเอกสารของ endpoint นั้นด้านบน) ใส่ไว้เพื่อให้ frontend อ่านฟิลด์ชื่อเดียวกัน (`upfExplainerEn`/`upfExplainerTh`) ได้ไม่ว่าผลจะมาจาก endpoint ไหน — ⚠️ ถ้า Gemini เผลอตอบมาแค่ภาษาเดียว (อีกภาษาว่าง) `buildUpfExplainer()` ทิ้งทั้งคู่แล้วเติม template ทั้งสองภาษาแทน ไม่ผสมข้อความจริงภาษาหนึ่งกับ template อีกภาษาในคำตอบเดียวกัน
+- `keyNotes` / `nutrimentsAvailable`: เป็น `[]` / `false` เสมอสำหรับ endpoint นี้ — Gemini ไม่เคยให้ตัวเลขโภชนาการ (nutriments) หรือ `additives_tags` กลับมา (อ่านฉลากได้แค่ ingredients/NOVA/allergens/confidence) จึงไม่มีข้อมูลให้คำนวณโน้ตแบบเดียวกับ `POST /api/scan` — ส่ง `nutrimentsAvailable: false` มาตรงๆ เพื่อให้ frontend ใช้กติกาเดียวกับ `POST /api/scan` ได้โดยไม่ต้องจำแยกกฎของ 2 endpoint (ดูคำอธิบายเต็มที่หัวข้อ 1 — `keyNotes` เป็นรหัส/`TranslationKey` เหมือนกัน แม้ endpoint นี้จะได้ `[]` เสมอก็ตาม)
 
 ### Error (4xx/5xx)
 ```json
@@ -406,8 +410,11 @@ interface ScanResponse {
   myAllergenMatches?: string[] | null;  // null = ตรวจไม่ได้ ห้ามแสดงว่าปลอดภัย
   message?: string;
   // มีเฉพาะตอน found: true — ดูคำอธิบายเต็มที่หัวข้อ 1 ด้านบน
-  upfExplainer?: string;
-  keyNotes?: string[];
+  // upfExplainerEn/Th: เดิมเป็นฟิลด์เดียว (upfExplainer) ภาษาไทยตายตัว — แยกสองภาษาให้ frontend
+  // เลือกเองตอน render (เหตุผลเดียวกับ brand ใน MealLogEntry ด้านล่าง)
+  upfExplainerEn?: string;
+  upfExplainerTh?: string;
+  keyNotes?: string[]; // รหัส (TranslationKey ฝั่ง frontend) ไม่ใช่ข้อความไทยสำเร็จรูป — ดูหัวข้อ 1
   nutrimentsAvailable?: boolean; // ต้องเช็คก่อนแปลความหมาย keyNotes: [] — ดูหัวข้อ 1
 }
 
@@ -415,15 +422,19 @@ interface AnalyzeLabelResponse {
   ingredients: string[];
   novaGroup: NovaGroup;
   trafficLight: TrafficLight;
-  novaReason: string;
+  // เดิมเป็นฟิลด์เดียว (novaReason) — Gemini ตอบเป็นไทยเสมอเพราะทั้ง prompt เป็นไทย แยกสองภาษา
+  // ให้ Gemini ตอบทั้งคู่มาในคำตอบ JSON เดียวกันแทน (ดูคำอธิบายเต็มที่หัวข้อ 2 ด้านบน)
+  novaReasonEn: string;
+  novaReasonTh: string;
   allergensInProduct: string[];
   allergensVerified: boolean;
   allergenCheckStatus: AllergenCheckStatus;
   myAllergenMatches: string[] | null;
   confidence: "high" | "medium" | "low";
   rawText: string;
-  upfExplainer: string;  // เท่ากับ novaReason เป๊ะๆ เสมอ — ดูหัวข้อ 2 ด้านบน
-  keyNotes: string[];    // เป็น [] เสมอ — Gemini ไม่มี nutriments ให้คำนวณ
+  upfExplainerEn: string;  // เท่ากับ novaReasonEn เป๊ะๆ เสมอ — ดูหัวข้อ 2 ด้านบน
+  upfExplainerTh: string;  // เท่ากับ novaReasonTh เป๊ะๆ เสมอ
+  keyNotes: string[];    // เป็น [] เสมอ — Gemini ไม่มี nutriments ให้คำนวณ (รหัส เหมือน ScanResponse ด้านบน)
   nutrimentsAvailable: boolean; // เป็น false เสมอ — เหตุผลเดียวกับ keyNotes
 }
 

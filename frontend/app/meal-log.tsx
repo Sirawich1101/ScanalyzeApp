@@ -301,13 +301,13 @@ function MealLogEntryRow({ entry }: { entry: MealLogEntry }) {
   const portionUnit = entry.portions === 1 ? t("portionSingular") : t("portionsPlural");
   const anyNutrition = hasAnyNutrition(entry);
   // fallbackName() (backend) ตกไปใช้ brand ตรงๆ เป็น product name ตอนไม่มี name_th/name_en —
-  // ถ้า product กับ brand เป็นข้อความเดียวกัน (เทียบกับ brand ดิบ ไม่ใช่ชื่อที่เลือกแล้ว — ดู
-  // isBrandDerivedName) ไม่ต้องโชว์ brand ซ้ำอีกบรรทัดใต้ title — ถ้าไม่ซ้ำ ค่อยเลือกชื่อที่ตรง
-  // ภาษาปัจจุบันมาโชว์ (entry.brand ที่ backend ส่งมาเป็นค่าดิบ ไม่ตัดทิ้งเหลือชื่อเดียว)
+  // เลือก alias ที่ตรงภาษาปัจจุบันก่อน (entry.brand ที่ backend ส่งมาเป็นค่าดิบ ไม่ตัดทิ้งเหลือ
+  // ชื่อเดียว) แล้วค่อยเช็คว่าซ้ำกับ product name ไหม — ต้องเช็คกับ alias ที่ "จะโชว์จริง" ไม่ใช่
+  // กับ brand ดิบทั้งก้อน ไม่งั้นลำดับ alias ใน OFF (เช่น "เนสเล่, Nestlé" vs "Nestlé, เนสเล่")
+  // จะทำให้ผลต่างกันโดยไม่เกี่ยวกับภาษาเลย (ดู isBrandDerivedName)
+  const pickedBrand = pickBrandAlias(entry.brand, language);
   const brandSubtitle =
-    (entry.brand && !isBrandDerivedName(entry.product ?? "", entry.brand)
-      ? pickBrandAlias(entry.brand, language)
-      : null) ?? undefined;
+    (pickedBrand && !isBrandDerivedName(entry.product ?? "", pickedBrand) ? pickedBrand : null) ?? undefined;
 
   return (
     <Card variant="inset">

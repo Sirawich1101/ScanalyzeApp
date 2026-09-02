@@ -155,6 +155,9 @@ export const en = {
 
   // หน้าโปรไฟล์ (16)
   profileTitle: "Profile",
+  // display_name ยังไม่มีใครเขียนขึ้น backend เลย (onboarding เป็นแค่ AsyncStorage) — โชว์ข้อความ
+  // กลางๆ ตรงๆ นี้แทนชื่อปลอม ("Jules") ตอนไม่รู้จักชื่อจริง ไม่ใช่การเดาชื่อ
+  profileNameFallback: "Scanalyze User",
   edit: "Edit",
   yourProfile: "Your Profile",
   metricYears: "yrs",
@@ -242,6 +245,21 @@ export const en = {
   keyNotesLabel: "Key Notes",
   keyNotesEmpty: "No notable concerns",
   keyNotesUnavailable: "No nutrition data available to check",
+  // รหัสจาก backend's productExplainer.ts (buildKeyNotes) — คงที่ตรงกับที่นั่นเป๊ะๆ ห้ามเปลี่ยนชื่อ
+  // คีย์ที่นี่โดยไม่แก้ backend คู่กัน ไม่งั้น t() จะได้คีย์ดิบๆ กลับมาแสดงแทนข้อความจริง
+  keyNoteHighFat: "High in fat",
+  keyNoteHighSaturatedFat: "High in saturated fat",
+  keyNoteHighSugar: "High in sugar",
+  // ตรงกับ glossary's locked "High in sodium" (docs/design/thai-copy-glossary.md)
+  keyNoteHighSodium: "High in sodium",
+  // ตรงกับ glossary's locked "Contains artificial colors"
+  keyNoteAdditiveColorant: "Contains artificial colors",
+  keyNoteAdditivePreservative: "Contains preservatives",
+  keyNoteAdditiveAntioxidant: "Contains antioxidants/acidity regulators",
+  keyNoteAdditiveEmulsifier: "Contains emulsifiers/stabilizers",
+  keyNoteAdditiveAcidityRegulator: "Contains acidity regulators",
+  keyNoteAdditiveFlavorEnhancer: "Contains flavor enhancers",
+  keyNoteAdditiveSweetenerOrGlaze: "Contains sweeteners/glazing agents",
   allergenAlertsLabel: "Allergen Alerts",
   noAllergensDetected: "No allergens detected",
   allergenCheckLoginPrompt: "Log in to check for your allergens",
@@ -429,6 +447,7 @@ export const th: Record<TranslationKey, string> = {
   notAvailableYet: "ยังไม่เปิดให้ใช้งาน",
 
   profileTitle: "โปรไฟล์",
+  profileNameFallback: "ผู้ใช้งาน Scanalyze",
   edit: "แก้ไข",
   yourProfile: "โปรไฟล์ของคุณ",
   metricYears: "ปี",
@@ -505,6 +524,19 @@ export const th: Record<TranslationKey, string> = {
   keyNotesLabel: "ข้อควรรู้",
   keyNotesEmpty: "ไม่มีข้อควรระวังเป็นพิเศษ",
   keyNotesUnavailable: "ยังไม่มีข้อมูลโภชนาการให้ตรวจสอบ",
+  // ข้อความเดิมเป๊ะๆ ที่เคยฮาร์ดโค้ดอยู่ใน backend's productExplainer.ts — ย้ายมาไว้ที่นี่เฉยๆ
+  // ไม่ได้เปลี่ยนคำ ผู้ใช้ไทยไม่เห็นความต่างจากก่อนแก้บั๊กนี้เลย
+  keyNoteHighFat: "ไขมันสูง",
+  keyNoteHighSaturatedFat: "ไขมันอิ่มตัวสูง",
+  keyNoteHighSugar: "น้ำตาลสูง",
+  keyNoteHighSodium: "โซเดียม/เกลือสูง",
+  keyNoteAdditiveColorant: "มีสีผสมอาหาร",
+  keyNoteAdditivePreservative: "มีสารกันเสีย",
+  keyNoteAdditiveAntioxidant: "มีสารต้านอนุมูลอิสระ/สารควบคุมความเป็นกรด",
+  keyNoteAdditiveEmulsifier: "มีอิมัลซิไฟเออร์/สารเพิ่มความคงตัว",
+  keyNoteAdditiveAcidityRegulator: "มีสารควบคุมความเป็นกรด",
+  keyNoteAdditiveFlavorEnhancer: "มีวัตถุปรุงแต่งรส",
+  keyNoteAdditiveSweetenerOrGlaze: "มีสารให้ความหวาน/สารเคลือบผิว",
   allergenAlertsLabel: "สารก่อภูมิแพ้",
   noAllergensDetected: "ไม่พบสารก่อภูมิแพ้",
   allergenCheckLoginPrompt: "เข้าสู่ระบบเพื่อตรวจสารที่คุณแพ้",

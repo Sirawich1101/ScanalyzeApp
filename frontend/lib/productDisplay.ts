@@ -44,18 +44,24 @@ export function pickBrandAlias(rawBrand: string | null, language: Language): str
  * case: a Nestlé water bottle with no name_th/name_en, title "Nestlé" / a brand line reading
  * "Nestlé, เนสเล่" or "เนสเล่" directly under it, depending on which alias language picked).
  *
- * Checks `name` against EVERY alias in rawBrand, not just the first — the display-picked alias
- * (pickBrandAlias, language-aware) and the name-derived alias (backend's firstBrandAlias, always
- * the first entry) can legitimately be different aliases of the same brand, and both must still
- * be recognised as "the name IS the brand," not shown as if they were two different facts.
+ * Takes the ALREADY-PICKED display alias (pickBrandAlias's result for the current language), NOT
+ * the raw multi-alias string. An earlier version compared `name` against every alias in the raw
+ * string, which was wrong: it suppressed the brand line whenever `name` matched ANY alias, even
+ * one in a different language than the one actually being displayed. That made suppression depend
+ * on OFF's arbitrary alias order — brand "เนสเล่, Nestlé" behaved differently from "Nestlé, เนสเล่"
+ * for the same real brand — and could hide an alias from BOTH the title and the brand line at
+ * once. Exact equality against the specific alias on screen is the only comparison that matches
+ * what the user actually sees, and it composes correctly: `name` and `displayAlias` differing
+ * (e.g. title "เนสเล่" from firstBrandAlias, English displayAlias "Nestlé") means the brand line
+ * adds real information and must show, not be suppressed.
  *
- * Exact equality per alias only — deliberately NOT a `name.startsWith(alias)` check. fallbackName's
+ * Deliberately still exact equality only, not `name.startsWith(displayAlias)` — fallbackName's
  * other brand-derived shape is `"${brand} ${quantity}"`, but a prefix match is strictly broader
  * than that: it also matches completely unrelated real names that happen to start with the brand
- * (e.g. name_th "Nestlé Pure Life" with brand "Nestlé", or "Coca-Cola Zero"/"Coca-Cola") — those
+ * (e.g. name_th "Nestlé Pure Life" with alias "Nestlé", or "Coca-Cola Zero"/"Coca-Cola") — those
  * are real, independently-sourced product names, not a repeated brand, and a prefix match would
  * wrongly hide their brand line. That's the common OFF shape, not an edge case.
  */
-export function isBrandDerivedName(name: string, rawBrand: string): boolean {
-  return splitBrandAliases(rawBrand).includes(name);
+export function isBrandDerivedName(name: string, displayAlias: string | null): boolean {
+  return displayAlias !== null && name === displayAlias;
 }
