@@ -10,8 +10,10 @@ export interface ProfileRow {
   activity_level: string | null;
   concerns: string[] | null;
   /** null = ยังไม่เคยตอบคำถามสารก่อภูมิแพ้เลย (ต่างจาก user_allergens ว่างเพราะ "ตอบแล้วว่าไม่มี")
-   * เขียนเฉพาะจาก PUT /api/me/allergens (ดู routes/me.ts) — ไม่ได้ส่งออกใน GET /api/me เพราะใช้แค่
-   * ภายใน resolveAllergenCheck (lib/auth.ts) ดู migrations/007_user_profiles_allergens_confirmed.sql */
+   * เขียนเฉพาะจาก PUT /api/me/allergens (ดู routes/me.ts) — ใช้ทั้งภายใน resolveAllergenCheck
+   * (lib/auth.ts) และส่งออกใน GET /api/me (allergensConfirmedAt) ให้ frontend ตัดสินใจได้ว่าจะพา
+   * session ที่ล็อกอินอยู่ไปหน้าไหนต่อ (onboarding ขั้นที่ยังไม่เสร็จ vs. Home) — ดู
+   * migrations/007_user_profiles_allergens_confirmed.sql และ lib/profile.ts's resolveOnboardingDestination */
   allergens_confirmed_at: string | null;
 }
 

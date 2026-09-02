@@ -40,6 +40,7 @@ const FAKE_PROFILE = {
   goal: "lose_weight",
   activity_level: "moderate",
   concerns: ["reduce_upf"],
+  allergens_confirmed_at: "2026-09-02T00:00:00.000Z",
 };
 
 test("GET /api/me: ไม่ได้ส่ง token มา ต้อง 401 ไม่ใช่ 500 หรือคืนข้อมูลใครก็ไม่รู้", async (t) => {
@@ -81,6 +82,20 @@ test("GET /api/me: มีโปรไฟล์อยู่แล้ว ต้อ
     assert.equal(body.targetWeightKg, 65);
     assert.equal(body.goal, "lose_weight");
     assert.deepEqual(body.concerns, ["reduce_upf"]);
+    assert.equal(body.allergensConfirmedAt, "2026-09-02T00:00:00.000Z");
+  });
+});
+
+test("GET /api/me: มีโปรไฟล์แต่ยังไม่เคยตอบคำถามสารก่อภูมิแพ้ ต้องได้ allergensConfirmedAt เป็น null", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(profileStore, "getProfile", async () => ({ ...FAKE_PROFILE, allergens_confirmed_at: null }));
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/me`);
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 200);
+    assert.equal(body.allergensConfirmedAt, null);
   });
 });
 

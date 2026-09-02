@@ -1,14 +1,11 @@
 /**
- * เก็บคำตอบจากหน้า onboarding ไว้ในเครื่อง (AsyncStorage)
+ * เก็บคำตอบจากหน้า onboarding ไว้ในเครื่อง (AsyncStorage) เสมอ — เร็วและใช้งานได้ก่อนมี session ด้วย
+ * ซ้ำกับการซิงก์ขึ้น backend จริง (ดู syncOrWarn ด้านล่าง, PUT /api/me, PUT /api/me/allergens)
+ * ไม่ใช่แหล่งข้อมูลตัวจริงตัวเดียวอีกต่อไป (ตัดสินใจแล้วตาม docs/DECISION_user_allergens.md
+ * ทางเลือก B — เดิมไฟล์นี้เคยเขียนไว้ว่า "ทีมยังไม่ตกลง" ซึ่งไม่จริงแล้วตั้งแต่ J.7)
  *
- * ทำไมยังเก็บแค่ในเครื่อง:
- * ทีมยัง "ยังไม่ตกลง" ว่าหน้าตั้งค่าสารก่อภูมิแพ้จะเขียนลงตาราง user_allergens ยังไง
- * — จะให้ frontend เขียนตรงเข้า Supabase (ขัดกฎที่ว่าข้อมูลต้องผ่าน backend) หรือเพิ่ม API ใหม่
- * ดู `docs/PROJECT_STATE.md` หัวข้อ 4 — คนตัดสินคือ Sirawich
- *
- * ไฟล์นี้จึงทำหน้าที่แค่ "ไม่ให้ข้อมูลที่ผู้ใช้กรอกหายไปเฉยๆ" และเก็บสารก่อภูมิแพ้
- * เป็นชื่อไทยตาม CANONICAL_ALLERGENS ไว้แล้ว ตัดสินใจทางไหนก็ซิงก์ขึ้นเซิร์ฟเวอร์ได้ทันที
- * โดยไม่ต้องแปลงข้อมูลใหม่
+ * เก็บสารก่อภูมิแพ้เป็นชื่อไทยตาม CANONICAL_ALLERGENS ไว้แล้ว เพราะเป็นรูปแบบเดียวกับที่ต้องส่งขึ้น
+ * เซิร์ฟเวอร์พอดี ไม่ต้องแปลงข้อมูลใหม่ตอนซิงก์
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
@@ -19,6 +16,7 @@ import type { CanonicalAllergen } from "./allergens";
 import { useLanguage } from "./i18n";
 import type { TranslationKey } from "./i18n/translations";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
+import type { ProfileResponse } from "./types";
 
 const STORAGE_KEY = "scanalyze.profile.v1";
 
@@ -176,4 +174,42 @@ export async function syncOrWarn(t: (key: TranslationKey) => string, sync: () =>
       );
     });
   }
+}
+
+export type OnboardingDestination = "/health-goal" | "/about-you" | "/health-concerns" | "/home";
+
+/**
+ * ตัดสินใจว่า session ที่เพิ่งได้มา (login.tsx สำเร็จ หรือ _layout.tsx เจอ session ค้างตอน
+ * cold-start) ควรไปหน้าไหนต่อ — อ่านจาก GET /api/me (ProfileResponse) จริง แทนการสมมติว่า
+ * "มีบัญชีอยู่แล้ว = ทำ onboarding ครบแล้วเสมอ" (สมมติฐานเดิมที่ทั้งสองจอนี้ใช้มาตั้งแต่ PROMPT J.3
+ * — ตอนนั้น GET /api/me ยังไม่มีให้เช็คจริง) สมมติฐานเดิมทำให้ผู้ใช้ที่เริ่ม onboarding ไปครึ่งทาง
+ * แล้วแอปถูกปิด/สลับแท็บกลางคัน ไม่มีทางกลับเข้าไปทำต่อได้อีกเลย เพราะทั้ง login และ cold-start
+ * ส่งตรงไป /home ไม่ว่าอะไรก็ตาม (ดู PROMPT J.8)
+ *
+ * เกณฑ์การกลับเข้าไปทำต่อ ไม่ใช่การตรวจทีละฟิลด์ทุกตัวใน about-you เพราะทุกฟิลด์ที่นั่น (age/height/
+ * weight/activityLevel) เป็น optional และ Skip ได้โดยไม่ทิ้งร่องรอยอะไรเลย — ไม่มีทาง detect
+ * "เคยเห็นจอนี้แล้วแต่เลือกไม่ตอบ" ได้แม่นยำเหมือนกับ allergens (ที่มี allergens_confirmed_at
+ * เป็นสัญญาณตรงๆ) จึงใช้เกณฑ์นี้แทน:
+ *
+ * 1. profile === null (ยังไม่เคยเรียก PUT /api/me สำเร็จเลยสักครั้ง) → /health-goal จุดเริ่มต้นจริง
+ * 2. allergensConfirmedAt มีค่า → onboarding เสร็จสมบูรณ์แล้ว → /home ไม่ถามซ้ำอะไรทั้งนั้น
+ * 3. goal เป็น null (มีแถวแล้วแต่ยังไม่เคยเลือกเป้าหมายเลย) → /health-goal ยังไม่เคยทำขั้นแรกจริงๆ
+ * 4. มีข้อมูล about-you อย่างน้อย 1 ฟิลด์ → /health-concerns ข้าม health-goal/about-you เพราะ
+ *    น่าจะเคยเห็นทั้งสองจอแล้ว ไม่บังคับให้ตอบซ้ำสิ่งที่อาจตอบไปแล้ว (about-you ไม่ใช่ข้อมูลที่มี
+ *    อะไรอื่นในแอปพึ่งพาแบบเดียวกับ goal/allergens จึงไม่คุ้มที่จะเสี่ยงถามซ้ำ)
+ * 5. อื่นๆ (มี goal แล้ว แต่ about-you ทุกฟิลด์ยังว่างเปล่า) → /about-you ขั้นต่อไปที่ยังไม่เคยทำ
+ */
+export function resolveOnboardingDestination(profile: ProfileResponse | null): OnboardingDestination {
+  if (!profile) return "/health-goal";
+  if (profile.allergensConfirmedAt) return "/home";
+  if (!profile.goal) return "/health-goal";
+
+  const hasAboutYouData =
+    profile.age !== null ||
+    profile.heightCm !== null ||
+    profile.weightKg !== null ||
+    profile.targetWeightKg !== null ||
+    profile.activityLevel !== null;
+
+  return hasAboutYouData ? "/health-concerns" : "/about-you";
 }

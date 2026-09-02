@@ -11,10 +11,12 @@
  * become one outlined secondary at 52pt with the mark in a fixed 22pt slot."
  *
  * Auth is now wired to real Supabase Auth (see PROMPT J.2) — Log In calls
- * signInWithPassword and always lands on Home directly, never onboarding: an existing
- * account has presumably already onboarded, and there's no server-side way yet to check
- * whether a profile exists (that route doesn't exist until /api/me lands — known gap,
- * not silently guessed around).
+ * signInWithPassword, then asks GET /api/me (via resolveOnboardingDestination, PROMPT J.8)
+ * where this session should actually land: Home if onboarding is done, or back into
+ * whichever onboarding step is still unanswered otherwise. Before J.8 this always assumed
+ * "existing account = already onboarded" and went straight to Home unconditionally — a real
+ * gap once GET /api/me existed to check against, since a user who started onboarding and
+ * got interrupted (app closed, tab switched) had no way back in.
  *
  * The 3 provider buttons are NOT wired to real OAuth (needs native redirect-URI/Apple-
  * Google credential config, out of scope here) — per the "no dead buttons, no silent
@@ -34,8 +36,10 @@ import { CloseButton } from "@/components/CloseButton";
 import { ProviderButton } from "@/components/ProviderButton";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { getMyProfile } from "@/lib/api";
 import { authErrorMessage } from "@/lib/authErrors";
 import { useLanguage } from "@/lib/i18n";
+import { resolveOnboardingDestination } from "@/lib/profile";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { space } from "@/lib/theme/tokens";
@@ -65,7 +69,16 @@ export default function Login() {
         setError(authErrorMessage(t, signInError));
         return;
       }
-      router.replace("/home");
+
+      // เช็คไม่ได้ (เน็ตหลุดตอนนี้พอดี ฯลฯ) ก็ไปหน้า Home ตามพฤติกรรมเดิม ดีกว่าค้างอยู่ที่นี่หรือ
+      // เดาพาไปหน้า onboarding ผิดขั้นแบบไม่มีข้อมูลรองรับ — ผิดพลาดไปทาง "เหมือนเดิม" ปลอดภัยกว่า
+      let destination: ReturnType<typeof resolveOnboardingDestination> = "/home";
+      try {
+        destination = resolveOnboardingDestination(await getMyProfile());
+      } catch (err) {
+        console.warn("[login] เช็คสถานะ onboarding ไม่สำเร็จ ไปหน้า Home ตามปกติ", err);
+      }
+      router.replace(destination);
     } catch (err) {
       setError(authErrorMessage(t, err));
     } finally {

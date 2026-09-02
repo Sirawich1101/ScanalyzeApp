@@ -217,6 +217,10 @@ export interface ProfileResponse {
   goal: string | null;
   activityLevel: string | null;
   concerns: string[] | null;
+  /** null = ยังไม่เคยตอบคำถามสารก่อภูมิแพ้เลย (ต่างจาก allergens ว่างเพราะ "ตอบแล้วว่าไม่มี") —
+   * ใช้ใน lib/profile.ts's resolveOnboardingDestination() เพื่อรู้ว่า session นี้ทำ onboarding
+   * ค้างอยู่ตรงไหน ไม่ใช่แค่สัญญาณภายในของ resolveAllergenCheck ฝั่ง backend เท่านั้น */
+  allergensConfirmedAt: string | null;
 }
 
 /** ค่า error ที่ backend คืนได้ทั้งหมด */

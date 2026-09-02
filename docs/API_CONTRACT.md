@@ -196,19 +196,27 @@ Header (บังคับ): `Authorization: Bearer <access_token>`
   "targetWeightKg": 65,
   "goal": "lose_weight",
   "activityLevel": "moderate",
-  "concerns": ["reduce_upf"]
+  "concerns": ["reduce_upf"],
+  "allergensConfirmedAt": "2026-08-30T10:00:00.000Z"
 }
 ```
 ฟิลด์ไหนที่ผู้ใช้ยังไม่เคยกรอกจะเป็น `null` (ไม่ใช่หายไปจาก response)
+
+`allergensConfirmedAt` เป็น `null` หมายถึง **ยังไม่เคยตอบคำถามสารก่อภูมิแพ้เลย** (ต่างจาก
+`user_allergens` ว่างเพราะ "ตอบแล้วว่าไม่มี") เขียนเฉพาะจาก `PUT /api/me/allergens` (§6) —
+frontend's `resolveOnboardingDestination()` (`frontend/lib/profile.ts`) ใช้ค่านี้ตัดสินใจว่า
+session ที่ล็อกอินอยู่ควรกลับไปทำ onboarding ขั้นไหนต่อ ไม่ใช่แค่สัญญาณภายใน `resolveAllergenCheck`
+ฝั่ง backend เท่านั้น
 
 ### Response — ยังไม่เคยบันทึกโปรไฟล์เลย (404)
 ```json
 { "error": "profile_not_found", "message": "ยังไม่มีโปรไฟล์ผู้ใช้นี้" }
 ```
 > ⚠️ **สำคัญ**: `404` ที่นี่แปลว่า **"ผู้ใช้คนนี้ยังไม่เคยทำ onboarding"** ไม่ใช่ error ทั่วไป — นี่คือ
-> สัญญาณที่ตั้งใจไว้ให้ frontend ใช้แยก "ล็อกอินสำเร็จแต่โปรไฟล์ยังไม่มี" ออกจาก "โปรไฟล์มีอยู่แล้ว"
-> (login.tsx ตอนนี้สมมติว่าบัญชีที่มีอยู่ย่อมทำ onboarding แล้วเสมอ แล้วพาไป Home ตรงๆ —
-> endpoint นี้คือตัวที่จะทำให้เช็คจริงได้ในอนาคต ยังไม่ได้ต่อเข้ากับ login flow ในรอบนี้)
+> สัญญาณที่ frontend ใช้แยก "ล็อกอินสำเร็จแต่โปรไฟล์ยังไม่มี" ออกจาก "โปรไฟล์มีอยู่แล้ว" ทั้ง
+> `login.tsx` และ cold-start bootstrap (`app/_layout.tsx`) เรียก endpoint นี้แล้วส่งผลลัพธ์เข้า
+> `resolveOnboardingDestination()` เพื่อตัดสินว่าจะพา session ไปหน้าไหนต่อ (onboarding ขั้นที่ยัง
+> ไม่เสร็จ vs. Home) แทนที่จะสมมติว่ามีบัญชี = onboarding เสร็จแล้วเสมอเหมือนก่อนหน้านี้
 
 ### Error
 ```json
@@ -283,7 +291,8 @@ Header (บังคับ): `Authorization: Bearer <access_token>`
 **ผลข้างเคียง (สำคัญ):** เรียกสำเร็จ (200) ทุกครั้ง ไม่ว่า `allergens` จะว่างเปล่าหรือมีรายการจริง จะตั้ง
 `user_profiles.allergens_confirmed_at = now()` ด้วยเสมอ — เป็นสัญญาณ "ตอบคำถามข้อนี้แล้ว" ที่แยกจาก
 ค่าที่ตอบ ใช้โดย `resolveAllergenCheck` (ดูหัวข้อ "ทำไมต้องมี `allergens_confirmed_at`" ด้านบน) ไม่มี
-endpoint แยกให้อ่าน/ล้างค่านี้ตรงๆ — เป็น metadata ภายในของ allergen-check flow เท่านั้น
+endpoint แยกให้อ่าน/ล้างค่านี้ตรงๆ — อ่านได้ทางเดียวคือผ่าน `GET /api/me`'s `allergensConfirmedAt`
+(§3) ซึ่งใช้ทั้งภายใน `resolveAllergenCheck` และภายนอกโดย frontend's `resolveOnboardingDestination()`
 
 ### Error
 ```json
@@ -494,6 +503,7 @@ interface ProfileResponse {
   goal: Goal | null;
   activityLevel: string | null;
   concerns: string[] | null;
+  allergensConfirmedAt: string | null; // null = ยังไม่เคยตอบคำถามสารก่อภูมิแพ้เลย
 }
 
 interface AllergensResponse {

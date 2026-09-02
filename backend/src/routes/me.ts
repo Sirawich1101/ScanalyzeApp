@@ -27,6 +27,9 @@ function profileResponse(row: ProfileRow) {
     goal: row.goal,
     activityLevel: row.activity_level,
     concerns: row.concerns,
+    // null = ยังไม่เคยตอบคำถามสารก่อภูมิแพ้เลย — ใช้ตัดสินใจว่า session ที่ล็อกอินอยู่ควรกลับไป
+    // ทำ onboarding ขั้นไหนต่อ ไม่ใช่แค่ resolveAllergenCheck ภายในเท่านั้น (ดู J.8)
+    allergensConfirmedAt: row.allergens_confirmed_at,
   };
 }
 
