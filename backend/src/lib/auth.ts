@@ -134,8 +134,16 @@ export async function resolveAllergenCheck(
   // ทุกครั้งที่มีรายการจริงอยู่แล้ว ซึ่งเป็นเคสส่วนใหญ่
   let allergensConfirmedAt: string | null = null;
   if (userAllergens.length === 0) {
-    const profile = await getProfile(userId);
-    allergensConfirmedAt = profile?.allergens_confirmed_at ?? null;
+    try {
+      const profile = await getProfile(userId);
+      allergensConfirmedAt = profile?.allergens_confirmed_at ?? null;
+    } catch (err) {
+      // อ่าน user_profiles ไม่ได้ (เช่น migration 007 ยังไม่ถูกรัน คอลัมน์นี้ยังไม่มีจริง) ต้องไม่ทำให้
+      // POST /api/scan ทั้งเส้นพัง 500 เพราะจุดเสริมเรื่องสารก่อภูมิแพ้เพียงจุดเดียว — ตกไปทาง
+      // "ยังไม่เคยตอบคำถาม" (null) เป็นทิศทางที่ปลอดภัยกว่าเสมอ (ได้ no_allergen_profile ไม่ใช่
+      // checked ปลอมๆ) สอดคล้องกับหลักการเดิมทั้งไฟล์นี้: ไม่แน่ใจ = ห้ามบอกว่าปลอดภัย
+      console.error("[resolveAllergenCheck] อ่าน allergens_confirmed_at ไม่สำเร็จ", err);
+    }
   }
 
   return decideAllergenCheck(allergensInProduct, allergensVerified, userAllergens, allergensConfirmedAt);
