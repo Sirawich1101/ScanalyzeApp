@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { matchUserAllergens } from "../src/lib/auth";
+import { decideAllergenCheck, matchUserAllergens } from "../src/lib/auth";
 
 test("พบสารที่ผู้ใช้แพ้ในสินค้า", () => {
   assert.deepEqual(matchUserAllergens(["นม", "กลูเตน"], ["นม"]), ["นม"]);
@@ -45,4 +45,40 @@ test("เคสจริงที่เคยเป็นช่องโหว�
   const fromLabelPhoto = ["แป้งสาลี", "ไข่", "ถั่วเหลือง", "ซัลไฟต์"];
 
   assert.deepEqual(matchUserAllergens(fromLabelPhoto, ["ถั่วเหลือง"]), ["ถั่วเหลือง"]);
+});
+
+// ── decideAllergenCheck (ตารางตัดสินใจของ resolveAllergenCheck หลังดึงข้อมูลมาแล้ว) ──
+
+test("decideAllergenCheck: allergensVerified เป็น false ต้องได้ source_unreliable ไม่ว่ารายการผู้ใช้จะเป็นอะไร", () => {
+  assert.deepEqual(decideAllergenCheck(["นม"], false, [], null), {
+    status: "source_unreliable",
+    matches: null,
+  });
+  assert.deepEqual(decideAllergenCheck(["นม"], false, ["นม"], "2026-09-02T00:00:00.000Z"), {
+    status: "source_unreliable",
+    matches: null,
+  });
+});
+
+test("decideAllergenCheck: รายการว่าง และยังไม่เคยตอบคำถามเลย (allergensConfirmedAt เป็น null) ต้องได้ no_allergen_profile", () => {
+  assert.deepEqual(decideAllergenCheck(["นม"], true, [], null), {
+    status: "no_allergen_profile",
+    matches: null,
+  });
+});
+
+test("decideAllergenCheck: เคสจริงที่เพิ่งแก้ — รายการว่างแต่เคยตอบคำถามแล้วว่าไม่มี (allergensConfirmedAt มีค่า) ต้องได้ checked/[] ไม่ใช่ no_allergen_profile", () => {
+  // สินค้านม บาร์โค้ด 8859473101316 — ผู้ใช้ที่ตอบคำถามสารก่อภูมิแพ้อย่างซื่อสัตย์ว่า "ไม่มี" ต้องเห็น
+  // "ไม่พบสารก่อภูมิแพ้" (checked, matches: []) ไม่ใช่ "ยังไม่ได้ตั้งค่ารายการ" ทั้งที่ตอบไปแล้วจริง
+  assert.deepEqual(decideAllergenCheck(["นม"], true, [], "2026-09-02T00:00:00.000Z"), {
+    status: "checked",
+    matches: [],
+  });
+});
+
+test("decideAllergenCheck: มีรายการจริง ต้องได้ checked พร้อมผลจับคู่จริง โดยไม่สนใจ allergensConfirmedAt", () => {
+  assert.deepEqual(decideAllergenCheck(["นม", "กลูเตน"], true, ["นม"], null), {
+    status: "checked",
+    matches: ["นม"],
+  });
 });

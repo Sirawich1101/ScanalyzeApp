@@ -11,9 +11,10 @@
 004_products_off_catalog.sql  ⚠️ DROP ตาราง products (001) ทิ้ง แล้วสร้างใหม่เป็น OFF-catalog
 005_user_profiles.sql         โปรไฟล์ผู้ใช้ (แทน mock "Jules") + RLS แยกตามเจ้าของ
 006_meal_log_entries.sql      บันทึกการกินอาหาร + RLS แยกตามเจ้าของ
+007_user_profiles_allergens_confirmed.sql   เพิ่มคอลัมน์ allergens_confirmed_at ให้ user_profiles
 ```
 
-001-003 รันซ้ำได้ไม่พัง (ใช้ `if not exists` ไม่มี `drop table` เลย) — **004 ไม่เหมือนกัน**
+001-003, 005-007 รันซ้ำได้ไม่พัง (ใช้ `if not exists` ไม่มี `drop table` เลย) — **004 ไม่เหมือนกัน**
 ดูหัวข้อ "⚠️ 004 เปลี่ยนสถาปัตยกรรม products" ด้านล่างก่อนรัน
 
 > `../schema.sql` เป็นไฟล์เดิมที่ยังไม่เคยถูกรัน เก็บไว้อ้างอิงเฉยๆ

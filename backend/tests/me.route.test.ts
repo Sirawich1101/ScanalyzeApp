@@ -202,6 +202,7 @@ test("PUT /api/me/allergens: ส่งชื่อที่ไม่ใช่ ca
 test("PUT /api/me/allergens: รายการ canonical ล้วนๆ (มีชื่อซ้ำ) ต้อง dedupe แล้วแทนที่ทั้งชุด", async (t) => {
   t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
   const replaceSpy = t.mock.method(authLib, "replaceUserAllergens", async () => {});
+  t.mock.method(profileStore, "upsertProfile", async () => FAKE_PROFILE);
 
   await withServer(async (baseUrl) => {
     const res = await fetch(`${baseUrl}/api/me/allergens`, {
@@ -217,5 +218,45 @@ test("PUT /api/me/allergens: รายการ canonical ล้วนๆ (ม�
     const [userIdArg, namesArg] = replaceSpy.mock.calls[0].arguments as [string, string[]];
     assert.equal(userIdArg, "user-1");
     assert.deepEqual(namesArg, ["นม", "กลูเตน"], "ต้อง dedupe ก่อนส่งลง store");
+  });
+});
+
+test("PUT /api/me/allergens: สำเร็จแล้วต้องบันทึก allergens_confirmed_at เสมอ ไม่ว่าส่งรายการว่างหรือมีจริง", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(authLib, "replaceUserAllergens", async () => {});
+  const upsertSpy = t.mock.method(profileStore, "upsertProfile", async () => FAKE_PROFILE);
+
+  await withServer(async (baseUrl) => {
+    // ว่าง = "ตอบคำถามแล้ว ยืนยันว่าไม่มี" — ต้องยังบันทึกว่าตอบคำถามแล้วเหมือนกัน ไม่ใช่แค่ตอนมีรายการจริง
+    const res = await fetch(`${baseUrl}/api/me/allergens`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ allergens: [] }),
+    });
+
+    assert.equal(res.status, 200);
+    assert.equal(upsertSpy.mock.callCount(), 1);
+    const [userIdArg, patchArg] = upsertSpy.mock.calls[0].arguments as [string, Record<string, unknown>];
+    assert.equal(userIdArg, "user-1");
+    assert.ok(
+      typeof patchArg.allergens_confirmed_at === "string" && patchArg.allergens_confirmed_at.length > 0,
+      "ต้องส่ง allergens_confirmed_at เป็น timestamp จริง"
+    );
+  });
+});
+
+test("PUT /api/me/allergens: ชื่อผิดรูปแบบ (400) ต้องไม่บันทึก allergens_confirmed_at เลย", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  const upsertSpy = t.mock.method(profileStore, "upsertProfile", async () => FAKE_PROFILE);
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/me/allergens`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ allergens: ["Milk"] }),
+    });
+
+    assert.equal(res.status, 400);
+    assert.equal(upsertSpy.mock.callCount(), 0, "validate ไม่ผ่านต้องไม่ไปแตะ store เลย");
   });
 });

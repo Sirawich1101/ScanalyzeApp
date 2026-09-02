@@ -142,6 +142,10 @@ meRouter.put("/me/allergens", async (req, res) => {
   try {
     // PUT = แทนที่ทั้งชุด ไม่ใช่ merge
     await replaceUserAllergens(userId, unique);
+    // ต้องบันทึกว่า "ตอบคำถามข้อนี้แล้ว" แยกจากค่าที่ตอบ ไม่ว่า unique จะว่างหรือมีจริง — ไม่งั้นส่ง []
+    // (ยืนยันว่าไม่มีสารก่อภูมิแพ้เลยจริงๆ) จะแยกไม่ออกจาก "ยังไม่เคยถูกถามเลย" ที่ resolveAllergenCheck
+    // (lib/auth.ts) ต้องใช้แยกสองเคสนี้ — ดู migrations/007_user_profiles_allergens_confirmed.sql
+    await upsertProfile(userId, { allergens_confirmed_at: new Date().toISOString() });
     return res.status(200).json({ allergens: unique });
   } catch (err) {
     console.error("[me/allergens] บันทึกสารก่อภูมิแพ้ไม่สำเร็จ", err);

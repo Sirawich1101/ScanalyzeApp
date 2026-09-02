@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { diffAllergenLists } from "./allergens";
+import { getProfile } from "../services/profileStore";
 import { AllergenCheckStatus } from "../types";
 
 /**
@@ -80,17 +81,43 @@ export interface AllergenCheck {
 }
 
 /**
- * ตรวจว่าผู้ใช้แพ้อะไรในสินค้านี้บ้าง
+ * ตารางตัดสินใจของ resolveAllergenCheck — แยกเป็นฟังก์ชันล้วน (pure ไม่มี I/O) ต่างหาก เหมือน
+ * matchUserAllergens ด้านบน เพื่อทดสอบตรงๆ ได้ทุก branch โดยไม่ต้อง mock การเรียก Supabase — ตัว
+ * resolveAllergenCheck เองเรียก getUserIdFromRequest/getUserAllergens ที่อยู่ไฟล์เดียวกัน ซึ่ง mock
+ * ข้ามไม่ได้ (เป็นการเรียกตรงๆ ในไฟล์เดียวกัน ไม่ผ่าน module.exports เหมือนตอนถูกเรียกข้ามไฟล์)
  *
- * คืน matches เป็น [] เฉพาะกรณีที่ "ตรวจแล้วจริงๆ กับรายการที่ผู้ใช้ตั้งไว้จริง และไม่พบ" เท่านั้น
- * กรณีอื่น (ไม่ได้ล็อกอิน / ไม่เคยตั้งรายการสารก่อภูมิแพ้เลย / แหล่งข้อมูลไม่ระบุสารก่อภูมิแพ้) คืน
- * null เสมอ เพื่อไม่ให้ frontend เผลอแสดงว่าปลอดภัยทั้งที่ยังไม่เคยตรวจอะไรจริงจัง
+ * คืน matches เป็น [] ใน 2 กรณีเท่านั้น ทั้งคู่ถือเป็น "ตรวจแล้วจริง": (1) มีรายการสารก่อภูมิแพ้ตั้งไว้
+ * จริงแล้วไม่พบ หรือ (2) เคยตอบคำถามสารก่อภูมิแพ้แล้วและยืนยันว่าไม่มีสารก่อภูมิแพ้เลย (ดู 007's
+ * allergens_confirmed_at) กรณีอื่น (แหล่งข้อมูลไม่ระบุสารก่อภูมิแพ้ / ยังไม่เคยตอบคำถามสารก่อภูมิแพ้เลย)
+ * คืน null เสมอ เพื่อไม่ให้ frontend เผลอแสดงว่าปลอดภัยทั้งที่ยังไม่เคยตรวจอะไรจริงจัง
  *
  * ⚠️ เช็ค allergensVerified ก่อน userAllergens.length เสมอ ห้ามสลับลำดับ — สินค้าที่ข้อมูลไม่น่าเชื่อถือ
  * ต้องได้ "source_unreliable" (คำเตือนที่แรงกว่า "ยังไม่ได้ตั้งรายการ") ไม่ว่าผู้ใช้จะตั้งรายการไว้หรือไม่
  * ก็ตาม — ผู้ใช้ที่ไม่มีรายการสแกนสินค้าที่ข้อมูลก็ไม่น่าเชื่อถือด้วย ควรเห็นข้อความเรื่องข้อมูลสินค้า
  * ไม่ใช่เรื่องรายการของตัวเอง
  */
+export function decideAllergenCheck(
+  allergensInProduct: string[],
+  allergensVerified: boolean,
+  userAllergens: string[],
+  allergensConfirmedAt: string | null
+): AllergenCheck {
+  if (!allergensVerified) return { status: "source_unreliable", matches: null };
+
+  // ว่างเปล่าเกิดได้จาก 2 เหตุผลที่แยกกันไม่ได้จาก user_allergens อย่างเดียว: "ยังไม่เคยตอบคำถาม
+  // สารก่อภูมิแพ้เลย" กับ "ตอบคำถามแล้ว ยืนยันว่าไม่มีสารก่อภูมิแพ้จริงๆ" — สองเคสนี้ต้องได้ผลลัพธ์
+  // ต่างกัน (เคสแรกห้ามบอกว่าปลอดภัย เคสหลังคือ "ตรวจแล้วไม่พบ" ของจริง) allergensConfirmedAt (007)
+  // คือสัญญาณที่แยกสองเคสนี้ ไม่ใช่ userAllergens เอง — ดู migrations/007_user_profiles_allergens_confirmed.sql
+  // และ routes/me.ts's PUT /me/allergens ที่เป็นจุดเดียวที่ตั้งค่านี้
+  if (userAllergens.length === 0 && !allergensConfirmedAt) {
+    return { status: "no_allergen_profile", matches: null };
+  }
+
+  return { status: "checked", matches: matchUserAllergens(allergensInProduct, userAllergens) };
+}
+
+/** ตรวจว่าผู้ใช้แพ้อะไรในสินค้านี้บ้าง — ดึงข้อมูลที่ต้องใช้ (session, user_allergens, และ
+ * allergens_confirmed_at เฉพาะตอนจำเป็น) แล้วส่งต่อให้ decideAllergenCheck ตัดสินใจ */
 export async function resolveAllergenCheck(
   authHeader: string | undefined,
   allergensInProduct: string[],
@@ -102,10 +129,14 @@ export async function resolveAllergenCheck(
   if (!allergensVerified) return { status: "source_unreliable", matches: null };
 
   const userAllergens = await getUserAllergens(userId);
-  // ว่าง = ยังไม่เคยตั้งรายการเลย (onboarding ยังเขียนแค่ AsyncStorage ไม่เคยเขียนขึ้นตารางนี้จริง —
-  // ตอนนี้จึงเป็นผู้ใช้ทุกคน) เทียบสินค้ากับรายการว่างเปล่าได้ [] เสมอโดยไม่มีความหมายอะไรเลย ต้องแยก
-  // ออกจาก "checked" ก่อนจะเรียก matchUserAllergens — ดู AllergenCheckStatus's no_allergen_profile
-  if (userAllergens.length === 0) return { status: "no_allergen_profile", matches: null };
 
-  return { status: "checked", matches: matchUserAllergens(allergensInProduct, userAllergens) };
+  // เช็ค allergens_confirmed_at เฉพาะตอนจำเป็น (list ว่างเปล่า) — ไม่ต้องอ่าน user_profiles เพิ่ม
+  // ทุกครั้งที่มีรายการจริงอยู่แล้ว ซึ่งเป็นเคสส่วนใหญ่
+  let allergensConfirmedAt: string | null = null;
+  if (userAllergens.length === 0) {
+    const profile = await getProfile(userId);
+    allergensConfirmedAt = profile?.allergens_confirmed_at ?? null;
+  }
+
+  return decideAllergenCheck(allergensInProduct, allergensVerified, userAllergens, allergensConfirmedAt);
 }

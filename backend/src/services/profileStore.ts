@@ -9,9 +9,14 @@ export interface ProfileRow {
   goal: string | null;
   activity_level: string | null;
   concerns: string[] | null;
+  /** null = ยังไม่เคยตอบคำถามสารก่อภูมิแพ้เลย (ต่างจาก user_allergens ว่างเพราะ "ตอบแล้วว่าไม่มี")
+   * เขียนเฉพาะจาก PUT /api/me/allergens (ดู routes/me.ts) — ไม่ได้ส่งออกใน GET /api/me เพราะใช้แค่
+   * ภายใน resolveAllergenCheck (lib/auth.ts) ดู migrations/007_user_profiles_allergens_confirmed.sql */
+  allergens_confirmed_at: string | null;
 }
 
-const PROFILE_COLUMNS = "display_name, age, height_cm, weight_kg, target_weight_kg, goal, activity_level, concerns";
+const PROFILE_COLUMNS =
+  "display_name, age, height_cm, weight_kg, target_weight_kg, goal, activity_level, concerns, allergens_confirmed_at";
 
 /** คืน null ถ้าผู้ใช้ยังไม่เคยบันทึกโปรไฟล์เลย (ยังไม่ทำ onboarding) — ไม่ใช่ error */
 export async function getProfile(userId: string): Promise<ProfileRow | null> {
