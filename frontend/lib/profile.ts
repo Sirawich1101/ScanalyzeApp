@@ -89,6 +89,18 @@ export function useCurrentUser(): CurrentUser {
   return { email, displayName };
 }
 
+/**
+ * เรียกตอน sign out เท่านั้น — เคลียร์ cache ด้านบนกลับเป็น "ยังไม่เคย resolve" (undefined)
+ *
+ * ไม่งั้นสลับบัญชีบนเครื่องเดียวกันโดยไม่ force-quit แอป (เช่นทดสอบหลายบัญชี) จะยังเห็นอีเมล/ชื่อ
+ * ของบัญชีเก่าค้างอยู่ที่ Profile/Settings ทันทีหลังล็อกอินบัญชีใหม่ — useCurrentUser ข้ามการ fetch
+ * ใหม่ทุกครั้งที่ cachedEmail/cachedDisplayName ไม่ใช่ undefined โดยไม่รู้ว่า session เปลี่ยนไปแล้ว
+ */
+export function clearCurrentUserCache(): void {
+  cachedEmail = undefined;
+  cachedDisplayName = undefined;
+}
+
 /** ชื่อที่จะโชว์จริง + อักษรย่อสำหรับวงกลม avatar — ห่อ useCurrentUser ไว้เพราะ 3 จอ (07/15/16)
  * ต้องได้ผลลัพธ์เดียวกันเป๊ะ ไม่ใช่คำนวณ fallback เองแยกกันจนหน้าตาไม่ตรงกัน */
 export function useDisplayIdentity(): { name: string; initial: string; email: string | null } {

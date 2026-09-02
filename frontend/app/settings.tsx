@@ -22,7 +22,7 @@ import { ListRow } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { useLanguage, type Language } from "@/lib/i18n";
-import { useDisplayIdentity } from "@/lib/profile";
+import { clearCurrentUserCache, useDisplayIdentity } from "@/lib/profile";
 import { getSupabase } from "@/lib/supabase";
 import { useAppearance, type AppearanceMode } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
@@ -60,6 +60,11 @@ export default function Settings() {
     } catch (err) {
       console.warn("[settings] signOut ไม่สำเร็จ", err);
       Alert.alert(t("logOut"), err instanceof Error ? err.message : String(err));
+    } finally {
+      // เคลียร์ทั้งสองกรณี (สำเร็จหรือไม่) เพราะ router.replace("/login") ข้างล่างเกิดขึ้นเสมอไม่ว่า
+      // signOut จะสำเร็จหรือพัง — ปล่อย cache ค้างไว้จะเห็นอีเมล/ชื่อบัญชีเก่าที่ Profile/Settings
+      // ทันทีที่บัญชีถัดไปล็อกอินบนเครื่องเดียวกันโดยไม่ force-quit แอประหว่างนั้น
+      clearCurrentUserCache();
     }
     router.replace("/login");
   }
