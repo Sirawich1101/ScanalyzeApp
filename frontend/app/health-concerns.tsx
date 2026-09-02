@@ -21,11 +21,11 @@ import type { SFSymbol } from "expo-symbols";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AllergenChipGrid } from "@/components/AllergenChipGrid";
 import { Button } from "@/components/ui/Button";
-import { Chip } from "@/components/ui/Chip";
 import { ListRow, ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
-import { ALLERGEN_OPTIONS, fromCanonicalAllergens, toCanonicalAllergens } from "@/lib/allergens";
+import { fromCanonicalAllergens, toCanonicalAllergens } from "@/lib/allergens";
 import { getMyAllergens, putMyAllergens } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
@@ -42,18 +42,8 @@ const CONCERN_ROWS: { id: string; titleKey: TranslationKey; hintKey: Translation
   { id: "weight_calories", titleKey: "weightCalories", hintKey: "weightCaloriesHint", icon: "gauge", hue: "#3E7BD8" },
 ];
 
-// 2-per-row like Health Goal's grid, for the same reason: explicit rows give real cross-axis
-// stretch, so a chip that wraps to 2 lines (e.g. Shellfish's Thai label) still matches its
-// row-mate's height instead of leaving it visibly shorter.
-const ALLERGEN_ROWS = [
-  [ALLERGEN_OPTIONS[0], ALLERGEN_OPTIONS[1]],
-  [ALLERGEN_OPTIONS[2], ALLERGEN_OPTIONS[3]],
-  [ALLERGEN_OPTIONS[4], ALLERGEN_OPTIONS[5]],
-  [ALLERGEN_OPTIONS[6], ALLERGEN_OPTIONS[7]],
-];
-
 export default function HealthConcerns() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
   const router = useRouter();
@@ -168,28 +158,7 @@ export default function HealthConcerns() {
               leading={<ListRowIconTile icon="exclamationmark.triangle" hue={colors.warning} />}
             />
             <View style={{ height: 1, backgroundColor: colors.hairline, marginTop: 10, marginBottom: space.sm }} />
-            <Text style={[type("caption"), { color: colors.text3, marginBottom: space.xs }]}>
-              {t("commonAllergens")}
-            </Text>
-            {/* Explicit rows, not a flex-wrap grid — same reason as Health Goal's tiles: RN
-                doesn't equalize cross-axis size across wrapped lines, so a chip that wraps to
-                2 lines (Chip now allows that per typography rule 7) wouldn't stretch its
-                row-mate to match without a real row + flex:1. */}
-            <View style={{ gap: 6 }}>
-              {ALLERGEN_ROWS.map((row, i) => (
-                <View key={i} style={{ flexDirection: "row", gap: 6 }}>
-                  {row.map((option) => (
-                    <Chip
-                      key={option.id}
-                      style={{ flex: 1 }}
-                      label={language === "th" ? option.labelTh : option.labelEn}
-                      selected={selectedAllergens.includes(option.id)}
-                      onPress={() => toggleAllergen(option.id)}
-                    />
-                  ))}
-                </View>
-              ))}
-            </View>
+            <AllergenChipGrid selected={selectedAllergens} onToggle={toggleAllergen} />
           </View>
         </View>
       </ScrollView>

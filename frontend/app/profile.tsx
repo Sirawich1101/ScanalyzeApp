@@ -17,12 +17,22 @@
  * a Sheet. The onboarding screen is multi-select (`healthGoals: string[]`); this artboard
  * only ever shows one goal, so Change here is a single-select-and-close, an inferred
  * narrowing of the onboarding behaviour rather than something the prompt specified.
+ *
+ * "Your Allergens" (PROMPT J.8 item 2) follows the exact same row+Change+Sheet pattern as
+ * Your Goal, and reuses AllergenChipGrid — health-concerns.tsx's own onboarding picker,
+ * not a second copy of it — since the allergen list is the one piece of onboarding data
+ * that's actually safety-critical (resolveAllergenCheck compares against it directly) and
+ * onboarding only ever asks the question once. Unlike Your Goal's tap-and-close, this is a
+ * multi-select with its own explicit Save (mirrors health-concerns.tsx's Continue button),
+ * syncing through the same syncOrWarn()/PUT-api-me-allergens path so a failed save here is
+ * just as honest as a failed save during onboarding — never silent, never blocking.
  */
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AllergenChipGrid } from "@/components/AllergenChipGrid";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
@@ -30,10 +40,12 @@ import { ListRow, ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { UnitField } from "@/components/ui/UnitField";
+import { ALLERGEN_OPTIONS, fromCanonicalAllergens, toCanonicalAllergens } from "@/lib/allergens";
+import { getMyAllergens, putMyAllergens } from "@/lib/api";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
-import { loadProfile, saveProfile, useDisplayIdentity, type UserProfile } from "@/lib/profile";
+import { loadProfile, saveProfile, syncOrWarn, useDisplayIdentity, type UserProfile } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space, withAlpha } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -47,7 +59,7 @@ const GOAL_ROWS = [
 type MetricField = "age" | "height" | "currentWeight" | "targetWeight";
 
 export default function Profile() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
   const router = useRouter();
@@ -56,10 +68,35 @@ export default function Profile() {
   const [editingField, setEditingField] = useState<MetricField | null>(null);
   const [draft, setDraft] = useState("");
   const [goalSheetOpen, setGoalSheetOpen] = useState(false);
+  const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
+  // แยกจาก selectedAllergens.length === 0 — ก่อนโหลดเสร็จ selectedAllergens ก็เป็น [] เหมือนกัน
+  // แต่ความหมายคนละอย่าง ("ยังไม่รู้" ต่างจาก "รู้แล้วว่าไม่มี") ถ้าไม่แยกจะเห็น "ยังไม่มีรายการ"
+  // วาบหนึ่งก่อนสลับเป็นรายการจริงทุกครั้งที่เปิดหน้านี้ — เคสเดียวกับที่ allergens_confirmed_at
+  // ต้องแยกจาก user_allergens ว่าง (ดู PROMPT J.8 review)
+  const [allergensLoaded, setAllergensLoaded] = useState(false);
+  const [allergenSheetOpen, setAllergenSheetOpen] = useState(false);
+  const [allergenSyncing, setAllergenSyncing] = useState(false);
   const { name, initial, email } = useDisplayIdentity();
 
   useEffect(() => {
-    loadProfile().then(setProfile);
+    let cancelled = false;
+
+    // เดียวกับ health-concerns.tsx's prefill: รวม AsyncStorage (ในเครื่องนี้) กับเซิร์ฟเวอร์
+    // (บัญชีเดียวกัน อาจตั้งไว้จากเครื่องอื่น) เข้าด้วยกัน — ไม่ใช่แค่ในเครื่องอย่างเดียว เพราะกด
+    // Save ที่นี่จะ PUT /api/me/allergens แบบ full replace เหมือนกัน เครื่องที่เพิ่งติดตั้งใหม่
+    // (AsyncStorage ว่าง) ต้องไม่เขียนทับรายการจริงที่มีอยู่แล้วในบัญชีด้วยรายการว่างเงียบๆ
+    Promise.all([loadProfile(), getMyAllergens().catch(() => null)]).then(([p, serverAllergens]) => {
+      if (cancelled) return;
+      setProfile(p);
+      const localIds = p.allergenIds ?? [];
+      const serverIds = serverAllergens ? fromCanonicalAllergens(serverAllergens) : [];
+      setSelectedAllergens(Array.from(new Set([...localIds, ...serverIds])));
+      setAllergensLoaded(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function openEdit(field: MetricField, current: string | undefined) {
@@ -97,7 +134,33 @@ export default function Profile() {
     }
   }
 
+  function toggleAllergen(id: string) {
+    setSelectedAllergens((current) => (current.includes(id) ? current.filter((a) => a !== id) : [...current, id]));
+  }
+
+  async function saveAllergens() {
+    const canonical = toCanonicalAllergens(selectedAllergens);
+    try {
+      await saveProfile({ allergenIds: selectedAllergens, allergens: canonical });
+    } catch (err) {
+      console.warn("[profile] บันทึกสารก่อภูมิแพ้ไม่สำเร็จ (ในเครื่อง)", err);
+    }
+
+    setAllergenSyncing(true);
+    await syncOrWarn(t, async () => {
+      await putMyAllergens(canonical);
+    });
+    setAllergenSyncing(false);
+    setAllergenSheetOpen(false);
+  }
+
   const currentGoal = GOALS.find((g) => g.id === profile.healthGoals?.[0]);
+  const allergenSummary = selectedAllergens
+    .map((id) => {
+      const option = ALLERGEN_OPTIONS.find((o) => o.id === id);
+      return option ? (language === "th" ? option.labelTh : option.labelEn) : id;
+    })
+    .join(", ");
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
@@ -214,6 +277,39 @@ export default function Profile() {
         </View>
 
         <View
+          style={[
+            { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.surface1, borderRadius: radius.card, padding: 16, marginTop: space.sm },
+            elevation.E1.rn,
+          ]}
+        >
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 12,
+              backgroundColor: withAlpha(colors.warning, 0.14),
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name="exclamationmark.triangle" size={22} color={colors.warning} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[type("footnote"), { color: colors.text2 }]}>{t("yourAllergens")}</Text>
+            <Text style={[type("headline"), { color: colors.text1 }]} numberOfLines={1}>
+              {allergensLoaded ? allergenSummary || t("noAllergensSet") : "—"}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => setAllergenSheetOpen(true)}
+            style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 2, height: 32 }, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("change")}</Text>
+            <Icon name="chevron.right" size={15} color={colors.brandPrimary} />
+          </Pressable>
+        </View>
+
+        <View
           style={{
             backgroundColor: colors.surface1,
             borderRadius: radius.card,
@@ -276,6 +372,14 @@ export default function Profile() {
               ))}
             </View>
           ))}
+        </View>
+      </Sheet>
+
+      <Sheet visible={allergenSheetOpen} onDismiss={() => setAllergenSheetOpen(false)}>
+        <View style={{ gap: space.md }}>
+          <Text style={[type("headline"), { color: colors.text1 }]}>{t("yourAllergens")}</Text>
+          <AllergenChipGrid selected={selectedAllergens} onToggle={toggleAllergen} />
+          <Button title={t("saveChanges")} variant="primary" loading={allergenSyncing} onPress={saveAllergens} />
         </View>
       </Sheet>
     </SafeAreaView>
