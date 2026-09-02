@@ -162,10 +162,18 @@ export async function syncOrWarn(t: (key: TranslationKey) => string, sync: () =>
   } catch (err) {
     console.warn("[onboarding] ซิงก์ขึ้น backend ไม่สำเร็จ", err);
     await new Promise<void>((resolve) => {
-      Alert.alert(t("onboardingSyncFailedTitle"), t("onboardingSyncFailedBody"), [
-        { text: t("retry"), onPress: () => resolve(syncOrWarn(t, sync)) },
-        { text: t("continueAnyway"), style: "cancel", onPress: () => resolve() },
-      ]);
+      // onDismiss กัน promise ค้าง (ปุ่ม Continue โชว์ shimmer ค้างตลอดไปแล้วไปต่อไม่ได้เลย) กรณี
+      // alert ถูกปิดโดยไม่ได้กดปุ่มไหนเลย เช่น VoiceOver escape gesture บน iOS — Promise เองรับ
+      // resolve() ซ้ำได้อยู่แล้วโดยไม่มีผลข้างเคียง (ครั้งแรกชนะเสมอ) จึงไม่ต้องกัน race เอง
+      Alert.alert(
+        t("onboardingSyncFailedTitle"),
+        t("onboardingSyncFailedBody"),
+        [
+          { text: t("retry"), onPress: () => resolve(syncOrWarn(t, sync)) },
+          { text: t("continueAnyway"), style: "cancel", onPress: () => resolve() },
+        ],
+        { onDismiss: () => resolve() }
+      );
     });
   }
 }

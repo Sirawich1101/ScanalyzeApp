@@ -97,7 +97,7 @@ export const en = {
   // syncOrWarn) ข้อมูลยังอยู่ใน AsyncStorage เสมอไม่ว่าจะเลือกอะไร ข้อความจึงบอกตรงๆ ว่าไปต่อได้จริง
   onboardingSyncFailedTitle: "Couldn't save to your account",
   onboardingSyncFailedBody:
-    "Your answers are safe on this device, but we couldn't reach the server to save them to your account yet. Try again, or continue and we'll need you to redo this later.",
+    "Your answers are safe on this device, but they didn't reach your account. If you continue without retrying, they'll stay local-only.",
   continueAnyway: "Continue Anyway",
 
   // นำทาง (แถบล่าง + ปุ่มที่ใช้ร่วมกันหลายจอ)
@@ -406,7 +406,7 @@ export const th: Record<TranslationKey, string> = {
 
   onboardingSyncFailedTitle: "บันทึกขึ้นบัญชีไม่สำเร็จ",
   onboardingSyncFailedBody:
-    "คำตอบของคุณปลอดภัยอยู่ในเครื่องนี้แล้ว แต่เราต่อเซิร์ฟเวอร์เพื่อบันทึกขึ้นบัญชีไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือไปต่อแล้วค่อยทำรายการนี้ใหม่ทีหลัง",
+    "คำตอบของคุณปลอดภัยอยู่ในเครื่องนี้แล้ว แต่ยังไม่ถึงบัญชีของคุณ ถ้าเลือกไปต่อโดยไม่ลองใหม่ ข้อมูลนี้จะอยู่แค่ในเครื่องนี้เท่านั้น",
   continueAnyway: "ไปต่อเลย",
 
   navHome: "หน้าแรก",
