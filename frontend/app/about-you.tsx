@@ -25,12 +25,21 @@ import { ListRow } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { UnitField } from "@/components/ui/UnitField";
+import { putMyProfile, type ProfilePatch } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
-import { loadProfile, saveProfile } from "@/lib/profile";
+import { loadProfile, saveProfile, syncOrWarn } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
+
+/** ค่าว่าง/พิมพ์ไม่ครบไม่ควรส่งไปทับค่าจริงที่เคยมีอยู่ — PUT /api/me เป็น partial update
+ * (ฟิลด์ที่ไม่ส่งมาจะไม่ถูกแตะ) จึง "ไม่ส่ง" ดีกว่า "ส่ง NaN หรือ string ว่าง" เสมอ */
+function toFiniteNumber(value: string): number | undefined {
+  if (!value.trim()) return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
 
 const GENDERS: { id: string; labelKey: TranslationKey }[] = [
   { id: "female", labelKey: "genderFemale" },
@@ -93,6 +102,7 @@ export default function AboutYou() {
   const [activityLevel, setActivityLevel] = useState("");
   const [genderSheetOpen, setGenderSheetOpen] = useState(false);
   const [activitySheetOpen, setActivitySheetOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   function handleHeightUnitChange(next: string) {
     const nextUnit = next === "cm" ? "cm" : "ft_in";
@@ -129,19 +139,46 @@ export default function AboutYou() {
   }, []);
 
   async function handleContinue() {
+    const heightCmValue = heightUnit === "cm" ? height : ftInToCm(heightFt, heightIn);
+    const currentWeightKgValue = weightUnit === "kg" ? currentWeight : lbsToKg(currentWeight);
+    const targetWeightKgValue = weightUnit === "kg" ? targetWeight : lbsToKg(targetWeight);
+
     try {
       await saveProfile({
         age,
         gender,
-        heightCm: heightUnit === "cm" ? height : ftInToCm(heightFt, heightIn),
-        currentWeightKg: weightUnit === "kg" ? currentWeight : lbsToKg(currentWeight),
-        targetWeightKg: weightUnit === "kg" ? targetWeight : lbsToKg(targetWeight),
+        heightCm: heightCmValue,
+        currentWeightKg: currentWeightKgValue,
+        targetWeightKg: targetWeightKgValue,
         activityLevel,
       });
     } catch (err) {
       // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
       console.warn("[about-you] บันทึกข้อมูลไม่สำเร็จ", err);
     }
+
+    // gender ไม่ส่งไป backend เลย — user_profiles (migrations/005) ไม่มีคอลัมน์นี้ตั้งแต่แรก
+    // (เก็บได้แค่ใน AsyncStorage ตอนนี้) ต้องมีคนตัดสินใจเพิ่ม schema ถ้าจะให้ค่านี้ไปถึงเซิร์ฟเวอร์
+    // จริง — ไม่ใช่ scope ของงานนี้ (frontend เท่านั้น ห้ามแตะ backend/migrations)
+    const patch: ProfilePatch = {};
+    const ageNum = toFiniteNumber(age);
+    if (ageNum !== undefined) patch.age = ageNum;
+    const heightNum = toFiniteNumber(heightCmValue);
+    if (heightNum !== undefined) patch.heightCm = heightNum;
+    const weightNum = toFiniteNumber(currentWeightKgValue);
+    if (weightNum !== undefined) patch.weightKg = weightNum;
+    const targetNum = toFiniteNumber(targetWeightKgValue);
+    if (targetNum !== undefined) patch.targetWeightKg = targetNum;
+    if (activityLevel) patch.activityLevel = activityLevel;
+
+    if (Object.keys(patch).length > 0) {
+      setSyncing(true);
+      await syncOrWarn(t, async () => {
+        await putMyProfile(patch);
+      });
+      setSyncing(false);
+    }
+
     router.push("/health-concerns");
   }
 
@@ -238,7 +275,7 @@ export default function AboutYou() {
           backgroundColor: colors.canvas,
         }}
       >
-        <Button title={t("continue")} variant="primary" onPress={handleContinue} />
+        <Button title={t("continue")} variant="primary" loading={syncing} onPress={handleContinue} />
       </View>
 
       <Sheet visible={genderSheetOpen} onDismiss={() => setGenderSheetOpen(false)}>

@@ -20,9 +20,10 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
+import { putMyProfile } from "@/lib/api";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
-import { loadProfile, saveProfile } from "@/lib/profile";
+import { loadProfile, saveProfile, syncOrWarn } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -46,6 +47,7 @@ export default function HealthGoal() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<string[]>([]);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     loadProfile().then((profile) => {
@@ -64,6 +66,21 @@ export default function HealthGoal() {
       // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
       console.warn("[health-goal] บันทึกข้อมูลไม่สำเร็จ", err);
     }
+
+    // ⚠️ หน้านี้เลือกได้หลายเป้าหมาย (selected อาจมีมากกว่า 1) แต่ PUT /api/me เก็บ goal เดียว
+    // (CHECK constraint 1 ค่า — migrations/005_user_profiles.sql) จึงส่งได้แค่ตัวแรกที่เลือก
+    // (ลำดับตามที่แตะ ไม่ใช่ "ตัวหลัก") ตัวที่เหลือไม่ถูกส่งไปไหนเลย — เหมือนกับที่ profile.tsx's
+    // "Your Goal" ก็ใช้ healthGoals?.[0] เป็นตัวแทนอยู่แล้ว (โค้ดเดิม, บรรทัด ~100) แต่นี่คือข้อมูล
+    // สูญหายจริงฝั่งเซิร์ฟเวอร์ ไม่ใช่แค่ตอน render — ต้องมีคนตัดสินใจว่าจะเพิ่มคอลัมน์ array (แบบ
+    // concerns) หรือทำให้หน้านี้เลือกได้ทีละอันแทน ยังไม่ตัดสินใจในรอบนี้ (scope = frontend เท่านั้น)
+    if (selected.length > 0) {
+      setSyncing(true);
+      await syncOrWarn(t, async () => {
+        await putMyProfile({ goal: selected[0] });
+      });
+      setSyncing(false);
+    }
+
     router.push("/about-you");
   }
 
@@ -124,6 +141,7 @@ export default function HealthGoal() {
           title={selected.length > 0 ? `${t("continue")} (${selected.length})` : t("continue")}
           variant="primary"
           disabled={selected.length === 0}
+          loading={syncing}
           onPress={handleContinue}
         />
       </View>

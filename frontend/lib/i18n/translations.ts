@@ -93,6 +93,13 @@ export const en = {
   allergenAlertsHint: "Get warnings about specific allergens",
   commonAllergens: "Common Allergens",
 
+  // ซิงก์ onboarding ขึ้น backend ไม่สำเร็จ (04/05/06 ใช้ dialog เดียวกันหมด — ดู lib/profile.ts's
+  // syncOrWarn) ข้อมูลยังอยู่ใน AsyncStorage เสมอไม่ว่าจะเลือกอะไร ข้อความจึงบอกตรงๆ ว่าไปต่อได้จริง
+  onboardingSyncFailedTitle: "Couldn't save to your account",
+  onboardingSyncFailedBody:
+    "Your answers are safe on this device, but we couldn't reach the server to save them to your account yet. Try again, or continue and we'll need you to redo this later.",
+  continueAnyway: "Continue Anyway",
+
   // นำทาง (แถบล่าง + ปุ่มที่ใช้ร่วมกันหลายจอ)
   navHome: "Home",
   navOverview: "Overview",
@@ -396,6 +403,11 @@ export const th: Record<TranslationKey, string> = {
   allergenAlerts: "แจ้งเตือนสารก่อภูมิแพ้",
   allergenAlertsHint: "เตือนเมื่อพบสารที่คุณระบุ",
   commonAllergens: "สารก่อภูมิแพ้ที่พบบ่อย",
+
+  onboardingSyncFailedTitle: "บันทึกขึ้นบัญชีไม่สำเร็จ",
+  onboardingSyncFailedBody:
+    "คำตอบของคุณปลอดภัยอยู่ในเครื่องนี้แล้ว แต่เราต่อเซิร์ฟเวอร์เพื่อบันทึกขึ้นบัญชีไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือไปต่อแล้วค่อยทำรายการนี้ใหม่ทีหลัง",
+  continueAnyway: "ไปต่อเลย",
 
   navHome: "หน้าแรก",
   navOverview: "ภาพรวม",

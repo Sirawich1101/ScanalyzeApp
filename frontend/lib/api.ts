@@ -167,6 +167,88 @@ export async function getMyProfile(): Promise<ProfileResponse | null> {
 }
 
 /**
+ * `PUT /api/me` — partial update ของโปรไฟล์ (ดู docs/API_CONTRACT.md หัวข้อ 4)
+ *
+ * เรียกใช้ตอนมี session อยู่แล้วเสมอ (onboarding เรียกทันทีหลัง signUp() ที่ได้ session มา) —
+ * ไม่ล็อกอินจะได้ 401 ธรรมดา ปล่อยให้ throw ออกไปให้ผู้เรียกจัดการเป็น sync failure เหมือน error อื่น
+ *
+ * ⚠️ backend ไม่แปลงชนิดข้อมูลให้เลย (ดู me.ts) ส่ง field ตัวเลขต้องเป็น number จริง ไม่ใช่ string
+ * ว่างหรือ NaN — ผู้เรียกต้องกรองเองก่อนเรียกฟังก์ชันนี้ ไม่ใช่หน้าที่ของ helper ตัวนี้
+ */
+export interface ProfilePatch {
+  displayName?: string;
+  age?: number;
+  heightCm?: number;
+  weightKg?: number;
+  targetWeightKg?: number;
+  goal?: string;
+  activityLevel?: string;
+  concerns?: string[];
+}
+
+export async function putMyProfile(patch: ProfilePatch): Promise<ProfileResponse> {
+  const baseUrl = requireApiUrl();
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/me`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify(patch),
+    });
+  } catch (err) {
+    toNetworkError(err);
+  }
+
+  if (!response.ok) await readError(response);
+  return (await response.json()) as ProfileResponse;
+}
+
+/**
+ * `GET /api/me/allergens` — ดึงรายการสารก่อภูมิแพ้ปัจจุบันของผู้ใช้ (ดู docs/API_CONTRACT.md หัวข้อ 5)
+ *
+ * คืน null เฉพาะ "ไม่ล็อกอิน" (เหมือน getMyProfile) — ต่างจาก [] ที่แปลว่า "ล็อกอินแล้ว เช็คแล้ว
+ * ไม่มีรายการ" ผู้เรียก (health-concerns.tsx) ต้องแยกสองเคสนี้ออกจากกัน เพราะ [] คือค่าที่ต้องเอาไป
+ * ใช้จริง (พรีฟิลปุ่ม) ส่วน null คือ "ยังไม่รู้เลย"
+ */
+export async function getMyAllergens(): Promise<string[] | null> {
+  const baseUrl = requireApiUrl();
+  const headers = await authHeaders();
+  if (!headers.Authorization) return null;
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/me/allergens`, { headers });
+  } catch (err) {
+    toNetworkError(err);
+  }
+
+  if (!response.ok) await readError(response);
+  const body = (await response.json()) as { allergens: string[] };
+  return body.allergens;
+}
+
+/** `PUT /api/me/allergens` — full replace ไม่ใช่ merge (ดู docs/API_CONTRACT.md หัวข้อ 6) */
+export async function putMyAllergens(allergens: string[]): Promise<string[]> {
+  const baseUrl = requireApiUrl();
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/me/allergens`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify({ allergens }),
+    });
+  } catch (err) {
+    toNetworkError(err);
+  }
+
+  if (!response.ok) await readError(response);
+  const body = (await response.json()) as { allergens: string[] };
+  return body.allergens;
+}
+
+/**
  * `GET /api/meal-log` — บันทึกการกินของ "วันนี้ตามเวลาไทย" (backend เป็นคน default วันที่ให้เอง
  * ไม่ต้องคำนวณ Bangkok time ฝั่งนี้ซ้ำ) ต้องล็อกอินเสมอ (ต่างจาก getMyProfile ที่ยอมให้ไม่ล็อกอิน
  * แล้วคืน null) — ไม่ล็อกอินคือ 401 จริง ให้ throw ออกไปให้ผู้เรียกจัดการเป็น error state ตรงๆ

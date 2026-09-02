@@ -12,10 +12,12 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
+import { Alert } from "react-native";
 
 import { getMyProfile } from "./api";
 import type { CanonicalAllergen } from "./allergens";
 import { useLanguage } from "./i18n";
+import type { TranslationKey } from "./i18n/translations";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 
 const STORAGE_KEY = "scanalyze.profile.v1";
@@ -143,4 +145,27 @@ export async function saveProfile(patch: UserProfile): Promise<void> {
 
 export async function clearProfile(): Promise<void> {
   await AsyncStorage.removeItem(STORAGE_KEY);
+}
+
+/**
+ * เรียก sync ขึ้น backend ระหว่าง onboarding (04/05/06 เรียกตัวนี้ตัวเดียวกันหมด ไม่ใช่ทำ error
+ * UI แยกกันคนละแบบ) — ไม่สำเร็จก็ไม่ทำให้ค้างอยู่หน้า onboarding ตลอดไป (ต้อง "ไปต่อได้เสมอ")
+ * แต่ก็ห้ามเงียบเหมือนสำเร็จ (ตรงนี้คือรูปแบบบั๊กเดิมที่เกิดมาแล้ว 5 ครั้งในโปรเจกต์นี้ — ข้อมูลที่
+ * ไม่รู้ว่าบันทึกจริงหรือเปล่า ต้องไม่โชว์เหมือนบันทึกสำเร็จแล้ว)
+ *
+ * ข้อมูลอยู่ใน AsyncStorage อยู่แล้วเสมอไม่ว่า sync จะสำเร็จไหม (ผู้เรียก saveProfile() ไว้ก่อน
+ * เรียกตัวนี้เสมอ) ข้อความเตือนจึงบอกได้ตรงๆ ว่า "ปลอดภัยอยู่ในเครื่องนี้" โดยไม่โกหก
+ */
+export async function syncOrWarn(t: (key: TranslationKey) => string, sync: () => Promise<void>): Promise<void> {
+  try {
+    await sync();
+  } catch (err) {
+    console.warn("[onboarding] ซิงก์ขึ้น backend ไม่สำเร็จ", err);
+    await new Promise<void>((resolve) => {
+      Alert.alert(t("onboardingSyncFailedTitle"), t("onboardingSyncFailedBody"), [
+        { text: t("retry"), onPress: () => resolve(syncOrWarn(t, sync)) },
+        { text: t("continueAnyway"), style: "cancel", onPress: () => resolve() },
+      ]);
+    });
+  }
 }

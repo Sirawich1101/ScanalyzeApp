@@ -96,6 +96,16 @@ export function toCanonicalAllergens(selectedIds: string[]): CanonicalAllergen[]
 }
 
 /**
+ * ทิศทางกลับของ toCanonicalAllergens — ใช้ตอนต้องพรีฟิลปุ่มที่เคยเลือกไว้แล้วจากชื่อไทยที่ backend
+ * คืนมา (เช่น GET /api/me/allergens ตอนเปิดหน้า Health Concerns ซ้ำ) ไม่ให้ผู้ใช้เห็นปุ่มว่างเปล่า
+ * ทั้งที่มีรายการจริงอยู่แล้วฝั่งเซิร์ฟเวอร์
+ */
+export function fromCanonicalAllergens(names: string[]): string[] {
+  const nameSet = new Set(names);
+  return ALLERGEN_OPTIONS.filter((option) => option.canonical.some((c) => nameSet.has(c))).map((option) => option.id);
+}
+
+/**
  * ชื่ออังกฤษของสารก่อภูมิแพ้ทั้ง 14 ชนิด
  *
  * ใช้ตอนผู้ใช้เลือกภาษาอังกฤษแล้วต้องแสดงผลที่ backend คืนมา
