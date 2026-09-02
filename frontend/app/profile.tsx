@@ -29,7 +29,7 @@
  */
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AllergenChipGrid } from "@/components/AllergenChipGrid";
@@ -40,7 +40,7 @@ import { ListRow, ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { UnitField } from "@/components/ui/UnitField";
-import { ALLERGEN_OPTIONS, fromCanonicalAllergens, toCanonicalAllergens } from "@/lib/allergens";
+import { ALLERGEN_OPTIONS, fromCanonicalAllergens, migrateLegacyAllergenIds, toCanonicalAllergens } from "@/lib/allergens";
 import { getMyAllergens, putMyAllergens } from "@/lib/api";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
@@ -63,6 +63,7 @@ export default function Profile() {
   const { colors } = useAppearance();
   const type = useType();
   const router = useRouter();
+  const { height: windowHeight } = useWindowDimensions();
 
   const [profile, setProfile] = useState<UserProfile>({});
   const [editingField, setEditingField] = useState<MetricField | null>(null);
@@ -88,7 +89,7 @@ export default function Profile() {
     Promise.all([loadProfile(), getMyAllergens().catch(() => null)]).then(([p, serverAllergens]) => {
       if (cancelled) return;
       setProfile(p);
-      const localIds = p.allergenIds ?? [];
+      const localIds = migrateLegacyAllergenIds(p.allergenIds ?? []);
       const serverIds = serverAllergens ? fromCanonicalAllergens(serverAllergens) : [];
       setSelectedAllergens(Array.from(new Set([...localIds, ...serverIds])));
       setAllergensLoaded(true);
@@ -378,7 +379,16 @@ export default function Profile() {
       <Sheet visible={allergenSheetOpen} onDismiss={() => setAllergenSheetOpen(false)}>
         <View style={{ gap: space.md }}>
           <Text style={[type("headline"), { color: colors.text1 }]}>{t("yourAllergens")}</Text>
-          <AllergenChipGrid selected={selectedAllergens} onToggle={toggleAllergen} />
+          {/* 14 ชิป + search ตอนนี้สูงเกินจอเครื่องเล็กได้จริง (คำนวณคร่าวๆ ~450px ไม่รวม title/
+              ปุ่ม) ต่างจาก Sheet อื่นในแอปที่ยังไม่เคยสูงขนาดนี้มาก่อน — Sheet.tsx เองไม่มี
+              ScrollView/maxHeight ในตัว (เนื้อหาแค่ยืดขึ้นเกินขอบจอด้านบนแบบตัดไปเฉยๆ ไม่มีทาง
+              scroll ขึ้นไปดู) ห่อเฉพาะกริดด้วย ScrollView+maxHeight ที่นี่ที่เดียว แทนที่จะแก้ Sheet
+              กลางที่ใช้ร่วมกับหน้าจออื่นที่เนื้อหาสั้นอยู่แล้วและไม่มีปัญหานี้ — title/ปุ่ม Save ยังอยู่
+              นอก ScrollView เสมอเหมือน "sticky Continue" ของ health-concerns.tsx ดังนั้นแตะ Save
+              ได้เสมอไม่ว่ากริดจะยาวแค่ไหน */}
+          <ScrollView style={{ maxHeight: windowHeight * 0.55 }} keyboardShouldPersistTaps="handled">
+            <AllergenChipGrid selected={selectedAllergens} onToggle={toggleAllergen} />
+          </ScrollView>
           <Button title={t("saveChanges")} variant="primary" loading={allergenSyncing} onPress={saveAllergens} />
         </View>
       </Sheet>

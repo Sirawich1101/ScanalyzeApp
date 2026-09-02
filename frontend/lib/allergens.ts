@@ -38,9 +38,9 @@ export const CANONICAL_ALLERGENS = [
 export type CanonicalAllergen = (typeof CANONICAL_ALLERGENS)[number];
 
 /**
- * ตัวเลือกที่แสดงบนหน้าจอ
- * ปุ่ม 1 ปุ่มอาจครอบคลุมชื่อ canonical มากกว่า 1 ชื่อ (เช่น Shellfish = ทั้งกุ้ง/ปู และหอย)
- * จึงต้องเป็น array ไม่ใช่ string เดี่ยว
+ * ตัวเลือกที่แสดงบนหน้าจอ — ตั้งแต่ PROMPT J.9 เป็น mapping 1:1 กับ CANONICAL_ALLERGENS ทั้ง 14 ตัว
+ * (ไม่มีปุ่มไหนครอบคลุมมากกว่า 1 ชื่ออีกต่อไป หลังแยก Shellfish เป็น Crustaceans/Molluscs) —
+ * `canonical` ยังเป็น array ไว้เผื่ออนาคต ไม่ได้บังคับว่าต้องมีแค่ตัวเดียวเสมอไป
  */
 export interface AllergenOption {
   id: string;
@@ -61,16 +61,23 @@ export interface AllergenOption {
 /**
  * ตัวเลือกที่แสดงในหน้า "Health Concerns"
  *
- * 8 ตัวแรก (milk...soy) คือชิปที่เห็นในอาร์ตบอร์ด (HANDOFF screen 06 — "8 chips 2-up") —
- * AllergenChipGrid.tsx อ้างอิง index 0-7 ตรงๆ สำหรับกริดที่มองเห็น ไม่ใช่ทั้ง array นี้
+ * ครบทั้ง 14 ชนิดเป็นชิปทั้งหมดแล้ว (PROMPT J.9) — เดิม 8 ตัวแรก (milk...soy) ตรงกับชิปในอาร์ตบอร์ด
+ * (HANDOFF screen 06) ซึ่งพิสูจน์แล้วว่าคือ US FDA "Big 8" (ก่อนเพิ่มงาปี 2023) ไม่ใช่ EU-14 ที่
+ * OFF's taxonomy/backend ใช้จับคู่จริง — ปล่อยให้กริดที่เห็นค้างอยู่คนละมาตรฐานกับ vocabulary การ
+ * จับคู่จริงเป็นความไม่ตรงที่ควรปิด โดยเฉพาะแอปตลาดไทยที่งาเป็นสารก่อภูมิแพ้ที่พบได้จริง (ซัลไฟต์เอง
+ * ก็เจอบ่อยในสินค้าไทย — ดูเคสซอส Maggi ใน `docs/PROJECT_STATE.md`) — เดิมไม่มีชิปเลย ต้องเดาว่า
+ * search จะเจอถึงจะรู้ว่าเพิ่มได้ Search (searchAllergenOptions) ยังอยู่เหมือนเดิมสำหรับ typo/
+ * คำพ้อง/พิมพ์อังกฤษ ไม่ใช่ทางเข้าถึงเดียวของ 5 ตัวนี้อีกต่อไป
  *
- * 5 ตัวหลัง (sesame...lupin) ไม่มีชิปในอาร์ตบอร์ดเลย — งา/ซัลไฟต์/ขึ้นฉ่าย/มัสตาร์ด/ลูพิน เข้าถึงได้
- * ทาง "Search Allergens" เท่านั้น (searchAllergenOptions) ครบทั้ง 14 canonical allergen เมื่อรวมกับ
- * 8 ตัวแรก (shellfish ครอบคลุม 2 canonical พร้อมกัน จึงได้ 9 canonical จาก 8 ชิป + 5 = 14 พอดี)
- * เหตุผลที่ไม่ใส่เป็นชิปเพิ่ม: อาร์ตบอร์ดล็อกไว้ที่ 8 ชิปชัดเจน (ตรวจสอบจาก scanalyze-reskin.html
- * แล้วพบว่าตรงกับชุด 8 นี้เป๊ะๆ) ไม่ใช่ค่าที่สุ่มมา — ขยายกริดชิปเป็นเรื่องที่ต้องคุยแยกกับดีไซน์
- * (ซัลไฟต์เป็นตัวที่เจอบ่อยในสินค้าไทย — ดูเคสซอส Maggi ใน `docs/PROJECT_STATE.md` — แต่ก็ยังเข้าถึง
- * ผ่าน search ได้เหมือนกัน)
+ * Crustaceans/Molluscs แยกเป็น 2 ปุ่ม ไม่รวมเป็น "Shellfish" ปุ่มเดียวเหมือนก่อนหน้านี้ — ตัดสินใจ
+ * ตอนมีที่ว่างให้ทำ 1:1 กับ 14 canonical ได้แล้ว (PROMPT J.9 เลือกแยกไว้ชัดเจน ไม่ใช่ปล่อยผ่าน):
+ * (1) OFF/EU-14 เองก็แยกสองรายการนี้เป็นคนละ tag การรวมเป็นปุ่มเดียวเป็นผลจากยึด Big-8 pattern
+ * เท่านั้น ไม่ใช่ข้อเท็จจริงของ taxonomy (2) คนแพ้กุ้ง/ปู (crustacean) ไม่จำเป็นต้องแพ้หอย/หมึก
+ * (mollusc) ด้วย — คนละ class ทางชีวภาพ ปุ่มรวมบังคับให้เลือกทั้งคู่หรือไม่เลือกเลยทั้งที่อาจแพ้แค่
+ * อย่างเดียว ทำให้การ์ดแพ้อาหารเตือนเกินจริงถ้าเลือกปุ่มรวมเพื่อให้ครอบคลุมฝั่งที่แพ้จริง (3) แก้ปัญหา
+ * ที่เคยพบตอน merge (PROMPT J.8 review): fromCanonicalAllergens แปลง server data ที่มีแค่ "หอย"
+ * กลับมาเป็นปุ่ม shellfish แล้ว toCanonicalAllergens จะเติม "สัตว์น้ำเปลือกแข็ง (กุ้ง/ปู)" คืนเข้าไป
+ * ทั้งที่ผู้ใช้ไม่เคยเลือก — แยกปุ่มแล้วกลายเป็น mapping 1:1 ปัญหานี้หมดไปเอง ไม่ต้องแก้ที่ฟังก์ชัน
  */
 export const ALLERGEN_OPTIONS: AllergenOption[] = [
   {
@@ -101,20 +108,24 @@ export const ALLERGEN_OPTIONS: AllergenOption[] = [
     },
   },
   {
-    id: "shellfish",
-    labelEn: "Shellfish",
-    // เดิมเป็น "กุ้ง/ปู/หอย" (บอก mapping ตรงๆ) เปลี่ยนตาม thai-copy-glossary.md ที่ล็อกไว้แล้ว —
-    // ยังครอบคลุม canonical ทั้ง 2 ชนิดเหมือนเดิม แค่ป้ายที่เห็นเปลี่ยน ไม่ใช่ตัว matching
+    id: "crustaceans",
+    labelEn: "Crustaceans",
+    // ใช้ป้ายเดิมที่ thai-copy-glossary.md ล็อกไว้แล้วสำหรับ "Shellfish" ตรงๆ (ไม่ใช่ชื่อ canonical
+    // เต็ม "สัตว์น้ำเปลือกแข็ง (กุ้ง/ปู)" ที่ยาวกว่านี้ 40% — Chip.tsx จำกัด numberOfLines={2} ป้ายที่
+    // ยาวเกินจะถูกตัดด้วย "..." ไม่ใช่ขึ้นบรรทัดที่ 3) ป้ายนี้แม่นยำขึ้นด้วยหลังแยกปุ่ม เพราะเดิมครอบคลุม
+    // หอย/หมึกด้วยทั้งที่ไม่ใช่สัตว์ "มีเปลือกแข็ง" ตรงๆ ตอนนี้เหลือแค่กุ้ง/ปูที่ตรงความหมายจริง
     labelTh: "สัตว์น้ำมีเปลือกแข็ง",
-    // backend แยกเป็น 2 ชนิด ปุ่มเดียวจึงต้องครอบคลุมทั้งคู่ ไม่งั้น "หอย" จะหลุด
-    canonical: ["สัตว์น้ำเปลือกแข็ง (กุ้ง/ปู)", "หอย"],
-    // รวมคำพ้องจาก OFF ทั้ง crustaceans และ molluscs สองรายการ เพราะปุ่มเดียวครอบคลุมทั้งคู่
+    canonical: ["สัตว์น้ำเปลือกแข็ง (กุ้ง/ปู)"],
+    synonyms: { en: ["crustaceans", "crab", "lobster", "crayfish", "prawn", "shrimp"], th: ["ครัสเตเชียน", "ปู", "กั้ง", "กุ้ง", "กะปิ"] },
+  },
+  {
+    id: "molluscs",
+    labelEn: "Molluscs",
+    labelTh: "หอย",
+    canonical: ["หอย"],
     synonyms: {
-      en: [
-        "crustaceans", "crab", "lobster", "crayfish", "prawn", "shrimp",
-        "molluscs", "mollusc", "mollusks", "mollusk", "squid", "cuttlefish", "oysters", "oyster", "mussels", "mussel", "clams", "clam", "scallops", "scallop",
-      ],
-      th: ["ครัสเตเชียน", "ปู", "กั้ง", "กุ้ง", "กะปิ", "มอลลัสกา"],
+      en: ["molluscs", "mollusc", "mollusks", "mollusk", "squid", "cuttlefish", "oysters", "oyster", "mussels", "mussel", "clams", "clam", "scallops", "scallop"],
+      th: ["มอลลัสกา"],
     },
   },
   {
@@ -158,7 +169,6 @@ export const ALLERGEN_OPTIONS: AllergenOption[] = [
       th: [],
     },
   },
-  // ต่อจากนี้ไม่มีชิปในอาร์ตบอร์ด (ดูคอมเมนต์ด้านบนของ array) — เข้าถึงได้ทาง search เท่านั้น
   {
     id: "sesame",
     labelEn: "Sesame",
@@ -263,8 +273,8 @@ export function displayAllergen(name: string, language: "en" | "th"): string {
 /**
  * ค้นหา AllergenOption จากข้อความที่ผู้ใช้พิมพ์ (ไทยหรืออังกฤษ, คำพ้องรวมถึงชื่อ canonical เอง)
  *
- * 🔴 ตั้งใจค้นจาก ALLERGEN_OPTIONS ทั้ง array (ครบ 14 canonical ผ่าน 13 ตัวเลือก) ไม่ใช่แค่ 8 ตัวที่
- * มีชิป — นี่คือทางเดียวที่จะเพิ่ม งา/ซัลไฟต์/ขึ้นฉ่าย/มัสตาร์ด/ลูพินได้ (ดู PROMPT J.8 item 3)
+ * ตั้งแต่ทุกตัวมีชิปแล้ว (PROMPT J.9) search ไม่ใช่ทางเข้าถึงเดียวของตัวไหนอีกต่อไป — ประโยชน์หลักตอนนี้
+ * คือรองรับ typo/คำพ้อง/พิมพ์อังกฤษแล้วเจอโดยไม่ต้องไล่หาชิปทั้ง 14 ด้วยตา
  *
  * ไม่คืนผลลัพธ์ที่ "เกือบตรง" หรือเดาให้ — พิมพ์คำที่ไม่อยู่ใน canonical/คำพ้องของ OFF เลยจะได้ []
  * แปลว่าไม่มีทางเพิ่มรายการที่ตรวจสอบไม่ได้เข้าไปได้เลย (ตัดปัญหา honesty ตั้งแต่ต้นทาง แทนที่จะต้อง
@@ -290,4 +300,18 @@ export function searchAllergenOptions(query: string): AllergenOption[] {
     const bLabel = labelMatches(b) ? 0 : 1;
     return aLabel - bLabel;
   });
+}
+
+/**
+ * แปลง id เก่าที่เคยมีก่อนแยก Shellfish เป็น Crustaceans/Molluscs (PROMPT J.9) ให้เป็น id ปัจจุบัน
+ *
+ * 🔴 เครื่องที่เคยเลือก "Shellfish" ไว้ตั้งแต่ก่อนแยกปุ่มจะมี id เก่า "shellfish" ค้างอยู่ใน
+ * AsyncStorage's allergenIds — toCanonicalAllergens ไม่รู้จัก id นี้อีกต่อไปแล้ว จะกรองทิ้งเงียบๆ
+ * ถ้าไม่แปลงก่อนใช้: chip ทั้งสองจะโชว์ว่างเปล่าทั้งที่เคยเลือกไว้แล้ว (โดยเฉพาะตอนออฟไลน์ที่ดึงจาก
+ * เซิร์ฟเวอร์มา union กับ id เก่าไม่ได้ — health-concerns.tsx/profile.tsx's getMyAllergens().catch(()
+ * => null) จะเหลือแค่ local ids ล้วนๆ) และถ้ากด Continue/Save ตอนนั้นจะเขียนทับรายการจริงด้วยรายการที่
+ * แคบลง — เรียกจุดเดียวตรงที่อ่าน allergenIds จาก local profile ก่อนเอาไปใช้เป็น selectedAllergens
+ */
+export function migrateLegacyAllergenIds(ids: string[]): string[] {
+  return Array.from(new Set(ids.flatMap((id) => (id === "shellfish" ? ["crustaceans", "molluscs"] : [id]))));
 }

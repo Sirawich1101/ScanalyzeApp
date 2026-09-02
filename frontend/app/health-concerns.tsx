@@ -25,7 +25,7 @@ import { AllergenChipGrid } from "@/components/AllergenChipGrid";
 import { Button } from "@/components/ui/Button";
 import { ListRow, ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
-import { fromCanonicalAllergens, toCanonicalAllergens } from "@/lib/allergens";
+import { fromCanonicalAllergens, migrateLegacyAllergenIds, toCanonicalAllergens } from "@/lib/allergens";
 import { getMyAllergens, putMyAllergens } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
@@ -70,7 +70,7 @@ export default function HealthConcerns() {
       getMyAllergens().catch(() => null),
     ]).then(([profile, serverAllergens]) => {
       if (cancelled) return;
-      const localIds = profile.allergenIds ?? [];
+      const localIds = migrateLegacyAllergenIds(profile.allergenIds ?? []);
       const serverIds = serverAllergens ? fromCanonicalAllergens(serverAllergens) : [];
       setSelectedAllergens(Array.from(new Set([...localIds, ...serverIds])));
     });
