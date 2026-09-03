@@ -100,7 +100,9 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
     "trafficLight": "red",
     "allergensInProduct": ["กลูเตน", "นม"],
     "allergensVerified": true,
-    "source": "supabase"
+    "source": "supabase",
+    "brand": "Nestlé, เนสเล่",
+    "nutriscoreGrade": "a"
   },
   "allergenCheckStatus": "checked",
   "myAllergenMatches": ["กลูเตน"],
@@ -123,6 +125,7 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
 - `ingredientsEn` / `ingredientsTh` (string[]): รายการส่วนผสม แยกภาษาจริง แทนที่ `product.ingredients` (ฟิลด์เดิม ยุบเหลือภาษาเดียวเสมอ — ยังอยู่ใน `product` เพื่อความเข้ากันได้ย้อนหลัง แต่ไม่มีจอไหนอ่านโดยตรงแล้ว) เป็น `[]` เมื่อ Open Food Facts ไม่มีข้อความภาษานั้นเลย ไม่ใช่ `null` — 🔴 **แยกส่วนผสมโดย respect วงเล็บ** ไม่ใช่ `.split(",")` ตรงๆ — วัตถุดิบผสม เช่น `"ผลิตจากโปรตีนนมเข้มข้น 9.1%, นมผงเต็มมันเนย 5%"` เขียนอยู่ในวงเล็บเดียวกัน คั่นด้วยจุลภาคข้างในเอง `.split(",")` ตรงๆ จะตัดกลางวงเล็บ ได้ชิ้นส่วนที่วงเล็บไม่ครบคู่ (พบจริงบนอุปกรณ์ บาร์โค้ด `8859473101316`) ดู `splitIngredientsText()` ใน `backend/src/services/productLookup.ts` — ⚠️ `ingredients_text_th` ของ OFF บางแถวมีคำแปลอังกฤษปนอยู่ในเนื้อข้อความไทยเอง (พบจริงบาร์โค้ดเดียวกันนี้: `"ผลิตภัณฑ์นมปราศจากน้ำตาลแลคโตส (Lactose Free Milk Product)..."`) เป็นคุณภาพข้อมูลของ OFF เอง **ไม่ใช่** backend เอาสองฟิลด์มาต่อกัน — `ingredients_text_en` ของแถวเดียวกันนี้สะอาดเป็นอังกฤษล้วน ไม่มีปัญหานี้ ถ้าเจอปัญหานี้ในโหมดไทย ให้รู้ว่าเป็นข้อจำกัดของข้อมูลต้นทาง ไม่ต้องพยายามตัดข้อความทิ้งเอง (เสี่ยงทำส่วนผสมจริงหายไป)
 - `keyNotes` (string[]): **รหัส** (ตรงกับ `TranslationKey` ฝั่ง frontend, `frontend/lib/i18n/translations.ts`) ไม่ใช่ข้อความไทยสำเร็จรูปเหมือนเดิม — มาจากเกณฑ์ UK FSA front-of-pack ต่อ nutriments (`keyNoteHighFat` / `keyNoteHighSaturatedFat` / `keyNoteHighSugar` / `keyNoteHighSodium`) กับหมวด E-number ของ `additives_tags` (`keyNoteAdditiveColorant` / `keyNoteAdditivePreservative` / `keyNoteAdditiveAntioxidant` / `keyNoteAdditiveEmulsifier` / `keyNoteAdditiveAcidityRegulator` / `keyNoteAdditiveFlavorEnhancer` / `keyNoteAdditiveSweetenerOrGlaze`) — เป็นชุดคำศัพท์ปิดไม่กี่แบบ จึงให้ frontend แปลเองแบบเดียวกับข้อความ UI คงที่อื่นๆ แทนที่จะส่งข้อความสำเร็จรูปทีละภาษาแบบ `upfExplainer` ด้านบน (ซึ่งเป็นร้อยแก้วอิสระ แปลด้วยรหัสคงที่ไม่ได้)
 - `nutrimentsAvailable` (boolean): 🔴 **ต้องเช็คก่อนแปลความหมายของ `keyNotes: []`** — `keyNotes` ว่างได้จาก 2 สาเหตุที่ต่างกันสิ้นเชิง: "ตรวจแล้วจริงๆ ไม่พบอะไรน่ากังวล" (`nutrimentsAvailable: true`) กับ "สินค้านี้ไม่มีข้อมูล nutriments ให้ตรวจเลย" (`nutrimentsAvailable: false` — เกิดขึ้นจริงกับสินค้าบางชิ้นที่ OFF มี nova_group/nutriscore แต่ไม่มี nutriments ตัวเลข) ห้ามแสดง `keyNotes: []` เป็น "ไม่มีข้อควรระวัง" เมื่อ `nutrimentsAvailable` เป็น `false` — จะกลายเป็นการบอกว่าปลอดภัยทั้งที่ไม่เคยตรวจ (เคสจริงที่เจอกับสินค้าน้ำดื่ม Nestlé ระหว่างทดสอบบนอุปกรณ์จริง)
+- `product.brand` / `product.nutriscoreGrade` (ทั้งคู่ optional): มีอยู่ในการตอบจริงมาตั้งแต่แรก แต่ไม่เคยอยู่ใน `Product` interface ที่นี่อย่างเป็นทางการมาก่อน (K.6 เพิ่มเข้ามาเพราะ `GET /api/scan-history`, หัวข้อ 9, ใช้ `brand` ตัดสินใจว่าจะโชว์บรรทัดยี่ห้อแยกจากชื่อไหม — เหตุผลเดียวกับ `brand` ในหัวข้อ 7) `brand` เป็นค่าดิบ (คั่นด้วยจุลภาคถ้ามีหลายชื่อ เช่น `"Nestlé, เนสเล่"`) ไม่ตัดเหลือชื่อเดียว — เลือกใช้เองตอน render (`lib/productDisplay.ts`'s `pickBrandAlias`) เหตุผลเดียวกับที่ `upfExplainerEn/Th` แยกสองภาษาไว้ด้านบน — `undefined`/ไม่มีฟิลด์นี้เลย ≠ "ไม่มียี่ห้อจริง" อาจแค่แหล่งข้อมูลไม่ได้ให้มา
 
 ### Response — ไม่เจอสินค้า (200)
 ```json
@@ -438,6 +441,45 @@ Header (บังคับ): `Authorization: Bearer <access_token>`
 
 ---
 
+## 9. `GET /api/scan-history` — ประวัติการสแกนล่าสุด (สำหรับ Home's "recent scans")
+
+Header (บังคับ): `Authorization: Bearer <access_token>`
+
+`scan_history` (migration 003) มีมาตั้งแต่ก่อนหน้านี้แล้วแต่ไม่มี route ไหนอ่าน/เขียนเลยจนถึง K.6 —
+เขียนได้จาก `POST /api/scan` และ `POST /api/analyze-label` เท่านั้น (service_role, ไม่มี insert policy
+ให้ผู้ใช้เขียนเอง — กันยัดประวัติปลอม) เขียนเฉพาะตอนล็อกอินอยู่และ lookup สำเร็จจริงเท่านั้น
+(`found: true` ของ `/api/scan`, หรือมี `barcode` ของ `/api/analyze-label`) — เขียนล้มเหลว (เช่น
+migration ยังไม่ apply) ถูก log แล้วกลืนไว้ ไม่ทำให้ request หลักพังตาม (ผลสแกน/วิเคราะห์ต้องถึงผู้ใช้เสมอ)
+
+### Response (200)
+```json
+{
+  "scans": [
+    { "id": "a1b2...", "barcode": "8850188800010", "scannedAt": "2026-09-03T10:00:00.000Z", "name": "ชื่อสินค้า", "brand": "ยี่ห้อ, Brand", "novaGroup": 4 },
+    { "id": "c3d4...", "barcode": "8850124003829", "scannedAt": "2026-09-02T15:00:00.000Z", "name": "Nestlé", "brand": null, "novaGroup": 1 }
+  ]
+}
+```
+- คืนสูงสุด **2 แถว** (HANDOFF screen 07's "2 recent scan rows" — ค่าคงที่ตาม layout ไม่ใช่ query param)
+- **dedupe ตาม `barcode`**: สแกนสินค้าเดิมซ้ำๆ กันไม่ทำให้ list เต็มไปด้วยสินค้าเดียวกัน — เก็บครั้งล่าสุด
+  ของแต่ละบาร์โค้ดเท่านั้น `scan_history` เองยังเก็บทุกแถวแยกกันเหมือนเดิม การยุบนี้เกิดตอนสร้าง
+  response สำหรับ endpoint นี้เท่านั้น
+- `name` / `brand` / `novaGroup`: อ่านมาจาก snapshot ที่บันทึกไว้ตอนสแกน (`result` column) ไม่ใช่ join
+  สดกับ `products` — 🔴 **เก็บ snapshot โดยตั้งใจ** (ตามที่ 003 ระบุไว้แต่แรก: ข้อมูลสินค้าอาจเปลี่ยน
+  ภายหลัง แต่ประวัติควรบอกว่า "ตอนนั้นเห็นอะไร") `scan_history.barcode` ไม่มี FK ไป `products` เลย —
+  join สดจะไม่มีทาง fallback ที่สมเหตุสมผลถ้าแถวนั้นหายไปจาก `products`
+- `brand`: `null` เมื่อไม่มีข้อมูลยี่ห้อแยกเลย (แถวจาก `/api/analyze-label` ที่ไม่มี `product.brand` ให้
+  ใช้) — frontend ใช้ตัดสินใจว่าจะโชว์บรรทัดยี่ห้อแยกจาก `name` ไหม (เดียวกับ `isBrandDerivedName` ที่
+  `MealLogEntry.brand` ใช้อยู่แล้ว, หัวข้อ 7) — `name` เองผ่าน `fallbackName()` มาแล้วเสมอ จึงอาจเป็น
+  ยี่ห้อล้วนๆ อยู่แล้วสำหรับสินค้าที่ไม่มีชื่อ (เช่นน้ำดื่มที่มีแค่ยี่ห้อ)
+
+### Error
+```json
+{ "error": "unauthorized", "message": "กรุณาเข้าสู่ระบบก่อนใช้งาน" }
+```
+
+---
+
 ## TypeScript types (ก๊อปไปใช้ในฝั่ง frontend ได้เลย)
 
 ```ts
@@ -454,6 +496,8 @@ interface Product {
   allergensInProduct: string[];   // สารที่ "สินค้า" มี — ไม่ใช่สารที่ผู้ใช้แพ้
   allergensVerified: boolean;     // false = ว่างไม่ได้แปลว่าไม่มี
   source: "supabase" | "openfoodfacts" | "gemini";
+  brand?: string | null;          // ดิบ ไม่ตัดเหลือชื่อเดียว — ดูหัวข้อ 1
+  nutriscoreGrade?: string | null;
 }
 
 type AllergenCheckStatus = "checked" | "not_logged_in" | "no_allergen_profile" | "source_unreliable";
@@ -559,6 +603,19 @@ interface MealLogResponse {
     fiber: number | null;
     upfPercent: number | null; // % ของเอนทรีที่เป็น NOVA 4 — null ถ้าไม่มีเอนทรีเลย ไม่ใช่ 0% หรือ NaN
   };
+}
+
+interface ScanHistoryEntry {
+  id: string;
+  barcode: string;
+  scannedAt: string; // ISO 8601
+  name: string;       // จาก snapshot ตอนสแกน — ดูหัวข้อ 9
+  brand: string | null;
+  novaGroup: NovaGroup;
+}
+
+interface ScanHistoryResponse {
+  scans: ScanHistoryEntry[]; // สูงสุด 2 แถว, dedupe ตาม barcode แล้ว — ดูหัวข้อ 9
 }
 ```
 

@@ -2,11 +2,16 @@ import { Router } from "express";
 import multer from "multer";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { saveToSupabase } from "../services/productLookup";
-import { resolveAllergenCheck } from "../lib/auth";
+import { getUserIdFromRequest, resolveAllergenCheck } from "../lib/auth";
+import { recordScan } from "../services/scanHistoryStore";
 import { novaGroupToTrafficLight } from "../types";
 import { buildImagePrompt, parseGeminiResponse } from "../services/geminiPrompt";
 import { buildUpfExplainer, buildKeyNotes } from "../services/productExplainer";
 import { requireEnv } from "../config/env";
+
+// ชื่อเดียวกับที่ saveToSupabase() เขียนลง products.name_th จริงตอนไม่มีบาร์โค้ดให้ดูจากที่อื่น —
+// ใช้ค่าเดียวกันตรงนี้เพื่อให้ scan_history's snapshot สอดคล้องกับสิ่งที่ products table เก็บจริง
+const UNKNOWN_PRODUCT_NAME_TH = "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)";
 
 export const analyzeLabelRouter = Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -87,7 +92,7 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
     if (barcode) {
       await saveToSupabase({
         barcode,
-        name: "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)",
+        name: UNKNOWN_PRODUCT_NAME_TH,
         imageUrl: null,
         ingredients: response.ingredients,
         novaGroup: response.novaGroup,
@@ -96,6 +101,29 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
         allergensVerified: true,
         source: "gemini",
       });
+
+      // บันทึกประวัติการสแกน (K.6) เฉพาะตอนมี barcode เท่านั้น — scan_history.barcode เป็น not null
+      // (003) และ endpoint นี้ไม่บังคับให้ส่ง barcode มาด้วยเสมอไป (โหมด AI Meal Scan ถ่ายรูปมื้ออาหาร
+      // ทั่วไปที่ไม่มีบาร์โค้ดให้ระบุเลยก็เป็นไปได้จริง) ไม่มี barcode ก็ไม่มีอะไรให้ "จำไว้เพื่อดูซ้ำ"
+      // ในความหมายเดียวกับที่ /api/scan ทำอยู่ — ข้าม ไม่ใช่ error
+      //
+      // ⚠️ เหตุผลเดียวกับ scan.ts: try/catch ทั้งก้อนนี้ต้องไม่ทำให้ response หลักพัง ผลวิเคราะห์ต้อง
+      // ถึงผู้ใช้เสมอไม่ว่าการบันทึกประวัติจะสำเร็จหรือไม่
+      //
+      // product เก็บเป็น sub-object รูปแบบเดียวกับที่ /api/scan เก็บ (name/brand/novaGroup) ทั้งที่
+      // endpoint นี้เองไม่มี product object ในตัว response จริง — ให้ scanHistoryResponse.ts (ฝั่ง
+      // อ่าน) อ่านโครงสร้างเดียวกันได้ไม่ว่าแถวไหนมาจาก endpoint ไหน ไม่ต้องรู้จัก 2 รูปแบบแยกกัน
+      try {
+        const userId = await getUserIdFromRequest(req.headers.authorization);
+        if (userId) {
+          await recordScan(userId, barcode, {
+            ...response,
+            product: { name: UNKNOWN_PRODUCT_NAME_TH, brand: null, novaGroup: response.novaGroup },
+          });
+        }
+      } catch (historyErr) {
+        console.error("[analyze-label] บันทึกประวัติการสแกนไม่สำเร็จ (ไม่กระทบผลวิเคราะห์ที่ผู้ใช้เห็น)", historyErr);
+      }
     }
 
     return res.status(200).json(response);

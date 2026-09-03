@@ -8,6 +8,7 @@ import { scanRouter } from "./routes/scan";
 import { analyzeLabelRouter } from "./routes/analyzeLabel";
 import { meRouter } from "./routes/me";
 import { mealLogRouter } from "./routes/mealLog";
+import { scanHistoryRouter } from "./routes/scanHistory";
 import { serverPort } from "./config/env";
 
 const app = express();
@@ -19,6 +20,7 @@ app.use("/api", scanRouter);
 app.use("/api", analyzeLabelRouter);
 app.use("/api", meRouter);
 app.use("/api", mealLogRouter);
+app.use("/api", scanHistoryRouter);
 
 const port = serverPort();
 app.listen(port, () => console.log(`Scanalyze backend running on http://localhost:${port}`));
