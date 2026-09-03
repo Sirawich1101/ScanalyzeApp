@@ -22,10 +22,15 @@
  *     disabled input — can't be typed into, so nothing the user writes is ever silently
  *     discarded — rather than omitted outright, since the rest of the artboard's layout holds.
  *
- * Portions ≠ real serving size: nutriments are per-100g and there's no serving-weight column
- * anywhere in the schema (documented gap, API_CONTRACT.md §7) — the disclaimer under the
- * stepper says so in both languages rather than letting "1 portion" imply more precision than
- * the data actually has.
+ * Portions ≠ a fixed 100g reference anymore (that was true before docs/API_CONTRACT.md §8's
+ * package-size-aware computation shipped — see the "protein 33 on the bottle vs 9.7 in Meal
+ * Log" fix): the backend now computes per-package when it knows the product's real size
+ * (products.product_quantity), falling back to per-100g only when it doesn't. This screen has
+ * no way to know in advance which basis a given barcode will resolve to (it only carries
+ * barcode/name/brand as params, not product_quantity) — the disclaimer under the stepper stays
+ * generic on purpose ("calculated per package when known, otherwise per 100g") rather than
+ * guessing. The specific basis that actually got used is shown on the saved entry afterward
+ * (meal-log.tsx, via lib/nutritionBasis.ts), where the backend has already decided it.
  */
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -155,7 +160,7 @@ export default function AddToMealLog() {
       </Text>
       <Stepper value={portions} min={MIN_PORTIONS} max={MAX_PORTIONS} onChange={setPortions} unit={portionUnit} />
       <Text style={[type("caption"), { color: colors.text3, marginTop: space.xs }]}>
-        {t("portionSizeDisclaimer")}
+        {t("portionBasisExplainer")}
       </Text>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.lg }}>

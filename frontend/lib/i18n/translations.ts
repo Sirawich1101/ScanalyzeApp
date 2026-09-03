@@ -436,8 +436,13 @@ export const en = {
   portionSizeLabel: "Portion Size",
   portionSingular: "portion",
   portionsPlural: "portions",
-  portionSizeDisclaimer:
-    "1 portion = a 100g reference amount. Real serving sizes aren't available yet.",
+  // ป้ายกำกับฐานที่ติดไปกับตัวเลขจริงต่อเอนทรี (lib/nutritionBasis.ts's formatNutritionBasisLabel)
+  // แทนที่ portionSizeDisclaimer เดิม (retired — ดู thai-copy-glossary.md) ต่างจากตัวนั้นตรงที่บอก
+  // "ฐานที่ใช้จริง" ของแถวนี้โดยเฉพาะ ไม่ใช่คำเตือนกลางๆ ที่ใช้ร่วมกันทุกแถวเหมือนกันหมด
+  perPackageLabel: "per package",
+  per100gLabel: "per 100 g",
+  summaryMixedBasisNote: "Includes both per-package and per-100 g estimates.",
+  portionBasisExplainer: "Calculated per package when the size is known, otherwise per 100 g.",
   timeLabel: "Time",
   notesLabel: "Notes (optional)",
   mealLogNeedsBarcodeTitle: "Can't log this item yet",
@@ -793,9 +798,16 @@ export const th: Record<TranslationKey, string> = {
   mealTypeDinner: "เย็น",
   mealTypeSnack: "ของว่าง",
   portionSizeLabel: "ปริมาณ",
-  portionSingular: "หน่วยบริโภค",
-  portionsPlural: "หน่วยบริโภค",
-  portionSizeDisclaimer: "1 หน่วยบริโภค = ปริมาณอ้างอิง 100 กรัม ยังไม่มีข้อมูลขนาดหน่วยบริโภคจริง",
+  // เปลี่ยนจาก "หน่วยบริโภค" (retired — ดูด้านล่างของไฟล์นี้) เป็นคำกลางๆ แบบเดียวกับ "portion"
+  // ฝั่งอังกฤษ — "หน่วยบริโภค" อ้างว่าเป็นหน่วยบริโภคจริงตามฉลาก ทั้งที่ตัวเลขที่คำนวณได้อาจเป็นแค่
+  // ค่าอ้างอิง 100 กรัมก็ได้ (ไม่รู้ขนาดบรรจุภัณฑ์) ป้าย perPackageLabel/per100gLabel ด้านล่างเป็น
+  // ตัวบอกฐานจริงแทน คำนี้แค่นับจำนวนหน่วยเฉยๆ ไม่อ้างว่าหน่วยนั้นคือ "หนึ่งหน่วยบริโภค" จริง
+  portionSingular: "หน่วย",
+  portionsPlural: "หน่วย",
+  perPackageLabel: "ต่อบรรจุภัณฑ์",
+  per100gLabel: "ต่อ 100 ก.",
+  summaryMixedBasisNote: "รวมทั้งค่าประมาณต่อบรรจุภัณฑ์และต่อ 100 กรัม",
+  portionBasisExplainer: "คำนวณต่อบรรจุภัณฑ์เมื่อรู้ขนาดจริง หรือต่อ 100 กรัมเมื่อไม่รู้ขนาด",
   timeLabel: "เวลา",
   notesLabel: "บันทึกเพิ่มเติม (ไม่บังคับ)",
   mealLogNeedsBarcodeTitle: "ยังบันทึกรายการนี้ไม่ได้",

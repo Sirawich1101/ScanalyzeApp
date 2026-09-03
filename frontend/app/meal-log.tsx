@@ -52,6 +52,7 @@ import { TabBar } from "@/components/ui/TabBar";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { toNutriGrade } from "@/lib/nutriGrade";
+import { formatNutritionBasisLabel } from "@/lib/nutritionBasis";
 import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { radius, space } from "@/lib/theme/tokens";
@@ -275,6 +276,14 @@ function DailySummaryCard({ data, excludedCount }: { data: MealLogResponse; excl
           {t(excludedCount === 1 ? "summaryExcludesItemSingular" : "summaryExcludesItemPlural")}
         </Text>
       ) : null}
+      {/* ยอดรวมด้านบนถูกต้องเสมอไม่ว่า basis จะผสมกันไหม (แต่ละเอนทรีคูณด้วยฐานของตัวเองก่อนรวมแล้ว
+          ที่ backend) แต่ต้องบอกตรงๆ ว่าวันนี้มีทั้งสองฐานปนกัน ไม่ใช่ปล่อยให้ดูเหมือนยอดเดียวกันหมด
+          (ดู docs/API_CONTRACT.md §8's summary.basis) */}
+      {data.summary.basis === "mixed" ? (
+        <Text style={[type("caption"), { color: colors.text3, marginTop: space.sm }]}>
+          {t("summaryMixedBasisNote")}
+        </Text>
+      ) : null}
     </Card>
   );
 }
@@ -299,6 +308,9 @@ function MealLogEntryRow({ entry }: { entry: MealLogEntry }) {
   const nutriGrade = toNutriGrade(entry.nutriScore);
   const timeLabel = new Date(entry.time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const portionUnit = entry.portions === 1 ? t("portionSingular") : t("portionsPlural");
+  // ต้องติดไปกับตัวเลขของ "แถวนี้โดยเฉพาะ" เสมอ — แถวเก่า (ก่อน migration 009) กับแถวใหม่ในวัน
+  // เดียวกันมีฐานคนละอย่างกันได้จริง (ดู lib/nutritionBasis.ts, docs/API_CONTRACT.md §8)
+  const basisLabel = formatNutritionBasisLabel(entry, t, language);
   const anyNutrition = hasAnyNutrition(entry);
   // fallbackName() (backend) ตกไปใช้ brand ตรงๆ เป็น product name ตอนไม่มี name_th/name_en —
   // เลือก alias ที่ตรงภาษาปัจจุบันก่อน (entry.brand ที่ backend ส่งมาเป็นค่าดิบ ไม่ตัดทิ้งเหลือ
@@ -336,7 +348,7 @@ function MealLogEntryRow({ entry }: { entry: MealLogEntry }) {
         }
       />
       <Text style={[type("footnote"), { color: colors.text2, marginTop: space.xs }]}>
-        {timeLabel} · {entry.portions} {portionUnit}
+        {timeLabel} · {entry.portions} {portionUnit} · {basisLabel}
       </Text>
       {anyNutrition ? (
         <Text style={[type("footnote"), { color: colors.text1 }]}>

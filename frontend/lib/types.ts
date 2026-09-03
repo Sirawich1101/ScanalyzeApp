@@ -188,6 +188,17 @@ export interface MealLogEntry {
    * ต้องมีค่า "กินไปแล้ววันนี้" จริงถึงจะโชว์ progress ได้ ไม่ใช่ mock — คีย์ OFF ยืนยันจาก products
    * table จริงแล้วว่าเป็น "fiber_100g" (เหมือน cal/protein/carbs/fat ด้านบน) */
   fiber: number | null;
+  /**
+   * เพิ่มพร้อมแก้ "โปรตีน 33 บนขวดแต่ Meal Log บอก 9.7" (ดู docs/API_CONTRACT.md หัวข้อ 8) —
+   * "package" = รู้ขนาดบรรจุภัณฑ์จริงตอนบันทึก ตัวเลข cal/protein/carbs/fat/fiber ด้านบนคือค่าต่อ
+   * บรรจุภัณฑ์นั้น (basisQuantity/basisQuantityUnit บอกขนาด เช่น 340 + "ml") — "per_100g" = ไม่รู้
+   * ขนาด ตัวเลขเป็นค่าต่อ 100 กรัม/มล.ตรงๆ (พฤติกรรมเดิม, basisQuantity/Unit เป็น null เสมอ)
+   * ต้องอ่านค่านี้ "ต่อเอนทรี" ก่อนเลือกข้อความป้ายกำกับ ("ต่อบรรจุภัณฑ์ (340 มล.)" vs "ต่อ 100 ก.")
+   * — เอนทรีเก่ากับใหม่ในวันเดียวกันมีฐานคนละอย่างกันได้จริง (ดู MealLogResponse.summary.basis)
+   */
+  nutritionBasis: "per_100g" | "package";
+  basisQuantity: number | null;
+  basisQuantityUnit: string | null;
 }
 
 /** `GET /api/meal-log` — คัดลอกจาก docs/API_CONTRACT.md หัวข้อ 7 */
@@ -210,6 +221,11 @@ export interface MealLogResponse {
      * ทุกเอนทรีแม้บางเอนทรีจะไม่มีข้อมูลโภชนาการเลยก็ตาม (ต่างจาก cal/protein/carbs/fat ด้านบน)
      * null เมื่อไม่มีเอนทรีเลยในวันนั้น (0/0 หา % ไม่ได้จริง ไม่ใช่ 0% ที่วัดได้) */
     upfPercent: number | null;
+    /** "mixed" = วันนั้นมีทั้งเอนทรี per_100g และ package ปนกัน (เช่นเอนทรีเก่าก่อนแก้รอบนี้อยู่วัน
+     * เดียวกับเอนทรีใหม่) — ยอดรวมด้านบนถูกต้องเสมอไม่ว่าจะ mixed ไหม (แต่ละเอนทรีคูณด้วยฐานของ
+     * ตัวเองก่อนรวม) แต่ข้อความ disclaimer ใต้ยอดรวมต้องอ่านค่านี้ก่อนพูด ห้ามเลือกพูดฐานใดฐานหนึ่ง
+     * เฉยๆ ตอน mixed — null เมื่อไม่มีเอนทรีเลยในวันนั้น */
+    basis: "per_100g" | "package" | "mixed" | null;
   };
 }
 
