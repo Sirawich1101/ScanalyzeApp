@@ -126,7 +126,12 @@ export const en = {
 
   // หน้า Home (07)
   dailyTargets: "Daily Targets",
-  adjustGoals: "Adjust Goals",
+  // เดิม "Adjust Goals" (t("adjustGoals")) — ตอนแรกตัดสินใจเก็บไว้เพราะเถียงว่า "แตะเพื่อไปดู/ไป
+  // เปลี่ยนก็ยังจริงอยู่" (ดู PROMPT K.6's glossary call 8) แต่ผู้ใช้ตรวจแล้วเห็นว่ายังทำให้เข้าใจผิด
+  // อยู่ดี — จอปลายทางอ่านอย่างเดียวจริงๆ ไม่มีฟอร์มให้แก้เลย ป้ายที่บอกว่า "ปรับ" (Adjust) ข้างการ์ด
+  // ที่กดแล้วไปเจอแต่ตัวเลขอ่านอย่างเดียวจึงยังเป็นเท็จอยู่ ไม่ใช่แค่ต้องแม่นยำน้อยลง เปลี่ยนเป็นคำที่
+  // อธิบายสิ่งที่กดแล้วเกิดขึ้นจริง (ไปดูรายละเอียด ไม่ใช่ไปแก้)
+  dailyTargetsViewDetails: "View Details",
   calories: "Calories",
   protein: "Protein",
   carbs: "Carbs",
@@ -164,9 +169,11 @@ export const en = {
   // "Adjust Goals" + ปุ่ม Save Changes) จึงเป็นเท็จทั้งคู่ ไม่สร้างระบบ override ใหม่ (เหตุผลเดียวกับที่
   // ปฏิเสธ custom allergens ใน PROMPT J.8: ต้องมี migration ใหม่ + ต้องคง diff/carbs ให้บวกลงตัวเป๊ะ
   // กับ macro อื่นเสมอ ถ้า override แค่บางค่า — ทำครึ่งๆ กลางๆ ไม่คุ้มสำหรับแอปที่ต้องเอาไปสอบ) ทางแก้
-  // จริงของ "ปรับเป้าหมาย" คือไปเปลี่ยน goal/activityLevel ที่หน้าโปรไฟล์ ตัวเลขจะคำนวณใหม่เอง — ปุ่ม
-  // ลิงก์จาก Home ยังชื่อ "adjustGoals" เดิม (ยังจริงอยู่ในความหมายกว้างๆ — กดเข้ามาดู/ไปเปลี่ยนได้) แต่
-  // หัวเรื่องของหน้านี้เองเปลี่ยนเป็นชื่อที่ตรงกับสิ่งที่มันเป็นจริงตอนนี้
+  // จริงของ "ปรับเป้าหมาย" คือไปเปลี่ยน goal/activityLevel ที่หน้าโปรไฟล์ ตัวเลขจะคำนวณใหม่เอง — เดิม
+  // คิดว่าลิงก์จาก Home เก็บชื่อ "adjustGoals" ไว้ได้ (ให้เหตุผลว่ากดเข้ามาดู/ไปเปลี่ยนก็ยังจริงอยู่)
+  // แต่พบว่ายังทำให้เข้าใจผิดอยู่ดี (การ์ดข้างๆ ลิงก์เองก็ชื่อ "Daily Targets" คำว่า "ปรับ" จึงเป็นคำ
+  // เดียวในแถวที่สัญญาว่ามีฟอร์มแก้ไขทั้งที่ไม่มีแล้ว) เปลี่ยนลิงก์เป็น dailyTargetsViewDetails แทน —
+  // เป็นการใช้ adjustGoals key สุดท้ายจึงลบ key นั้นทิ้งไปเลยแทนที่จะปล่อยเป็น dead key
   adjustGoalsTitle: "Your Daily Targets",
   adjustGoalsSubtitle: "Calculated from your profile — change your goal or details in Profile to update these.",
 
@@ -516,7 +523,7 @@ export const th: Record<TranslationKey, string> = {
   saveChanges: "บันทึก",
 
   dailyTargets: "เป้าหมายรายวัน",
-  adjustGoals: "ปรับเป้าหมาย",
+  dailyTargetsViewDetails: "ดูรายละเอียด",
   calories: "พลังงาน",
   protein: "โปรตีน",
   carbs: "คาร์บ",

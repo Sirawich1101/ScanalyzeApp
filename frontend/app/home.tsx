@@ -134,7 +134,7 @@ export default function Home() {
           >
             <Text style={[type("headline"), { color: colors.text1 }]}>{t("dailyTargets")}</Text>
             <Pressable onPress={() => router.push("/adjust-goals")}>
-              <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("adjustGoals")}</Text>
+              <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("dailyTargetsViewDetails")}</Text>
             </Pressable>
           </View>
           {targetsStatus === "loading" ? (

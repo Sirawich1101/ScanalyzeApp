@@ -135,8 +135,8 @@ translation you or Claude Design writes. Apple in particular checks this at revi
 | portions | หน่วยบริโภค | อย. term for a serving |
 | Time · Notes (optional) | เวลา · บันทึกเพิ่มเติม (ไม่บังคับ) | |
 | Cancel · Save Changes | ยกเลิก · บันทึก | |
-| Adjust Goals (Home's link text — unchanged) | ปรับเป้าหมาย | |
 | Your Daily Targets (screen 08's own title, retired "Adjust Goals" as a title) | เป้าหมายรายวันของคุณ | see call 8 |
+| View Details (Home's link text to screen 08 — retired "Adjust Goals" here too) | ดูรายละเอียด | see call 8 |
 | Calculated from your profile — change your goal or details in Profile to update these. | คำนวณจากข้อมูลโปรไฟล์ของคุณ — เปลี่ยนเป้าหมายหรือข้อมูลส่วนตัวที่หน้าโปรไฟล์เพื่ออัปเดตตัวเลขนี้ | retired "Adjust your daily targets to better fit your needs" |
 | Daily Targets · Your Progress | เป้าหมายรายวัน · ความคืบหน้า | |
 | Recommended Foods | อาหารที่แนะนำ | |
@@ -183,9 +183,13 @@ translation you or Claude Design writes. Apple in particular checks this at revi
    longer performs; retired to "Your Daily Targets" / "เป้าหมายรายวันของคุณ". The subtitle
    ("Adjust your daily targets to better fit your needs") had the same problem and is replaced
    with a sentence that names where the real adjustment happens ("...change your goal or details
-   in Profile..."). Home's own link text keeps saying "Adjust Goals" — tapping it to go see your
-   targets and find out how to change them is still an accurate description of what the tap
-   does, so only the destination screen's self-description needed to change, not the link.
+   in Profile..."). First pass kept Home's own link text as "Adjust Goals," reasoning that tapping
+   it to go see/change your targets was still accurate — on review that argument didn't hold: the
+   card right next to the link is *also* titled "Daily Targets," so "Adjust" was the one word on
+   the row promising an editing action that no longer exists behind it, not merely an imprecise
+   description. Retired to "View Details" / "ดูรายละเอียด" (`dailyTargetsViewDetails`) — this was
+   the link's only remaining use of the `adjustGoals` key, so that key was removed rather than
+   left dead.
 
 ---
 
