@@ -205,16 +205,21 @@ export type OnboardingDestination = "/health-goal" | "/about-you" | "/health-con
  *
  * 1. profile === null (ยังไม่เคยเรียก PUT /api/me สำเร็จเลยสักครั้ง) → /health-goal จุดเริ่มต้นจริง
  * 2. allergensConfirmedAt มีค่า → onboarding เสร็จสมบูรณ์แล้ว → /home ไม่ถามซ้ำอะไรทั้งนั้น
- * 3. goal เป็น null (มีแถวแล้วแต่ยังไม่เคยเลือกเป้าหมายเลย) → /health-goal ยังไม่เคยทำขั้นแรกจริงๆ
- * 4. มีข้อมูล about-you อย่างน้อย 1 ฟิลด์ → /health-concerns ข้าม health-goal/about-you เพราะ
- *    น่าจะเคยเห็นทั้งสองจอแล้ว ไม่บังคับให้ตอบซ้ำสิ่งที่อาจตอบไปแล้ว (about-you ไม่ใช่ข้อมูลที่มี
- *    อะไรอื่นในแอปพึ่งพาแบบเดียวกับ goal/allergens จึงไม่คุ้มที่จะเสี่ยงถามซ้ำ)
+ * 3. มีข้อมูล about-you อย่างน้อย 1 ฟิลด์ → /health-concerns ไม่ว่า goal จะตั้งไว้หรือไม่ก็ตาม
+ *    (แก้ PROMPT K.6: เดิมเช็ค !goal ก่อนข้อนี้ ทำให้คนที่ Skip health-goal.tsx แต่กรอก about-you
+ *    จริงจัง — goal ยังเป็น null อยู่ — ถูกเด้งกลับไป /health-goal ซ้ำทุกครั้งที่ login ทั้งที่ไปถึง
+ *    about-you แล้วจริงๆ ต่างจาก allergens ที่มีสัญญาณ "ยืนยันแล้ว" ตรงๆ goal ไม่มีสัญญาณแบบนั้น
+ *    เลย — Skip ของมันไม่เคยเขียนอะไรเลยสักครั้ง (ไม่ใช่แค่ไม่ sync ขึ้น backend แต่ไม่เรียก
+ *    saveProfile() ด้วยซ้ำ) จึงต้องใช้หลักฐานที่มีจริง (ข้อมูล about-you) แทนการเช็ค goal ตรงๆ
+ *    ก่อนจะรู้ว่าควรเด้งกลับไปเริ่มจาก health-goal ไหม — "เปลี่ยนได้ทุกเมื่อ" ของ K.5 ควรหมายความ
+ *    ว่า goal ที่ไม่เคยตอบไม่บล็อกการไปต่อจริงๆ ไม่ใช่แค่บล็อกน้อยลง)
+ * 4. goal เป็น null และ about-you ก็ว่างเปล่าทุกฟิลด์ (ข้อ 3 ไม่ผ่าน) → /health-goal ยังไม่เคยทำ
+ *    อะไรเลยจริงๆ จุดเริ่มต้นที่ถูกต้อง
  * 5. อื่นๆ (มี goal แล้ว แต่ about-you ทุกฟิลด์ยังว่างเปล่า) → /about-you ขั้นต่อไปที่ยังไม่เคยทำ
  */
 export function resolveOnboardingDestination(profile: ProfileResponse | null): OnboardingDestination {
   if (!profile) return "/health-goal";
   if (profile.allergensConfirmedAt) return "/home";
-  if (!profile.goal) return "/health-goal";
 
   const hasAboutYouData =
     profile.age !== null ||
@@ -222,6 +227,8 @@ export function resolveOnboardingDestination(profile: ProfileResponse | null): O
     profile.weightKg !== null ||
     profile.targetWeightKg !== null ||
     profile.activityLevel !== null;
+  if (hasAboutYouData) return "/health-concerns";
 
-  return hasAboutYouData ? "/health-concerns" : "/about-you";
+  if (!profile.goal) return "/health-goal";
+  return "/about-you";
 }

@@ -25,9 +25,9 @@ import { ListRow } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { UnitField } from "@/components/ui/UnitField";
+import { ACTIVITY_LEVELS, GENDERS } from "@/lib/aboutYouOptions";
 import { putMyProfile, type ProfilePatch } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
-import type { TranslationKey } from "@/lib/i18n/translations";
 import { loadProfile, saveProfile, syncOrWarn } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
@@ -40,19 +40,6 @@ function toFiniteNumber(value: string): number | undefined {
   const n = Number(value);
   return Number.isFinite(n) ? n : undefined;
 }
-
-const GENDERS: { id: string; labelKey: TranslationKey }[] = [
-  { id: "female", labelKey: "genderFemale" },
-  { id: "male", labelKey: "genderMale" },
-  { id: "other", labelKey: "genderOther" },
-];
-
-const ACTIVITY_LEVELS: { id: string; labelKey: TranslationKey; hintKey: TranslationKey }[] = [
-  { id: "sedentary", labelKey: "activitySedentary", hintKey: "activitySedentaryHint" },
-  { id: "light", labelKey: "activityLight", hintKey: "activityLightHint" },
-  { id: "moderate", labelKey: "activityModerate", hintKey: "activityModerateHint" },
-  { id: "very", labelKey: "activityVery", hintKey: "activityVeryHint" },
-];
 
 // Profile persists metric only (heightCm/currentWeightKg/targetWeightKg — the field names
 // themselves are the backend contract). Unit switching only changes what's displayed; these

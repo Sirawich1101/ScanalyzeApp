@@ -40,8 +40,9 @@ import { ListRow, ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { UnitField } from "@/components/ui/UnitField";
+import { ACTIVITY_LEVELS, GENDERS } from "@/lib/aboutYouOptions";
 import { ALLERGEN_OPTIONS, fromCanonicalAllergens, migrateLegacyAllergenIds, toCanonicalAllergens } from "@/lib/allergens";
-import { getMyAllergens, putMyAllergens } from "@/lib/api";
+import { getMyAllergens, putMyProfile, putMyAllergens } from "@/lib/api";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
@@ -69,6 +70,8 @@ export default function Profile() {
   const [editingField, setEditingField] = useState<MetricField | null>(null);
   const [draft, setDraft] = useState("");
   const [goalSheetOpen, setGoalSheetOpen] = useState(false);
+  const [genderSheetOpen, setGenderSheetOpen] = useState(false);
+  const [activitySheetOpen, setActivitySheetOpen] = useState(false);
   const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
   // แยกจาก selectedAllergens.length === 0 — ก่อนโหลดเสร็จ selectedAllergens ก็เป็น [] เหมือนกัน
   // แต่ความหมายคนละอย่าง ("ยังไม่รู้" ต่างจาก "รู้แล้วว่าไม่มี") ถ้าไม่แยกจะเห็น "ยังไม่มีรายการ"
@@ -133,6 +136,38 @@ export default function Profile() {
     } catch (err) {
       console.warn("[profile] บันทึกเป้าหมายไม่สำเร็จ", err);
     }
+    // เดิม sync แค่ AsyncStorage (เหมือนของเดิมก่อน K.6) — goal ตอนนี้ป้อนเข้าสูตร Mifflin-St Jeor
+    // โดยตรง (ตัวปรับแคลอรี่ + สัดส่วนโปรตีนต่อกก. per-goal) เปลี่ยนที่นี่แล้วไม่ส่งขึ้น backend
+    // จะทำให้ Daily Targets ที่คำนวณจาก GET /api/me ไม่ขยับตามเลย ทั้งที่หน้าจอนี้บอกว่าเปลี่ยนแล้ว
+    await syncOrWarn(t, async () => {
+      await putMyProfile({ goal: id });
+    });
+  }
+
+  async function chooseGender(id: string) {
+    setProfile((prev) => ({ ...prev, gender: id }));
+    setGenderSheetOpen(false);
+    try {
+      await saveProfile({ gender: id });
+    } catch (err) {
+      console.warn("[profile] บันทึกเพศไม่สำเร็จ", err);
+    }
+    await syncOrWarn(t, async () => {
+      await putMyProfile({ gender: id });
+    });
+  }
+
+  async function chooseActivityLevel(id: string) {
+    setProfile((prev) => ({ ...prev, activityLevel: id }));
+    setActivitySheetOpen(false);
+    try {
+      await saveProfile({ activityLevel: id });
+    } catch (err) {
+      console.warn("[profile] บันทึกระดับกิจกรรมไม่สำเร็จ", err);
+    }
+    await syncOrWarn(t, async () => {
+      await putMyProfile({ activityLevel: id });
+    });
   }
 
   function toggleAllergen(id: string) {
@@ -156,6 +191,8 @@ export default function Profile() {
   }
 
   const currentGoal = GOALS.find((g) => g.id === profile.healthGoals?.[0]);
+  const currentGender = GENDERS.find((g) => g.id === profile.gender);
+  const currentActivity = ACTIVITY_LEVELS.find((a) => a.id === profile.activityLevel);
   const allergenSummary = selectedAllergens
     .map((id) => {
       const option = ALLERGEN_OPTIONS.find((o) => o.id === id);
@@ -310,6 +347,76 @@ export default function Profile() {
           </Pressable>
         </View>
 
+        {/* Gender + Activity Level (K.6) — เดิมสองฟิลด์นี้ตอบได้แค่ตอน onboarding (about-you.tsx)
+            เท่านั้น ไม่มีทางแก้ทีหลังจาก Profile เลย ทั้งที่เป็น 2 ใน 5 ฟิลด์ที่ Daily Targets
+            (nutritionTargets.ts) ต้องใช้ — ถ้าใครข้ามตอน onboarding ไว้ ข้อความ "กรอกเพิ่มที่
+            Profile" ที่จะโชว์บน 07/08/14 จะเป็นเท็จถ้าไม่มีจุดกรอกจริงตรงนี้ */}
+        <View
+          style={[
+            { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.surface1, borderRadius: radius.card, padding: 16, marginTop: space.sm },
+            elevation.E1.rn,
+          ]}
+        >
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 12,
+              backgroundColor: withAlpha(colors.text3, 0.14),
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name="person" size={22} color={colors.text3} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[type("footnote"), { color: colors.text2 }]}>{t("gender")}</Text>
+            <Text style={[type("headline"), { color: colors.text1 }]}>
+              {currentGender ? t(currentGender.labelKey) : "—"}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => setGenderSheetOpen(true)}
+            style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 2, height: 32 }, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("change")}</Text>
+            <Icon name="chevron.right" size={15} color={colors.brandPrimary} />
+          </Pressable>
+        </View>
+
+        <View
+          style={[
+            { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.surface1, borderRadius: radius.card, padding: 16, marginTop: space.sm },
+            elevation.E1.rn,
+          ]}
+        >
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 12,
+              backgroundColor: withAlpha(colors.text3, 0.14),
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name="bolt" size={22} color={colors.text3} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[type("footnote"), { color: colors.text2 }]}>{t("activityLevel")}</Text>
+            <Text style={[type("headline"), { color: colors.text1 }]}>
+              {currentActivity ? t(currentActivity.labelKey) : "—"}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => setActivitySheetOpen(true)}
+            style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 2, height: 32 }, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("change")}</Text>
+            <Icon name="chevron.right" size={15} color={colors.brandPrimary} />
+          </Pressable>
+        </View>
+
         <View
           style={{
             backgroundColor: colors.surface1,
@@ -399,7 +506,64 @@ export default function Profile() {
           <Button title={t("saveChanges")} variant="primary" loading={allergenSyncing} onPress={saveAllergens} />
         </View>
       </Sheet>
+
+      <Sheet visible={genderSheetOpen} onDismiss={() => setGenderSheetOpen(false)}>
+        <View style={{ gap: space.md }}>
+          <View>
+            <Text style={[type("headline"), { color: colors.text1 }]}>{t("gender")}</Text>
+            {/* เดียวกับ Sheet ของ about-you.tsx เป๊ะๆ — ต้องเห็นเหตุผลนี้ไม่ว่าจะตอบตอน onboarding
+                หรือมาแก้ทีหลังจาก Profile ก็ตาม (ดู PROMPT K.6) */}
+            <Text style={[type("footnote"), { color: colors.text2, marginTop: 2 }]}>{t("genderNutritionNote")}</Text>
+          </View>
+          {GENDERS.map((option) => (
+            <OptionRow
+              key={option.id}
+              label={t(option.labelKey)}
+              selected={profile.gender === option.id}
+              onPress={() => chooseGender(option.id)}
+            />
+          ))}
+        </View>
+      </Sheet>
+
+      <Sheet visible={activitySheetOpen} onDismiss={() => setActivitySheetOpen(false)}>
+        <View style={{ gap: space.md }}>
+          <Text style={[type("headline"), { color: colors.text1 }]}>{t("activityLevel")}</Text>
+          {ACTIVITY_LEVELS.map((option) => (
+            <OptionRow
+              key={option.id}
+              label={t(option.labelKey)}
+              hint={t(option.hintKey)}
+              selected={profile.activityLevel === option.id}
+              onPress={() => chooseActivityLevel(option.id)}
+            />
+          ))}
+        </View>
+      </Sheet>
     </SafeAreaView>
+  );
+}
+
+function OptionRow({
+  label,
+  hint,
+  selected,
+  onPress,
+}: {
+  label: string;
+  hint?: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useAppearance();
+
+  return (
+    <ListRow
+      title={label}
+      subtitle={hint}
+      onPress={onPress}
+      trailing={selected ? <Icon name="checkmark" size={18} color={colors.brandPrimary} /> : undefined}
+    />
   );
 }
 

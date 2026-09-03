@@ -66,6 +66,8 @@ const ANDROID_ICON: Partial<Record<SFSymbol, AndroidSymbol>> = {
   "sun.max": "light_mode", // Lunch
   clock: "schedule", // Material ไม่มีชื่อ "clock" ตรงๆ — schedule คือหน้าปัดนาฬิกาแบบเดียวกัน
   "checkmark.circle": "check_circle",
+  // เพิ่มตอนเติมแถว Gender ในจอ 16 Profile (K.6) — Material มีตัวตรง
+  person: "person",
 };
 
 export interface IconProps {
