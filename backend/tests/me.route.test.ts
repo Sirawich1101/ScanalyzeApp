@@ -41,6 +41,7 @@ const FAKE_PROFILE = {
   activity_level: "moderate",
   concerns: ["reduce_upf"],
   allergens_confirmed_at: "2026-09-02T00:00:00.000Z",
+  gender: "female",
 };
 
 test("GET /api/me: ไม่ได้ส่ง token มา ต้อง 401 ไม่ใช่ 500 หรือคืนข้อมูลใครก็ไม่รู้", async (t) => {
@@ -83,6 +84,7 @@ test("GET /api/me: มีโปรไฟล์อยู่แล้ว ต้อ
     assert.equal(body.goal, "lose_weight");
     assert.deepEqual(body.concerns, ["reduce_upf"]);
     assert.equal(body.allergensConfirmedAt, "2026-09-02T00:00:00.000Z");
+    assert.equal(body.gender, "female");
   });
 });
 
@@ -114,6 +116,42 @@ test("PUT /api/me: goal ไม่อยู่ใน 6 ค่าจริงจ�
     assert.equal(res.status, 400);
     assert.equal(body.error, "invalid_goal");
     assert.equal(upsertSpy.mock.callCount(), 0, "ไม่ควรยิงไปที่ store เลยถ้า validate ไม่ผ่าน");
+  });
+});
+
+test("PUT /api/me: gender ไม่อยู่ใน 3 ค่าจริงจาก about-you.tsx's GENDERS ต้อง 400 ไม่ใช่ปล่อยให้ Postgres CHECK พังดิบๆ", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  const upsertSpy = t.mock.method(profileStore, "upsertProfile", async () => FAKE_PROFILE);
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/me`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ gender: "unspecified" }),
+    });
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 400);
+    assert.equal(body.error, "invalid_gender");
+    assert.equal(upsertSpy.mock.callCount(), 0, "ไม่ควรยิงไปที่ store เลยถ้า validate ไม่ผ่าน");
+  });
+});
+
+test("PUT /api/me: gender เป็น 'other' ต้องผ่านเหมือนค่าอื่น — ไม่ใช่ error แค่สูตร Mifflin-St Jeor คำนวณให้ไม่ได้", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  const upsertSpy = t.mock.method(profileStore, "upsertProfile", async () => FAKE_PROFILE);
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/me`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ gender: "other" }),
+    });
+
+    assert.equal(res.status, 200);
+    assert.equal(upsertSpy.mock.callCount(), 1);
+    const [, patchArg] = upsertSpy.mock.calls[0].arguments as [string, Record<string, unknown>];
+    assert.equal(patchArg.gender, "other");
   });
 });
 

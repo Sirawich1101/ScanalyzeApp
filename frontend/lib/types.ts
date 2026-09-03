@@ -184,6 +184,10 @@ export interface MealLogEntry {
   protein: number | null;
   carbs: number | null;
   fat: number | null;
+  /** เพิ่มทีหลัง (K.6) — เดิม buildMealLogResponse ไม่รวมใยอาหารเลย ตอนนี้ Home's Fiber ProgressBar
+   * ต้องมีค่า "กินไปแล้ววันนี้" จริงถึงจะโชว์ progress ได้ ไม่ใช่ mock — คีย์ OFF ยืนยันจาก products
+   * table จริงแล้วว่าเป็น "fiber_100g" (เหมือน cal/protein/carbs/fat ด้านบน) */
+  fiber: number | null;
 }
 
 /** `GET /api/meal-log` — คัดลอกจาก docs/API_CONTRACT.md หัวข้อ 7 */
@@ -200,6 +204,8 @@ export interface MealLogResponse {
     protein: number | null;
     carbs: number | null;
     fat: number | null;
+    /** เดียวกับด้านบน — ดู MealLogEntry.fiber */
+    fiber: number | null;
     /** % ของเอนทรีที่เป็น NOVA 4 — นับจาก nova_group เสมอ ไม่ใช่จาก nutriments จึงนับได้ครบ
      * ทุกเอนทรีแม้บางเอนทรีจะไม่มีข้อมูลโภชนาการเลยก็ตาม (ต่างจาก cal/protein/carbs/fat ด้านบน)
      * null เมื่อไม่มีเอนทรีเลยในวันนั้น (0/0 หา % ไม่ได้จริง ไม่ใช่ 0% ที่วัดได้) */
@@ -221,6 +227,9 @@ export interface ProfileResponse {
    * ใช้ใน lib/profile.ts's resolveOnboardingDestination() เพื่อรู้ว่า session นี้ทำ onboarding
    * ค้างอยู่ตรงไหน ไม่ใช่แค่สัญญาณภายในของ resolveAllergenCheck ฝั่ง backend เท่านั้น */
   allergensConfirmedAt: string | null;
+  /** 'female' | 'male' | 'other' | null (ยังไม่เคยตอบ) — ใช้เป็นค่าคงที่ในสูตร Mifflin-St Jeor
+   * (lib/nutritionTargets.ts) เท่านั้น 'other' ไม่ใช่ error แต่สูตรไม่มีสัมประสิทธิ์รองรับค่านี้ */
+  gender: string | null;
 }
 
 /** ค่า error ที่ backend คืนได้ทั้งหมด */

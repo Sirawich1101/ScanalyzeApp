@@ -197,7 +197,8 @@ Header (บังคับ): `Authorization: Bearer <access_token>`
   "goal": "lose_weight",
   "activityLevel": "moderate",
   "concerns": ["reduce_upf"],
-  "allergensConfirmedAt": "2026-08-30T10:00:00.000Z"
+  "allergensConfirmedAt": "2026-08-30T10:00:00.000Z",
+  "gender": "female"
 }
 ```
 ฟิลด์ไหนที่ผู้ใช้ยังไม่เคยกรอกจะเป็น `null` (ไม่ใช่หายไปจาก response)
@@ -207,6 +208,12 @@ Header (บังคับ): `Authorization: Bearer <access_token>`
 frontend's `resolveOnboardingDestination()` (`frontend/lib/profile.ts`) ใช้ค่านี้ตัดสินใจว่า
 session ที่ล็อกอินอยู่ควรกลับไปทำ onboarding ขั้นไหนต่อ ไม่ใช่แค่สัญญาณภายใน `resolveAllergenCheck`
 ฝั่ง backend เท่านั้น
+
+`gender` เป็นหนึ่งใน `"female"` `"male"` `"other"` หรือ `null` (ยังไม่เคยตอบ) — ดู
+`migrations/008_user_profiles_gender.sql` เก็บไว้เพื่อใช้เป็นค่าคงที่ในสูตร Mifflin-St Jeor
+(`frontend/lib/nutritionTargets.ts`) เท่านั้น — `"other"` ไม่ใช่ error แต่สูตรตีพิมพ์ค่าคงที่ไว้แค่
+สำหรับ female/male เท่านั้น ผู้เรียกต้องเช็คค่านี้ก่อนคำนวณ ไม่ใช่เดาแทนด้วยการเฉลี่ยหรือเลือกค่าใด
+ค่าหนึ่งให้เงียบๆ
 
 ### Response — ยังไม่เคยบันทึกโปรไฟล์เลย (404)
 ```json
@@ -234,10 +241,13 @@ Header (บังคับ): `Authorization: Bearer <access_token>`
 ```json
 { "age": 29, "goal": "build_muscle" }
 ```
-ฟิลด์ที่รับได้ทั้งหมด: `displayName`, `age`, `heightCm`, `weightKg`, `targetWeightKg`, `goal`, `activityLevel`, `concerns` (string[])
+ฟิลด์ที่รับได้ทั้งหมด: `displayName`, `age`, `heightCm`, `weightKg`, `targetWeightKg`, `goal`, `activityLevel`, `concerns` (string[]), `gender`
 
 `goal` ต้องเป็นหนึ่งใน 6 ค่านี้เท่านั้น (ตรงกับ `frontend/lib/goals.ts` และ CHECK constraint ของ migration 005):
 `lose_weight` `build_muscle` `maintain_health` `improve_energy` `better_sleep` `disease_prevention`
+
+`gender` ต้องเป็นหนึ่งใน `female` `male` `other` เท่านั้น (ตรงกับ `frontend/app/about-you.tsx`'s
+`GENDERS` และ CHECK constraint ของ migration 008)
 
 ### Response (200)
 เหมือน `GET /api/me` เป๊ะๆ — คืนโปรไฟล์เต็มหลังบันทึก (insert ถ้ายังไม่มีแถว, update ถ้ามีแล้ว)
@@ -245,6 +255,9 @@ Header (บังคับ): `Authorization: Bearer <access_token>`
 ### Error
 ```json
 { "error": "invalid_goal", "message": "goal ต้องเป็นหนึ่งใน: lose_weight, build_muscle, ..." }
+```
+```json
+{ "error": "invalid_gender", "message": "gender ต้องเป็นหนึ่งใน: female, male, other" }
 ```
 ```json
 { "error": "empty_patch", "message": "ต้องส่งอย่างน้อย 1 ฟิลด์: displayName, age, ..." }
@@ -333,7 +346,8 @@ UTC) จะถูกนับเป็นวันถัดไปผิด
       "cal": 1078,
       "protein": 12.6,
       "carbs": 115,
-      "fat": 61.8
+      "fat": 61.8,
+      "fiber": 7.2
     }
   ],
   "summary": {
@@ -341,18 +355,22 @@ UTC) จะถูกนับเป็นวันถัดไปผิด
     "protein": 12.6,
     "carbs": 115,
     "fat": 61.8,
+    "fiber": 7.2,
     "upfPercent": 100
   }
 }
 ```
-- `cal`/`protein`/`carbs`/`fat` ต่อเอนทรี = ค่า nutriments **ต่อ 100 กรัม** ของสินค้า **คูณด้วย `portions` ตรงๆ**
+- `fiber` (เพิ่ม K.6) ทำงานเหมือน `cal`/`protein`/`carbs`/`fat` ทุกประการ (คีย์ OFF ยืนยันจาก
+  `products` table จริงแล้วว่าเป็น `fiber_100g`) — ใช้เป็น "กินไปแล้ววันนี้" จริงของ Home's Fiber
+  ProgressBar (`frontend/app/home.tsx`) แทนเลข mock เดิม
+- `cal`/`protein`/`carbs`/`fat`/`fiber` ต่อเอนทรี = ค่า nutriments **ต่อ 100 กรัม** ของสินค้า **คูณด้วย `portions` ตรงๆ**
   — ⚠️ **schema ปัจจุบันไม่มีฟิลด์ "น้ำหนักต่อหน่วยบริโภคเป็นกรัม" เลยทั้งใน `products` และ
   `meal_log_entries`** จึงตีความ "1 portion" ว่ากินสินค้านั้นเต็ม 100 กรัม เป็นการประมาณ ไม่ใช่ค่าจริง
   ที่วัดได้ — ต้องแก้ตอนที่มีข้อมูลปริมาณต่อหน่วยบริโภคจริง (มีเอกสารเป็น known gap ไว้แล้ว)
 - ถ้าสินค้าของเอนทรีนั้นไม่มี `nutriments` เลย (เช่นบันทึกจากรูปถ่ายที่ผ่าน Gemini) `cal`/`protein`/
-  `carbs`/`fat` ของเอนทรีนั้นเป็น **`null`** (ไม่ใช่ `0` — `0` แปลว่า "มีข้อมูลแล้วบังเอิญเป็นศูนย์")
+  `carbs`/`fat`/`fiber` ของเอนทรีนั้นเป็น **`null`** (ไม่ใช่ `0` — `0` แปลว่า "มีข้อมูลแล้วบังเอิญเป็นศูนย์")
   และ**ไม่ถูกนับเข้า `summary` เลย** ไม่ใช่นับเป็น 0 ที่จะทำให้ยอดรวมของวันดูต่ำกว่าความจริงแบบเงียบๆ
-- `summary.cal`/`protein`/`carbs`/`fat` เป็น `number | null` แต่ละตัวแยกกัน: **`null`** = ไม่มีเอนทรีไหน
+- `summary.cal`/`protein`/`carbs`/`fat`/`fiber` เป็น `number | null` แต่ละตัวแยกกัน: **`null`** = ไม่มีเอนทรีไหน
   เลยในวันนั้นที่มีค่านั้นจริง (ไม่มีเอนทรีเลย หรือมีแต่ทุกเอนทรีขาดค่านั้น — เอนทรีหนึ่งอาจมี `cal` แต่ไม่มี
   `protein` เพราะ nutriments ของ OFF มักไม่ครบทุกคีย์ จึงนับแยกทีละ macro) — ต่างจาก `0` ที่แปลว่า
   "รวมจากเอนทรีที่มีข้อมูลจริงแล้วได้ศูนย์" เหตุผลเดียวกับ null-vs-0 ระดับเอนทรีเดี่ยวด้านบน แค่ยกขึ้นมา
@@ -504,6 +522,7 @@ interface ProfileResponse {
   activityLevel: string | null;
   concerns: string[] | null;
   allergensConfirmedAt: string | null; // null = ยังไม่เคยตอบคำถามสารก่อภูมิแพ้เลย
+  gender: "female" | "male" | "other" | null;
 }
 
 interface AllergensResponse {
@@ -525,6 +544,7 @@ interface MealLogEntry {
   protein: number | null;
   carbs: number | null;
   fat: number | null;
+  fiber: number | null;
 }
 
 interface MealLogResponse {
@@ -536,6 +556,7 @@ interface MealLogResponse {
     protein: number | null;
     carbs: number | null;
     fat: number | null;
+    fiber: number | null;
     upfPercent: number | null; // % ของเอนทรีที่เป็น NOVA 4 — null ถ้าไม่มีเอนทรีเลย ไม่ใช่ 0% หรือ NaN
   };
 }

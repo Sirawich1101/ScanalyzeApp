@@ -35,6 +35,7 @@ test("buildMealLogResponse: ไม่มีเอนทรีเลย ต้อ
   assert.equal(result.summary.protein, null);
   assert.equal(result.summary.carbs, null);
   assert.equal(result.summary.fat, null);
+  assert.equal(result.summary.fiber, null);
   assert.equal(result.summary.upfPercent, null);
 });
 
@@ -53,7 +54,13 @@ test("buildMealLogResponse: คูณค่า nutriments ต่อ 100g ด้�
         quantity: null,
         nova_group: 3,
         nutriscore_grade: "c",
-        nutriments: { "energy-kcal_100g": 100, proteins_100g: 10, carbohydrates_100g: 20, fat_100g: 5 },
+        nutriments: {
+          "energy-kcal_100g": 100,
+          proteins_100g: 10,
+          carbohydrates_100g: 20,
+          fat_100g: 5,
+          fiber_100g: 3,
+        },
       },
     },
   ]);
@@ -62,7 +69,9 @@ test("buildMealLogResponse: คูณค่า nutriments ต่อ 100g ด้�
   assert.equal(result.entries[0].protein, 20);
   assert.equal(result.entries[0].carbs, 40);
   assert.equal(result.entries[0].fat, 10);
+  assert.equal(result.entries[0].fiber, 6);
   assert.equal(result.summary.cal, 200);
+  assert.equal(result.summary.fiber, 6);
   assert.equal(result.summary.upfPercent, 0); // NOVA 3 ไม่ใช่ 4
 });
 
@@ -95,6 +104,7 @@ test("buildMealLogResponse: ไม่มี nutriments (products เป็น nu
   ]);
 
   assert.equal(result.entries[0].cal, null);
+  assert.equal(result.entries[0].fiber, null);
   assert.equal(result.entries[1].product, null);
   assert.equal(result.entries[1].nova, null);
   // ไม่มีเอนทรีไหนมี nutriments เลยสักตัว (qualifying count เป็น 0) → null ไม่ใช่ 0 ที่แปลว่า

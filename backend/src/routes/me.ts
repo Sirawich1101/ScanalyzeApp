@@ -17,6 +17,10 @@ const VALID_GOALS = [
   "disease_prevention",
 ] as const;
 
+// ตรงกับ id ใน frontend/app/about-you.tsx's GENDERS และ CHECK constraint ของ
+// migrations/008_user_profiles_gender.sql แบบเป๊ะๆ — แก้ที่ไหนต้องแก้ให้ตรงกันทั้ง 3 ที่
+const VALID_GENDERS = ["female", "male", "other"] as const;
+
 function profileResponse(row: ProfileRow) {
   return {
     displayName: row.display_name,
@@ -27,6 +31,7 @@ function profileResponse(row: ProfileRow) {
     goal: row.goal,
     activityLevel: row.activity_level,
     concerns: row.concerns,
+    gender: row.gender,
     // null = ยังไม่เคยตอบคำถามสารก่อภูมิแพ้เลย — ใช้ตัดสินใจว่า session ที่ล็อกอินอยู่ควรกลับไป
     // ทำ onboarding ขั้นไหนต่อ ไม่ใช่แค่ resolveAllergenCheck ภายในเท่านั้น (ดู J.8)
     allergensConfirmedAt: row.allergens_confirmed_at,
@@ -70,6 +75,13 @@ meRouter.put("/me", async (req, res) => {
     });
   }
 
+  if (body.gender !== undefined && !VALID_GENDERS.includes(body.gender)) {
+    return res.status(400).json({
+      error: "invalid_gender",
+      message: `gender ต้องเป็นหนึ่งใน: ${VALID_GENDERS.join(", ")}`,
+    });
+  }
+
   // ส่งเฉพาะฟิลด์ที่ผู้ใช้ส่งมาจริง — ฟิลด์ที่ไม่ส่งต้องไม่ถูกเขียนทับด้วย null ตอน update
   const patch: Record<string, unknown> = {};
   if (body.displayName !== undefined) patch.display_name = body.displayName;
@@ -80,6 +92,7 @@ meRouter.put("/me", async (req, res) => {
   if (body.goal !== undefined) patch.goal = body.goal;
   if (body.activityLevel !== undefined) patch.activity_level = body.activityLevel;
   if (body.concerns !== undefined) patch.concerns = body.concerns;
+  if (body.gender !== undefined) patch.gender = body.gender;
 
   // ไม่มีฟิลด์ที่รู้จักเลย (body ว่าง หรือพิมพ์ผิด เช่นส่ง "display_name" แทน "displayName") —
   // ต้อง 400 ไม่ใช่ปล่อยให้ upsert เขียนแค่ { user_id } ผ่านไปเงียบๆ เพราะนั่นจะสร้างแถวโปรไฟล์เปล่า
@@ -88,7 +101,8 @@ meRouter.put("/me", async (req, res) => {
   if (Object.keys(patch).length === 0) {
     return res.status(400).json({
       error: "empty_patch",
-      message: "ต้องส่งอย่างน้อย 1 ฟิลด์: displayName, age, heightCm, weightKg, targetWeightKg, goal, activityLevel, concerns",
+      message:
+        "ต้องส่งอย่างน้อย 1 ฟิลด์: displayName, age, heightCm, weightKg, targetWeightKg, goal, activityLevel, concerns, gender",
     });
   }
 

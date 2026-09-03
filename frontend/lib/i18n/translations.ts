@@ -51,6 +51,8 @@ export const en = {
   genderFemale: "Female",
   genderMale: "Male",
   genderOther: "Other",
+  // เห็น ณ ตอนเลือกเลย ไม่ใช่ไปเจอทีหลังว่าทำไม Daily Targets ไม่ขึ้น (ดู PROMPT K.6)
+  genderNutritionNote: "Used to calculate your daily nutrition targets — the formula we use only supports female/male right now.",
   height: "Height",
   currentWeight: "Current Weight",
   targetWeight: "Target Weight",
@@ -383,6 +385,7 @@ export const th: Record<TranslationKey, string> = {
   genderFemale: "หญิง",
   genderMale: "ชาย",
   genderOther: "อื่นๆ",
+  genderNutritionNote: "ใช้คำนวณเป้าหมายโภชนาการรายวันของคุณ — ตอนนี้สูตรที่ใช้รองรับแค่หญิง/ชายเท่านั้น",
   height: "ส่วนสูง",
   currentWeight: "น้ำหนักปัจจุบัน",
   targetWeight: "น้ำหนักเป้าหมาย",

@@ -184,6 +184,7 @@ export interface ProfilePatch {
   goal?: string;
   activityLevel?: string;
   concerns?: string[];
+  gender?: string;
 }
 
 export async function putMyProfile(patch: ProfilePatch): Promise<ProfileResponse> {

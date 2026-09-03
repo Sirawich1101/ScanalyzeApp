@@ -9,6 +9,11 @@ export interface ProfileRow {
   goal: string | null;
   activity_level: string | null;
   concerns: string[] | null;
+  /** 'female' | 'male' | 'other' | null (ยังไม่เคยตอบ) — ดู migrations/008_user_profiles_gender.sql
+   * ใช้เป็นค่าคงที่ในสูตร Mifflin-St Jeor (frontend/lib/nutritionTargets.ts) เท่านั้น 'other' ไม่ใช่
+   * ค่าผิดพลาด แต่สูตรไม่มีสัมประสิทธิ์รองรับ — ฝั่ง frontend ต้องรู้ค่าจริง (ไม่ใช่แค่ true/false ว่า
+   * "คำนวณได้ไหม") ถึงจะเลือกข้อความอธิบายที่ตรงเหตุผลได้ (ต่างจาก "ยังไม่ตอบ" ที่ควรให้กรอกเพิ่ม) */
+  gender: string | null;
   /** null = ยังไม่เคยตอบคำถามสารก่อภูมิแพ้เลย (ต่างจาก user_allergens ว่างเพราะ "ตอบแล้วว่าไม่มี")
    * เขียนเฉพาะจาก PUT /api/me/allergens (ดู routes/me.ts) — ใช้ทั้งภายใน resolveAllergenCheck
    * (lib/auth.ts) และส่งออกใน GET /api/me (allergensConfirmedAt) ให้ frontend ตัดสินใจได้ว่าจะพา
@@ -18,7 +23,7 @@ export interface ProfileRow {
 }
 
 const PROFILE_COLUMNS =
-  "display_name, age, height_cm, weight_kg, target_weight_kg, goal, activity_level, concerns, allergens_confirmed_at";
+  "display_name, age, height_cm, weight_kg, target_weight_kg, goal, activity_level, concerns, allergens_confirmed_at, gender";
 
 /** คืน null ถ้าผู้ใช้ยังไม่เคยบันทึกโปรไฟล์เลย (ยังไม่ทำ onboarding) — ไม่ใช่ error */
 export async function getProfile(userId: string): Promise<ProfileRow | null> {

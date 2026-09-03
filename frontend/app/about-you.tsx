@@ -157,9 +157,9 @@ export default function AboutYou() {
       console.warn("[about-you] บันทึกข้อมูลไม่สำเร็จ", err);
     }
 
-    // gender ไม่ส่งไป backend เลย — user_profiles (migrations/005) ไม่มีคอลัมน์นี้ตั้งแต่แรก
-    // (เก็บได้แค่ใน AsyncStorage ตอนนี้) ต้องมีคนตัดสินใจเพิ่ม schema ถ้าจะให้ค่านี้ไปถึงเซิร์ฟเวอร์
-    // จริง — ไม่ใช่ scope ของงานนี้ (frontend เท่านั้น ห้ามแตะ backend/migrations)
+    // gender ตอนนี้ส่งขึ้น backend จริงแล้ว (migrations/008_user_profiles_gender.sql, K.6) — เดิม
+    // (J.6b) ตัดสินใจไม่ส่งเพราะไม่มีอะไรอ่านค่านี้ กลับคำตัดสินใจนั้นเพราะ Mifflin-St Jeor
+    // (lib/nutritionTargets.ts) ต้องใช้ค่านี้เป็นค่าคงที่ในสมการโดยตรง
     const patch: ProfilePatch = {};
     const ageNum = toFiniteNumber(age);
     if (ageNum !== undefined) patch.age = ageNum;
@@ -170,6 +170,7 @@ export default function AboutYou() {
     const targetNum = toFiniteNumber(targetWeightKgValue);
     if (targetNum !== undefined) patch.targetWeightKg = targetNum;
     if (activityLevel) patch.activityLevel = activityLevel;
+    if (gender) patch.gender = gender;
 
     if (Object.keys(patch).length > 0) {
       setSyncing(true);
@@ -279,6 +280,13 @@ export default function AboutYou() {
       </View>
 
       <Sheet visible={genderSheetOpen} onDismiss={() => setGenderSheetOpen(false)}>
+        {/* บอกตรงๆ ตอนเลือกเลย ไม่ใช่ให้ไปเจอเองสามจอถัดไปว่าทำไม Daily Targets ไม่ขึ้น — เดียวกับ
+            หลักการที่ใช้กับ health-goal.tsx's "เปลี่ยนได้ทุกเมื่อ" (PROMPT K.5): ต้องเห็น ณ ตอน
+            ตัดสินใจ ไม่ใช่ discoverable ทีหลัง (ดู PROMPT K.6 — สูตร Mifflin-St Jeor มีค่าคงที่แค่
+            สำหรับ female/male เท่านั้น) */}
+        <Text style={[type("footnote"), { color: colors.text2, marginBottom: space.sm }]}>
+          {t("genderNutritionNote")}
+        </Text>
         {GENDERS.map((option) => (
           <OptionRow
             key={option.id}

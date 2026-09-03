@@ -57,6 +57,10 @@ export interface MealLogEntryResponse {
   protein: number | null;
   carbs: number | null;
   fat: number | null;
+  /** เพิ่มทีหลัง (K.6) — ยืนยันจาก products table จริงแล้วว่า OFF เก็บคีย์นี้เป็น "fiber_100g"
+   * (เหมือน cal/protein/carbs/fat ด้านบน) ใยอาหารที่กินไปวันนี้ต้องเป็นค่าจริงถึงจะโชว์ Fiber
+   * ProgressBar บน Home ได้ — ก่อนหน้านี้ไม่มีใครอ่านคีย์นี้เลยทั้งที่ข้อมูลมีอยู่แล้วจริง */
+  fiber: number | null;
 }
 
 export interface MealLogResponse {
@@ -73,6 +77,8 @@ export interface MealLogResponse {
     protein: number | null;
     carbs: number | null;
     fat: number | null;
+    /** เดียวกับด้านบน — ดู MealLogEntryResponse.fiber */
+    fiber: number | null;
     /** เช่นเดียวกับข้างบน — null เมื่อไม่มีเอนทรีเลยในวันนั้น (0/0 หา % ไม่ได้จริง ไม่ใช่ 0%) */
     upfPercent: number | null;
   };
@@ -94,10 +100,12 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
   let totalProtein = 0;
   let totalCarbs = 0;
   let totalFat = 0;
+  let totalFiber = 0;
   let calCount = 0;
   let proteinCount = 0;
   let carbsCount = 0;
   let fatCount = 0;
+  let fiberCount = 0;
   let novaFourCount = 0;
 
   const entries = rows.map((row) => {
@@ -116,6 +124,7 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
     const per100Protein = nutrimentPer100g(nutriments, "proteins_100g");
     const per100Carbs = nutrimentPer100g(nutriments, "carbohydrates_100g");
     const per100Fat = nutrimentPer100g(nutriments, "fat_100g");
+    const per100Fiber = nutrimentPer100g(nutriments, "fiber_100g");
 
     if (per100Cal !== null) {
       totalCal += per100Cal * portions;
@@ -132,6 +141,10 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
     if (per100Fat !== null) {
       totalFat += per100Fat * portions;
       fatCount += 1;
+    }
+    if (per100Fiber !== null) {
+      totalFiber += per100Fiber * portions;
+      fiberCount += 1;
     }
 
     const novaGroup = product?.nova_group ?? null;
@@ -157,6 +170,7 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
       protein: per100Protein !== null ? per100Protein * portions : null,
       carbs: per100Carbs !== null ? per100Carbs * portions : null,
       fat: per100Fat !== null ? per100Fat * portions : null,
+      fiber: per100Fiber !== null ? per100Fiber * portions : null,
     };
   });
 
@@ -172,6 +186,7 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
       protein: proteinCount > 0 ? Math.round(totalProtein * 10) / 10 : null,
       carbs: carbsCount > 0 ? Math.round(totalCarbs * 10) / 10 : null,
       fat: fatCount > 0 ? Math.round(totalFat * 10) / 10 : null,
+      fiber: fiberCount > 0 ? Math.round(totalFiber * 10) / 10 : null,
       upfPercent,
     },
   };
