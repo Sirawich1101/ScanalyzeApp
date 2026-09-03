@@ -28,8 +28,8 @@
  *     productLookup.ts directly) — the Nutri-Score badge below has a real "not available"
  *     state for exactly this reason, not just defensive padding.
  */
-import { useRouter, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -95,7 +95,12 @@ export default function ProductAnalysis() {
   const { colors } = useAppearance();
   const type = useType();
   const [segment, setSegment] = useState(0);
-  const [profileState, setProfileState] = useState<"loading" | "unavailable" | ProfileResponse>("loading");
+  // "unavailable" = เช็คสำเร็จจริง แค่ไม่มี goal ให้เทียบ (ไม่ได้ล็อกอิน/ยังไม่ทำ onboarding/ทำแล้ว
+  // แต่ไม่เคยเลือก goal) — เคสปกติ ไม่ใช่ปัญหาอะไร ต่างจาก "error" (เช็คไม่สำเร็จเลย เช่น server พัง/
+  // เน็ตหลุด) ที่ต้องอ่านออกว่าไม่ปกติ (ดู PROMPT K.6 ข้อ 4 — ก่อนหน้านี้ทั้งคู่ถูกยุบเป็น "unavailable"
+  // เดียวกันหมด ทำให้ GET /api/me พัง 500 จริงในรอบก่อนหน้า (migration 008 ยังไม่ apply) แสดงผลออกมา
+  // "เหมือนปกติ" ทุกประการ ซ่อนปัญหาจริงไว้ทั้งรอบทดสอบ)
+  const [profileState, setProfileState] = useState<"loading" | "unavailable" | "error" | ProfileResponse>("loading");
 
   const result = useMemo<AnalysisResult | null>(() => {
     if (!rawResult) return null;
@@ -106,22 +111,32 @@ export default function ProductAnalysis() {
     }
   }, [rawResult]);
 
+  const mountedRef = useRef(true);
   useEffect(() => {
-    let cancelled = false;
-    // ล้มเหลวไม่ว่าเหตุผลอะไร (ไม่ได้ล็อกอิน / ยังไม่ทำ onboarding / server error / เน็ตหลุด)
-    // ก็ถือเป็น "ไม่มีเป้าหมายให้เทียบตอนนี้" เหมือนกันหมดสำหรับการ์ดนี้โดยเฉพาะ — การ์ดนี้เป็นแค่
-    // ส่วนเสริม ไม่ควรมี retry/error UI แยกของตัวเองที่ทำให้หน้าทั้งหน้าดูซับซ้อนเกินจำเป็น
-    getMyProfile()
-      .then((profile) => {
-        if (!cancelled) setProfileState(profile ?? "unavailable");
-      })
-      .catch(() => {
-        if (!cancelled) setProfileState("unavailable");
-      });
     return () => {
-      cancelled = true;
+      mountedRef.current = false;
     };
   }, []);
+
+  const loadProfile = useCallback(() => {
+    setProfileState("loading");
+    getMyProfile()
+      .then((profile) => {
+        if (mountedRef.current) setProfileState(profile ?? "unavailable");
+      })
+      .catch(() => {
+        if (mountedRef.current) setProfileState("error");
+      });
+  }, []);
+
+  // useFocusEffect ไม่ใช่ useEffect ธรรมดา — loadProfile() เรียก setProfileState("loading") เป็น
+  // บรรทัดแรกแบบ synchronous ซึ่ง react-hooks/set-state-in-effect กันไม่ให้ทำใน useEffect ตรงๆ
+  // (เดียวกับที่ lib/useDailyTargets.ts และ meal-log.tsx ใช้ useFocusEffect แก้ปัญหาเดียวกันนี้อยู่แล้ว)
+  useFocusEffect(
+    useCallback(() => {
+      loadProfile();
+    }, [loadProfile])
+  );
 
   function notAvailableYet() {
     Alert.alert(t("notAvailableYet"));
@@ -219,7 +234,7 @@ export default function ProductAnalysis() {
             <UpfLevelCard trafficLight={result.trafficLight} />
             <KeyNotesCard keyNotes={result.keyNotes} nutrimentsAvailable={result.nutrimentsAvailable} />
             <AllergenAlertsCard result={result} />
-            <GoalMatchCard novaGroup={result.novaGroup} profileState={profileState} />
+            <GoalMatchCard novaGroup={result.novaGroup} profileState={profileState} onRetry={loadProfile} />
           </>
         ) : (
           <ExplainContent result={result} />
@@ -469,9 +484,11 @@ function AllergenAlertsCard({ result }: { result: AnalysisResult }) {
 function GoalMatchCard({
   novaGroup,
   profileState,
+  onRetry,
 }: {
   novaGroup: NovaGroup;
-  profileState: "loading" | "unavailable" | ProfileResponse;
+  profileState: "loading" | "unavailable" | "error" | ProfileResponse;
+  onRetry: () => void;
 }) {
   const { t } = useLanguage();
   const { colors } = useAppearance();
@@ -480,6 +497,28 @@ function GoalMatchCard({
 
   if (profileState === "loading") {
     return <Card loading>{null}</Card>;
+  }
+
+  // "error" (เช็คไม่สำเร็จเลย) ต้องอ่านต่างจาก "ไม่มี goal ตั้งไว้" ให้เห็น — ก่อนหน้านี้ทั้งสองเคส
+  // ยุบเป็นข้อความเดียวกัน ("ยังไม่มีข้อมูลเป้าหมาย") ทำให้ GET /api/me ที่พังจริง (500 เพราะ migration
+  // 008 ยังไม่ apply) ดูเหมือนบัญชีที่แค่ยังไม่เคยตั้งเป้าหมาย — ซ่อนปัญหาจริงไว้ทั้งรอบทดสอบอุปกรณ์
+  // (ดู PROMPT K.6 ข้อ 4) ยังตั้งใจให้ไม่ดูตื่นตระหนกเกินไป (การ์ดนี้เป็นแค่ส่วนเสริม) แค่ข้อความ+ปุ่ม
+  // ลองใหม่เล็กๆ พอให้สังเกตออกว่าไม่ปกติ ไม่ใช่การ์ด error เต็มรูปแบบ
+  if (profileState === "error") {
+    return (
+      <Card>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <ListRowIconTile icon="target" hue={colors.text3} />
+          <View style={{ flex: 1 }}>
+            <Text style={[type("footnote", "600"), { color: colors.text2 }]}>{t("goalMatchLabel")}</Text>
+            <Text style={[type("body"), { color: colors.text2 }]}>{t("goalMatchCheckFailed")}</Text>
+          </View>
+          <Pressable onPress={onRetry} hitSlop={8}>
+            <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
+          </Pressable>
+        </View>
+      </Card>
+    );
   }
 
   const goalId = profileState === "unavailable" ? null : profileState.goal;
