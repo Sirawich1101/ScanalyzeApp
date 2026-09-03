@@ -17,6 +17,7 @@ import { useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow, ListRowDotPill } from "@/components/ui/ListRow";
@@ -29,6 +30,7 @@ import { useDisplayIdentity } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, layout, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
+import { useDailyTargets } from "@/lib/useDailyTargets";
 
 const TABS = [
   { label: "navHome" as const, icon: "house" as const },
@@ -43,6 +45,7 @@ export default function Home() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(0);
   const { initial } = useDisplayIdentity();
+  const { status: targetsStatus, result: targetsResult, mealLog, reload: reloadTargets } = useDailyTargets();
 
   // Meal Log (screen 13) now exists — wiring this tab is the one part of "no dead buttons"
   // this screen was still missing. Overview has no screen yet (Group C+), same "not available
@@ -134,12 +137,33 @@ export default function Home() {
               <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("adjustGoals")}</Text>
             </Pressable>
           </View>
-          <View style={{ gap: 26 }}>
-            <ProgressBar label={t("calories")} value={1000} target={2000} unit="kcal" />
-            <ProgressBar label={t("protein")} value={20} target={140} unit="g" />
-            <ProgressBar label={t("carbs")} value={135} target={150} unit="g" />
-            <ProgressBar label={t("fiber")} value={20} target={25} unit="g" />
-          </View>
+          {targetsStatus === "loading" ? (
+            <View style={{ gap: 26 }}>
+              <ProgressBar label={t("calories")} value={0} target={1} unit="kcal" loading />
+              <ProgressBar label={t("protein")} value={0} target={1} unit="g" loading />
+              <ProgressBar label={t("carbs")} value={0} target={1} unit="g" loading />
+              <ProgressBar label={t("fiber")} value={0} target={1} unit="g" loading />
+            </View>
+          ) : targetsStatus === "error" ? (
+            <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
+              <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
+              <Pressable onPress={reloadTargets}>
+                <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
+              </Pressable>
+            </View>
+          ) : targetsResult?.status === "ok" ? (
+            <View style={{ gap: 26 }}>
+              <ProgressBar label={t("calories")} value={mealLog?.summary.cal ?? null} target={targetsResult.targets.calories} unit="kcal" />
+              <ProgressBar label={t("protein")} value={mealLog?.summary.protein ?? null} target={targetsResult.targets.proteinG} unit="g" />
+              <ProgressBar label={t("carbs")} value={mealLog?.summary.carbs ?? null} target={targetsResult.targets.carbsG} unit="g" />
+              <ProgressBar label={t("fiber")} value={mealLog?.summary.fiber ?? null} target={targetsResult.targets.fiberG} unit="g" />
+              {/* PROMPT K.6 ข้อ 2 — คาร์บ/โปรตีน/แคลอรี่คำนวณจากโปรไฟล์จริง แต่ใยอาหารเป็นค่า
+                  อ้างอิงคงที่เท่ากันทุกคน (ดู nutritionTargets.ts หัวข้อ 7) ต้องไม่ปนกันแบบเงียบๆ */}
+              <Text style={[type("caption"), { color: colors.text3 }]}>{t("dailyTargetsSourceNoteHome")}</Text>
+            </View>
+          ) : targetsResult ? (
+            <DailyTargetsNotice result={targetsResult} />
+          ) : null}
         </Card>
 
         <View style={{ gap: space.md, marginTop: space.xl }}>

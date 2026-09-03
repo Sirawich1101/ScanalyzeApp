@@ -127,7 +127,6 @@ export const en = {
   // หน้า Home (07)
   dailyTargets: "Daily Targets",
   adjustGoals: "Adjust Goals",
-  adjustGoalsSubtitle: "Adjust your daily targets to better fit your needs.",
   calories: "Calories",
   protein: "Protein",
   carbs: "Carbs",
@@ -137,6 +136,73 @@ export const en = {
   mockScan1Subtitle: "Meji - 5 hours ago",
   mockScan2Name: "Instant Noodles",
   mockScan2Subtitle: "Mama - Yesterday",
+
+  // Daily Targets ทั้ง 3 จอ (07/08/14) — คำนวณจาก lib/nutritionTargets.ts (K.6)
+  water: "Water",
+  goToProfile: "Go to Profile",
+  // profile ไม่มี age/height/weight/gender/activityLevel ครบ — nutritionTargets.ts's
+  // "incomplete" status
+  dailyTargetsIncompleteLine:
+    "Add your age, height, weight, gender and activity level in Profile to see your personal daily targets.",
+  // ตอบครบทุกข้อแล้วจริง แต่ gender เป็น "other" — สูตรไม่มีสัมประสิทธิ์รองรับ (nutritionTargets.ts's
+  // "unsupported_sex" status) ไม่มีทางแก้ให้เสนอ ไม่ใช่ปัญหาที่โปรไฟล์ไม่ครบ
+  dailyTargetsUnsupportedSexLine:
+    "Daily targets aren't available — the formula we use only supports female/male right now.",
+  // แยกให้เห็นชัดว่าตัวเลขไหนคำนวณจากโปรไฟล์จริง ตัวเลขไหนเป็นแนวทางทั่วไป (PROMPT K.6 ข้อ 2 — ห้าม
+  // ปนสองอย่างนี้แบบเงียบๆ) — Home มีแค่ 4 ค่า (ไม่มี fat), Goal Overview มีครบ 6 ค่า ข้อความจึงต่างกัน
+  dailyTargetsSourceNoteHome:
+    "Calories, protein and carbs are calculated from your profile — fiber follows a general nutrition guideline.",
+  dailyTargetsSourceNoteGoalOverview:
+    "Calories, protein, carbs and fat are calculated from your profile — fiber and water follow general nutrition guidelines.",
+
+  // หน้า Adjust Goals (08) — เปลี่ยนจากฟอร์มแก้ไขเป็นหน้าสรุปอ่านอย่างเดียว (K.6): เดิมแก้ "current"
+  // (ยอดกินจริง) ได้ตรงๆ ซึ่งไม่ซื่อสัตย์ (เป็นข้อมูลที่วัดจริง ไม่ใช่ค่าที่ผู้ใช้กำหนดเอง) ส่วน "target"
+  // แก้ได้แต่ไม่เคยถูกบันทึกที่ไหนเลย (save() เดิมแค่ console.log แล้วปิดหน้าต่าง) — คำถามเดิม (title
+  // "Adjust Goals" + ปุ่ม Save Changes) จึงเป็นเท็จทั้งคู่ ไม่สร้างระบบ override ใหม่ (เหตุผลเดียวกับที่
+  // ปฏิเสธ custom allergens ใน PROMPT J.8: ต้องมี migration ใหม่ + ต้องคง diff/carbs ให้บวกลงตัวเป๊ะ
+  // กับ macro อื่นเสมอ ถ้า override แค่บางค่า — ทำครึ่งๆ กลางๆ ไม่คุ้มสำหรับแอปที่ต้องเอาไปสอบ) ทางแก้
+  // จริงของ "ปรับเป้าหมาย" คือไปเปลี่ยน goal/activityLevel ที่หน้าโปรไฟล์ ตัวเลขจะคำนวณใหม่เอง — ปุ่ม
+  // ลิงก์จาก Home ยังชื่อ "adjustGoals" เดิม (ยังจริงอยู่ในความหมายกว้างๆ — กดเข้ามาดู/ไปเปลี่ยนได้) แต่
+  // หัวเรื่องของหน้านี้เองเปลี่ยนเป็นชื่อที่ตรงกับสิ่งที่มันเป็นจริงตอนนี้
+  adjustGoalsTitle: "Your Daily Targets",
+  adjustGoalsSubtitle: "Calculated from your profile — change your goal or details in Profile to update these.",
+
+  // หน้า Goal Overview (14)
+  yourProgress: "Your Progress",
+  recommendedFoods: "Recommended Foods",
+  // ต้องบอกตรงๆ ว่าเป็นคำแนะนำทั่วไปต่อเป้าหมาย ไม่ใช่สิ่งที่วิเคราะห์จากข้อมูลผู้ใช้ (PROMPT K.6:
+  // "don't let it imply it was generated from the user's data")
+  recommendedFoodsNote: "General guidance for this goal — not personalized to your data.",
+  recommendedFoodLoseWeight1: "Leafy greens & non-starchy vegetables",
+  recommendedFoodLoseWeight2: "Lean protein (chicken breast, fish, tofu)",
+  recommendedFoodLoseWeight3: "High-fiber whole grains",
+  recommendedFoodLoseWeight4: "Plain water over sugary drinks",
+  recommendedFoodLoseWeight5: "Fruit instead of processed snacks",
+  recommendedFoodBuildMuscle1: "Lean protein at every meal",
+  recommendedFoodBuildMuscle2: "Eggs and dairy",
+  recommendedFoodBuildMuscle3: "Complex carbs (brown rice, oats)",
+  recommendedFoodBuildMuscle4: "Nuts and seeds",
+  recommendedFoodBuildMuscle5: "Protein + carbs after a workout",
+  recommendedFoodMaintainHealth1: "A variety of colorful vegetables",
+  recommendedFoodMaintainHealth2: "Whole grains over refined grains",
+  recommendedFoodMaintainHealth3: "Lean protein sources",
+  recommendedFoodMaintainHealth4: "Healthy fats (nuts, fish, olive oil)",
+  recommendedFoodMaintainHealth5: "Plenty of water",
+  recommendedFoodImproveEnergy1: "Iron-rich foods (spinach, lean beef)",
+  recommendedFoodImproveEnergy2: "Whole grains for steady energy",
+  recommendedFoodImproveEnergy3: "B-vitamin foods (eggs, whole grains)",
+  recommendedFoodImproveEnergy4: "Regular hydration",
+  recommendedFoodImproveEnergy5: "Limit sugary snacks that cause crashes",
+  recommendedFoodBetterSleep1: "Magnesium-rich foods (nuts, leafy greens)",
+  recommendedFoodBetterSleep2: "Warm milk or dairy",
+  recommendedFoodBetterSleep3: "A light dinner — not heavy or spicy",
+  recommendedFoodBetterSleep4: "Avoid caffeine after early afternoon",
+  recommendedFoodBetterSleep5: "Complex carbs at dinner",
+  recommendedFoodDiseasePrevention1: "Antioxidant-rich fruits & vegetables",
+  recommendedFoodDiseasePrevention2: "Fatty fish (omega-3)",
+  recommendedFoodDiseasePrevention3: "Whole grains over refined grains",
+  recommendedFoodDiseasePrevention4: "Limit processed & high-sodium foods",
+  recommendedFoodDiseasePrevention5: "Limit added sugar",
 
   // หน้า home + การสแกน
   scanButton: "Scan",
@@ -444,7 +510,6 @@ export const th: Record<TranslationKey, string> = {
 
   dailyTargets: "เป้าหมายรายวัน",
   adjustGoals: "ปรับเป้าหมาย",
-  adjustGoalsSubtitle: "ปรับเป้าหมายรายวันให้เหมาะกับคุณ",
   calories: "พลังงาน",
   protein: "โปรตีน",
   carbs: "คาร์บ",
@@ -453,6 +518,50 @@ export const th: Record<TranslationKey, string> = {
   mockScan1Subtitle: "Meji · 5 ชั่วโมงที่แล้ว",
   mockScan2Name: "บะหมี่กึ่งสำเร็จรูป",
   mockScan2Subtitle: "Mama · เมื่อวาน",
+
+  water: "น้ำ",
+  goToProfile: "ไปที่โปรไฟล์",
+  dailyTargetsIncompleteLine: "เพิ่มอายุ ส่วนสูง น้ำหนัก เพศ และระดับกิจกรรมที่หน้าโปรไฟล์ เพื่อดูเป้าหมายรายวันของคุณ",
+  dailyTargetsUnsupportedSexLine: "ยังแสดงเป้าหมายรายวันไม่ได้ — ตอนนี้สูตรที่ใช้รองรับแค่หญิง/ชายเท่านั้น",
+  dailyTargetsSourceNoteHome: "พลังงาน โปรตีน และคาร์บคำนวณจากโปรไฟล์ของคุณ — ใยอาหารใช้ค่าแนะนำทั่วไป",
+  dailyTargetsSourceNoteGoalOverview: "พลังงาน โปรตีน คาร์บ และไขมันคำนวณจากโปรไฟล์ของคุณ — ใยอาหารและน้ำใช้ค่าแนะนำทั่วไป",
+
+  adjustGoalsTitle: "เป้าหมายรายวันของคุณ",
+  adjustGoalsSubtitle: "คำนวณจากข้อมูลโปรไฟล์ของคุณ — เปลี่ยนเป้าหมายหรือข้อมูลส่วนตัวที่หน้าโปรไฟล์เพื่ออัปเดตตัวเลขนี้",
+
+  yourProgress: "ความคืบหน้า",
+  recommendedFoods: "อาหารที่แนะนำ",
+  recommendedFoodsNote: "คำแนะนำทั่วไปสำหรับเป้าหมายนี้ — ไม่ได้วิเคราะห์จากข้อมูลของคุณ",
+  recommendedFoodLoseWeight1: "ผักใบเขียวและผักที่มีแป้งน้อย",
+  recommendedFoodLoseWeight2: "โปรตีนไขมันต่ำ (อกไก่ ปลา เต้าหู้)",
+  recommendedFoodLoseWeight3: "ธัญพืชไม่ขัดสีที่มีใยอาหารสูง",
+  recommendedFoodLoseWeight4: "ดื่มน้ำเปล่าแทนเครื่องดื่มรสหวาน",
+  recommendedFoodLoseWeight5: "ผลไม้แทนขนมแปรรูป",
+  recommendedFoodBuildMuscle1: "โปรตีนทุกมื้อ",
+  recommendedFoodBuildMuscle2: "ไข่และผลิตภัณฑ์นม",
+  recommendedFoodBuildMuscle3: "คาร์บเชิงซ้อน (ข้าวกล้อง ข้าวโอ๊ต)",
+  recommendedFoodBuildMuscle4: "ถั่วและเมล็ดพืช",
+  recommendedFoodBuildMuscle5: "โปรตีน + คาร์บหลังออกกำลังกาย",
+  recommendedFoodMaintainHealth1: "ผักหลากสีให้ครบทุกวัน",
+  recommendedFoodMaintainHealth2: "ธัญพืชไม่ขัดสีแทนแป้งขัดขาว",
+  recommendedFoodMaintainHealth3: "โปรตีนไขมันต่ำ",
+  recommendedFoodMaintainHealth4: "ไขมันดี (ถั่ว ปลา น้ำมันมะกอก)",
+  recommendedFoodMaintainHealth5: "ดื่มน้ำให้เพียงพอ",
+  recommendedFoodImproveEnergy1: "อาหารที่มีธาตุเหล็ก (ผักโขม เนื้อแดงไม่ติดมัน)",
+  recommendedFoodImproveEnergy2: "ธัญพืชไม่ขัดสีให้พลังงานสม่ำเสมอ",
+  recommendedFoodImproveEnergy3: "อาหารที่มีวิตามินบี (ไข่ ธัญพืชไม่ขัดสี)",
+  recommendedFoodImproveEnergy4: "ดื่มน้ำสม่ำเสมอ",
+  recommendedFoodImproveEnergy5: "ลดขนมหวานที่ทำให้พลังงานตก",
+  recommendedFoodBetterSleep1: "อาหารที่มีแมกนีเซียม (ถั่ว ผักใบเขียว)",
+  recommendedFoodBetterSleep2: "นมอุ่นหรือผลิตภัณฑ์นม",
+  recommendedFoodBetterSleep3: "มื้อเย็นเบาๆ ไม่มันไม่เผ็ด",
+  recommendedFoodBetterSleep4: "เลี่ยงคาเฟอีนหลังบ่าย",
+  recommendedFoodBetterSleep5: "คาร์บเชิงซ้อนมื้อเย็น",
+  recommendedFoodDiseasePrevention1: "ผักผลไม้ที่มีสารต้านอนุมูลอิสระ",
+  recommendedFoodDiseasePrevention2: "ปลาที่มีโอเมก้า 3",
+  recommendedFoodDiseasePrevention3: "ธัญพืชไม่ขัดสีแทนแป้งขัดขาว",
+  recommendedFoodDiseasePrevention4: "ลดอาหารแปรรูปและโซเดียมสูง",
+  recommendedFoodDiseasePrevention5: "ลดน้ำตาลที่เติมเพิ่ม",
 
   scanButton: "สแกน",
   scannerTitle: "สแกน",

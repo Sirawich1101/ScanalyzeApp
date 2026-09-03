@@ -7,30 +7,34 @@
  * so Home stays mounted and visible behind the scrim natively, instead of this screen
  * re-rendering a fake copy of Home's own layout.
  *
- * Each row is a current/target pair in a fixed grid (value / value unit), which HANDOFF's
- * component list rounds up to "UnitField ×4" — but UnitField itself is single-value (used
- * as-is on screen 05), so a two-value row isn't a UnitField prop away; built as a small
- * screen-local GoalRow reusing UnitField's exact box styling instead of reshaping the
- * shared component around this one screen's grid.
+ * PROMPT K.6 — rebuilt from an editable form into a read-only breakdown, reusing the exact
+ * ProgressBar rows Home (07) already shows for the same 4 metrics:
+ *   - "current" was always real meal-log data (today's totals) presented as an editable
+ *     TextInput — editing a measured value is dishonest regardless of what happens to target.
+ *   - "target" was editable but save() only ever did `console.log(...)` then closed — nothing
+ *     was ever persisted anywhere, so the edit was a lie the first time anyone used it.
+ *   - Building real persistence (an override that has to win over the computed value on every
+ *     one of screens 07/08/14) means a new migration, and it would break the one invariant
+ *     already verified for nutritionTargets.ts: the 4 macros' calories sum exactly to the
+ *     calorie target. Override calories alone and that stops being true. Same call already
+ *     made for custom allergens in PROMPT J.8: a half-honest version of a feature isn't worth
+ *     building for a demo app. The real way to change these numbers is to change the inputs —
+ *     goal/activity level/etc. in Profile — and let the formula recompute.
+ * Home's own "Adjust Goals" link text stays as-is (tapping it to see/change your targets is
+ * still true), but this screen's own title changed to describe what it actually is now.
  */
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
 import { Button } from "@/components/ui/Button";
+import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useLanguage } from "@/lib/i18n";
-import type { TranslationKey } from "@/lib/i18n/translations";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
-
-const GOALS: { labelKey: TranslationKey; current: string; target: string; unit: string }[] = [
-  { labelKey: "calories", current: "1000", target: "2000", unit: "kcal" },
-  { labelKey: "protein", current: "20", target: "140", unit: "g" },
-  { labelKey: "carbs", current: "135", target: "150", unit: "g" },
-  { labelKey: "fiber", current: "20", target: "25", unit: "g" },
-];
+import { useDailyTargets } from "@/lib/useDailyTargets";
 
 export default function AdjustGoals() {
   const { t } = useLanguage();
@@ -38,23 +42,15 @@ export default function AdjustGoals() {
   const type = useType();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-
-  const [values, setValues] = useState(() =>
-    Object.fromEntries(GOALS.map((g) => [g.labelKey, { current: g.current, target: g.target }]))
-  );
-
-  function updateValue(key: TranslationKey, field: "current" | "target", next: string) {
-    setValues((prev) => ({ ...prev, [key]: { ...prev[key], [field]: next } }));
-  }
+  const { status, result, mealLog, reload } = useDailyTargets();
 
   function dismiss() {
     router.back();
   }
 
-  function save() {
-    // ยังไม่มี backend สำหรับเป้าหมายรายวัน — แค่ปิดหน้าต่างไปก่อน (mock)
-    console.log("[adjust-goals] save", values);
+  function goToProfile() {
     router.back();
+    router.push("/profile");
   }
 
   return (
@@ -79,85 +75,45 @@ export default function AdjustGoals() {
           elevation.E3.rn,
         ]}
       >
-        <Text style={[type("title2"), { color: colors.text1 }]}>{t("adjustGoals")}</Text>
+        <Text style={[type("title2"), { color: colors.text1 }]}>{t("adjustGoalsTitle")}</Text>
         <Text style={[type("subhead"), { color: colors.text2, marginTop: 2, marginBottom: 18 }]}>
           {t("adjustGoalsSubtitle")}
         </Text>
 
-        <View style={{ gap: 14 }}>
-          {GOALS.map((goal) => (
-            <GoalRow
-              key={goal.labelKey}
-              label={t(goal.labelKey)}
-              current={values[goal.labelKey].current}
-              target={values[goal.labelKey].target}
-              unit={goal.unit}
-              onChangeCurrent={(v) => updateValue(goal.labelKey, "current", v)}
-              onChangeTarget={(v) => updateValue(goal.labelKey, "target", v)}
-            />
-          ))}
-        </View>
+        {status === "loading" ? (
+          <View style={{ gap: 18 }}>
+            <ProgressBar label={t("calories")} value={0} target={1} unit="kcal" loading />
+            <ProgressBar label={t("protein")} value={0} target={1} unit="g" loading />
+            <ProgressBar label={t("carbs")} value={0} target={1} unit="g" loading />
+            <ProgressBar label={t("fiber")} value={0} target={1} unit="g" loading />
+          </View>
+        ) : status === "error" ? (
+          <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
+            <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
+            <Pressable onPress={reload}>
+              <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
+            </Pressable>
+          </View>
+        ) : result?.status === "ok" ? (
+          <View style={{ gap: 18 }}>
+            <ProgressBar label={t("calories")} value={mealLog?.summary.cal ?? null} target={result.targets.calories} unit="kcal" />
+            <ProgressBar label={t("protein")} value={mealLog?.summary.protein ?? null} target={result.targets.proteinG} unit="g" />
+            <ProgressBar label={t("carbs")} value={mealLog?.summary.carbs ?? null} target={result.targets.carbsG} unit="g" />
+            <ProgressBar label={t("fiber")} value={mealLog?.summary.fiber ?? null} target={result.targets.fiberG} unit="g" />
+            <Text style={[type("caption"), { color: colors.text3 }]}>{t("dailyTargetsSourceNoteHome")}</Text>
+          </View>
+        ) : result ? (
+          <DailyTargetsNotice result={result} />
+        ) : null}
 
         <View style={{ flexDirection: "row", gap: space.sm, justifyContent: "flex-end", marginTop: space.xl }}>
           <View style={{ minWidth: 90 }}>
-            <Button title={t("cancel")} variant="secondary" height={48} onPress={dismiss} />
+            <Button title={t("close")} variant="secondary" height={48} onPress={dismiss} />
           </View>
           <View style={{ minWidth: 140 }}>
-            <Button title={t("saveChanges")} variant="primary" height={48} onPress={save} />
+            <Button title={t("goToProfile")} variant="primary" height={48} onPress={goToProfile} />
           </View>
         </View>
-      </View>
-    </View>
-  );
-}
-
-function GoalRow({
-  label,
-  current,
-  target,
-  unit,
-  onChangeCurrent,
-  onChangeTarget,
-}: {
-  label: string;
-  current: string;
-  target: string;
-  unit: string;
-  onChangeCurrent: (v: string) => void;
-  onChangeTarget: (v: string) => void;
-}) {
-  const { colors } = useAppearance();
-  const type = useType();
-
-  const box = (value: string, onChange: (v: string) => void) => (
-    <TextInput
-      value={value}
-      onChangeText={onChange}
-      keyboardType="numeric"
-      style={[
-        type("headline"),
-        {
-          flex: 1,
-          height: 48,
-          borderRadius: radius.input,
-          borderWidth: 1,
-          borderColor: colors.hairline,
-          backgroundColor: colors.surface1,
-          paddingHorizontal: 14,
-          color: colors.text1,
-        },
-      ]}
-    />
-  );
-
-  return (
-    <View>
-      <Text style={[type("subhead", "600"), { color: colors.text1, marginBottom: 7 }]}>{label}</Text>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        {box(current, onChangeCurrent)}
-        <Text style={[type("body"), { color: colors.text3 }]}>/</Text>
-        {box(target, onChangeTarget)}
-        <Text style={[type("subhead"), { color: colors.text2, width: 42 }]}>{unit}</Text>
       </View>
     </View>
   );

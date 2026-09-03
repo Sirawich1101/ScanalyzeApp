@@ -135,10 +135,12 @@ translation you or Claude Design writes. Apple in particular checks this at revi
 | portions | หน่วยบริโภค | อย. term for a serving |
 | Time · Notes (optional) | เวลา · บันทึกเพิ่มเติม (ไม่บังคับ) | |
 | Cancel · Save Changes | ยกเลิก · บันทึก | |
-| Adjust Goals | ปรับเป้าหมาย | |
-| Adjust your daily targets to better fit your needs | ปรับเป้าหมายรายวันให้เหมาะกับคุณ | |
+| Adjust Goals (Home's link text — unchanged) | ปรับเป้าหมาย | |
+| Your Daily Targets (screen 08's own title, retired "Adjust Goals" as a title) | เป้าหมายรายวันของคุณ | see call 8 |
+| Calculated from your profile — change your goal or details in Profile to update these. | คำนวณจากข้อมูลโปรไฟล์ของคุณ — เปลี่ยนเป้าหมายหรือข้อมูลส่วนตัวที่หน้าโปรไฟล์เพื่ออัปเดตตัวเลขนี้ | retired "Adjust your daily targets to better fit your needs" |
 | Daily Targets · Your Progress | เป้าหมายรายวัน · ความคืบหน้า | |
 | Recommended Foods | อาหารที่แนะนำ | |
+| General guidance for this goal — not personalized to your data. | คำแนะนำทั่วไปสำหรับเป้าหมายนี้ — ไม่ได้วิเคราะห์จากข้อมูลของคุณ | screen 14, under Recommended Foods |
 | **Calories** | **พลังงาน** | อย. label term, and 2 chars shorter than แคลอรี่ |
 | Protein · Carbs · Fat | โปรตีน · **คาร์บ** · ไขมัน | คาร์โบไฮเดรต is far too long for the 5-metric row |
 | Fiber · Water · Sodium | ใยอาหาร · น้ำ · โซเดียม | ใยอาหาร is the อย. term |
@@ -174,6 +176,16 @@ translation you or Claude Design writes. Apple in particular checks this at revi
    Change button on their own. Don't reuse either retired string anywhere it might still be
    copy-pasted from — including the reskin artboard, which was written before this reframe and
    still shows the old question on screen 04's mockup.
+8. **Screen 08 stopped being an editing form, so its title and subtitle stopped being true.**
+   PROMPT K.6 found "Save Changes" never persisted anything — hand-edited targets were logged to
+   the console and discarded — so the screen was rebuilt read-only, showing the same computed
+   ProgressBars Home already renders. "Adjust Goals" as a *title* implied an edit the screen no
+   longer performs; retired to "Your Daily Targets" / "เป้าหมายรายวันของคุณ". The subtitle
+   ("Adjust your daily targets to better fit your needs") had the same problem and is replaced
+   with a sentence that names where the real adjustment happens ("...change your goal or details
+   in Profile..."). Home's own link text keeps saying "Adjust Goals" — tapping it to go see your
+   targets and find out how to change them is still an accurate description of what the tap
+   does, so only the destination screen's self-description needed to change, not the link.
 
 ---
 
