@@ -49,7 +49,11 @@ export default function AdjustGoals() {
   }
 
   function goToProfile() {
-    router.back();
+    // ไม่ router.back() ก่อน push — จอนี้เป็น transparentModal, ยิง back()+push() พร้อมกันเสี่ยง
+    // ชนกันระหว่างที่ modal กำลังจะปิด (ไม่มีจอไหนในแอปนี้ทำสองคำสั่ง navigation ติดกันแบบนี้มาก่อน)
+    // เดียวกับปุ่มของ DailyTargetsNotice บนจอนี้เอง (สถานะ incomplete) ที่ push("/profile") ตรงๆ —
+    // Home ที่ modal นี้คลุมอยู่ยังคง mounted ต่อไปตามปกติของ transparentModal, back จาก Profile
+    // กลับมาที่ modal นี้ได้เหมือนเดิม
     router.push("/profile");
   }
 
@@ -100,7 +104,7 @@ export default function AdjustGoals() {
             <ProgressBar label={t("protein")} value={mealLog?.summary.protein ?? null} target={result.targets.proteinG} unit="g" />
             <ProgressBar label={t("carbs")} value={mealLog?.summary.carbs ?? null} target={result.targets.carbsG} unit="g" />
             <ProgressBar label={t("fiber")} value={mealLog?.summary.fiber ?? null} target={result.targets.fiberG} unit="g" />
-            <Text style={[type("caption"), { color: colors.text3 }]}>{t("dailyTargetsSourceNoteHome")}</Text>
+            <Text style={[type("caption"), { color: colors.text3 }]}>{t("dailyTargetsSourceNoteFourMetrics")}</Text>
           </View>
         ) : result ? (
           <DailyTargetsNotice result={result} />

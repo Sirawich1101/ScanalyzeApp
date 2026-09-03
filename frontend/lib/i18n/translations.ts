@@ -149,8 +149,11 @@ export const en = {
   dailyTargetsUnsupportedSexLine:
     "Daily targets aren't available — the formula we use only supports female/male right now.",
   // แยกให้เห็นชัดว่าตัวเลขไหนคำนวณจากโปรไฟล์จริง ตัวเลขไหนเป็นแนวทางทั่วไป (PROMPT K.6 ข้อ 2 — ห้าม
-  // ปนสองอย่างนี้แบบเงียบๆ) — Home มีแค่ 4 ค่า (ไม่มี fat), Goal Overview มีครบ 6 ค่า ข้อความจึงต่างกัน
-  dailyTargetsSourceNoteHome:
+  // ปนสองอย่างนี้แบบเงียบๆ) — ใช้ร่วมกัน 2 จอที่โชว์แค่ 4 ค่า (ไม่มี fat): Home (07) และ Adjust Goals
+  // (08) ชื่อ key ตั้งตามชุดตัวเลขที่พูดถึง ไม่ใช่ตามจอเดียว เพราะมี 2 จอใช้ค่าเดียวกันนี้จริง — แก้ข้อความ
+  // นี้ให้ตรงกับ layout ของจอใดจอหนึ่งแล้วอีกจอจะพลอยเปลี่ยนไปด้วยโดยไม่ได้ตั้งใจ Goal Overview (14)
+  // มีครบ 6 ค่า ใช้ dailyTargetsSourceNoteGoalOverview แยกต่างหาก
+  dailyTargetsSourceNoteFourMetrics:
     "Calories, protein and carbs are calculated from your profile — fiber follows a general nutrition guideline.",
   dailyTargetsSourceNoteGoalOverview:
     "Calories, protein, carbs and fat are calculated from your profile — fiber and water follow general nutrition guidelines.",
@@ -527,7 +530,7 @@ export const th: Record<TranslationKey, string> = {
   goToProfile: "ไปที่โปรไฟล์",
   dailyTargetsIncompleteLine: "เพิ่มอายุ ส่วนสูง น้ำหนัก เพศ และระดับกิจกรรมที่หน้าโปรไฟล์ เพื่อดูเป้าหมายรายวันของคุณ",
   dailyTargetsUnsupportedSexLine: "ยังแสดงเป้าหมายรายวันไม่ได้ — ตอนนี้สูตรที่ใช้รองรับแค่หญิง/ชายเท่านั้น",
-  dailyTargetsSourceNoteHome: "พลังงาน โปรตีน และคาร์บคำนวณจากโปรไฟล์ของคุณ — ใยอาหารใช้ค่าแนะนำทั่วไป",
+  dailyTargetsSourceNoteFourMetrics: "พลังงาน โปรตีน และคาร์บคำนวณจากโปรไฟล์ของคุณ — ใยอาหารใช้ค่าแนะนำทั่วไป",
   dailyTargetsSourceNoteGoalOverview: "พลังงาน โปรตีน คาร์บ และไขมันคำนวณจากโปรไฟล์ของคุณ — ใยอาหารและน้ำใช้ค่าแนะนำทั่วไป",
 
   adjustGoalsTitle: "เป้าหมายรายวันของคุณ",

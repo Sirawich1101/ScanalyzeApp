@@ -159,7 +159,7 @@ export default function Home() {
               <ProgressBar label={t("fiber")} value={mealLog?.summary.fiber ?? null} target={targetsResult.targets.fiberG} unit="g" />
               {/* PROMPT K.6 ข้อ 2 — คาร์บ/โปรตีน/แคลอรี่คำนวณจากโปรไฟล์จริง แต่ใยอาหารเป็นค่า
                   อ้างอิงคงที่เท่ากันทุกคน (ดู nutritionTargets.ts หัวข้อ 7) ต้องไม่ปนกันแบบเงียบๆ */}
-              <Text style={[type("caption"), { color: colors.text3 }]}>{t("dailyTargetsSourceNoteHome")}</Text>
+              <Text style={[type("caption"), { color: colors.text3 }]}>{t("dailyTargetsSourceNoteFourMetrics")}</Text>
             </View>
           ) : targetsResult ? (
             <DailyTargetsNotice result={targetsResult} />
