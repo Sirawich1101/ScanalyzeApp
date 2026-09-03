@@ -7,22 +7,101 @@
  * everything outside the box) — RN has no such shadow spread, so it's rebuilt here as 4 dark
  * bands framing the clear viewfinder rectangle, same visual result.
  *
- * Camera permission screen is real (existing v1 logic, kept as-is). Capture/photo-pick/flip
- * are mocked — no Product Analysis screen exists yet (Group 4) to hand a real scan off to;
- * capture logs and returns, matching "no dead-end screens" without a real backend call.
+ * Camera permission screen is real (existing v1 logic, kept as-is).
+ *
+ * Wired to the real backend (PROMPT K): barcode auto-detect calls scanBarcode(), the AI Meal
+ * Scan shutter calls analyzeLabel() with a real captured photo. Both paths normalize their
+ * (differently-shaped) response into one AnalysisResult (lib/types.ts) before navigating to
+ * /product-analysis, so that screen only ever handles one shape regardless of source.
+ *
+ * status ("idle" | "loading" | "error") drives both ScannerChrome's shutter-ring color (via its
+ * existing status prop) and a translucent overlay card on top of everything else — colors here
+ * are intentionally hardcoded near-white/black rather than theme tokens, matching the existing,
+ * deliberate precedent already documented in ScannerChrome.tsx (camera-overlay chrome isn't
+ * theme-aware, since a live camera feed underneath makes light/dark app theming meaningless —
+ * this is the one screen area exempt from the "no hardcoded colors" rule, not an oversight).
  */
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useRouter } from "expo-router";
-import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { ScannerChrome, type ScannerMode } from "@/components/ui/ScannerChrome";
+import { analyzeLabel, ApiRequestError, scanBarcode } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { radius, space } from "@/lib/theme/tokens";
+import type { AnalysisResult, AnalyzeLabelResponse, ScanResponse } from "@/lib/types";
 
 const VIEWFINDER = { top: 333, left: 46, width: 301, height: 186 };
+
+type ScanUiStatus = "idle" | "loading" | "error";
+
+/** ScanResponse (found:true เท่านั้น) → AnalysisResult ที่ /product-analysis ใช้ */
+function fromScanResponse(res: ScanResponse): AnalysisResult | null {
+  if (!res.found || !res.product) return null;
+  const product = res.product;
+
+  return {
+    barcode: product.barcode,
+    name: product.name,
+    // brand/nutriscoreGrade ไม่มีเสมอ (ดูหมายเหตุที่ Product ใน lib/types.ts — cache hit จาก
+    // Supabase ไม่มี 2 ฟิลด์นี้เลยตอนนี้) undefined → null ตรงๆ ไม่เดาเป็นค่าอื่น
+    brand: product.brand ?? null,
+    imageUrl: product.imageUrl,
+    ingredients: product.ingredients,
+    ingredientsEn: res.ingredientsEn ?? [],
+    ingredientsTh: res.ingredientsTh ?? [],
+    novaGroup: product.novaGroup,
+    trafficLight: product.trafficLight,
+    nutriscoreGrade: product.nutriscoreGrade ?? null,
+    allergensInProduct: product.allergensInProduct,
+    allergensVerified: product.allergensVerified,
+    allergenCheckStatus: res.allergenCheckStatus ?? "not_logged_in",
+    myAllergenMatches: res.myAllergenMatches ?? null,
+    upfExplainerEn: res.upfExplainerEn ?? "",
+    upfExplainerTh: res.upfExplainerTh ?? "",
+    keyNotes: res.keyNotes ?? [],
+    nutrimentsAvailable: res.nutrimentsAvailable ?? false,
+  };
+}
+
+/** AnalyzeLabelResponse → AnalysisResult — ไม่มี product ห่อ ไม่มีชื่อสินค้า ไม่มี nutriscore เลย */
+function fromAnalyzeLabelResponse(res: AnalyzeLabelResponse, unidentifiedLabel: string): AnalysisResult {
+  return {
+    barcode: null,
+    name: unidentifiedLabel,
+    brand: null,
+    imageUrl: null,
+    ingredients: res.ingredients,
+    // Gemini คืน ingredients มาเป็น array เดียว ไม่มีคำแปลสองภาษาให้จริง (ต่างจาก novaReason ที่ขอให้
+    // Gemini ตอบสองภาษาในคำตอบเดียวกันได้) ใส่ค่าเดียวกันทั้งคู่ไว้ก่อน — คงพฤติกรรมเดิมของ path นี้
+    // (โชว์ภาษาเดียวกันไม่ว่าแอปตั้งภาษาอะไร) ยังไม่ใช่สิ่งที่รายงานนี้ขอให้แก้
+    ingredientsEn: res.ingredients,
+    ingredientsTh: res.ingredients,
+    novaGroup: res.novaGroup,
+    trafficLight: res.trafficLight,
+    nutriscoreGrade: null,
+    allergensInProduct: res.allergensInProduct,
+    allergensVerified: res.allergensVerified,
+    allergenCheckStatus: res.allergenCheckStatus,
+    myAllergenMatches: res.myAllergenMatches,
+    upfExplainerEn: res.upfExplainerEn,
+    upfExplainerTh: res.upfExplainerTh,
+    keyNotes: res.keyNotes,
+    nutrimentsAvailable: res.nutrimentsAvailable,
+    rawText: res.rawText,
+    confidence: res.confidence,
+  };
+}
+
+function errorMessageOf(err: unknown): string {
+  if (err instanceof ApiRequestError) return err.message;
+  if (err instanceof Error) return err.message;
+  return String(err);
+}
 
 export default function Scan() {
   const { t } = useLanguage();
@@ -32,6 +111,24 @@ export default function Scan() {
   const [mode, setMode] = useState<ScannerMode>("barcode");
   const [torch, setTorch] = useState(false);
   const [facing, setFacing] = useState<"back" | "front">("back");
+  const [status, setStatus] = useState<ScanUiStatus>("idle");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const cameraRef = useRef<CameraView>(null);
+  // guard ด้วย ref ไม่ใช่ state เพราะ setState ไม่ sync — กดชัตเตอร์รัวๆ สองครั้งในติ๊กเดียวกัน
+  // จะอ่าน status เดิม (ยังเป็น "idle") ได้ทั้งคู่ ยิง analyzeLabel() ซ้อนกันสองคำขอ
+  const inFlightRef = useRef(false);
+
+  // กลับมาจอนี้ทุกครั้ง (เช่นกด "Scan Another" ที่ product-analysis แล้ว router.back() มา) ต้อง
+  // เคลียร์ scanned/status ให้กลับมาสแกนต่อได้จริง — ไม่งั้น scanned ที่ค้างเป็น true จากรอบก่อน
+  // จะปิด onBarcodeScanned ตลอดไป เพราะ Stack navigator ไม่ remount component เดิมตอน back()
+  useFocusEffect(
+    useCallback(() => {
+      setScanned(false);
+      setStatus("idle");
+      setErrorMessage(null);
+      inFlightRef.current = false;
+    }, [])
+  );
 
   // Still figuring out if camera permission was granted
   if (!permission) {
@@ -49,34 +146,80 @@ export default function Scan() {
     );
   }
 
-  function handleBarcodeScanned({ data }: { data: string }) {
-    // Prevent firing multiple times while camera stays pointed at the same barcode
-    if (scanned) return;
-    setScanned(true);
-
-    // ⚠️ ขั้นต่อไปต้องเรียก scanBarcode(data) จาก @/lib/api ซึ่งยิงไปที่ POST /api/scan
-    // **ห้าม** ยิง Open Food Facts ตรงจากแอป — กติกาทีมระบุไว้ใน docs/AI_START_HERE.md หัวข้อ 5.4
-    // เพราะ logic ค้นหา 3 ชั้นอยู่ที่ backend ถ้ายิงตรงจะเห็นแค่ Layer 2 (~24% ของสินค้าไทย)
-    // และ logic จะแตกเป็นสองที่
-    console.log("[scan] barcode:", data);
-
-    // ยังไม่มีหน้าแสดงผล (Product Analysis เป็น Group 4) — กลับหน้าเดิมไปก่อน
-    router.back();
+  function goToAnalysis(result: AnalysisResult) {
+    router.push({ pathname: "/product-analysis", params: { result: JSON.stringify(result) } });
   }
 
-  function handleCapture() {
-    console.log("[scan] capture pressed, mode:", mode);
-    router.back();
+  function resetAfterError() {
+    setStatus("idle");
+    setErrorMessage(null);
+    setScanned(false);
+  }
+
+  async function handleBarcodeScanned({ data }: { data: string }) {
+    // Prevent firing multiple times while camera stays pointed at the same barcode
+    if (scanned || inFlightRef.current) return;
+    inFlightRef.current = true;
+    setScanned(true);
+    setStatus("loading");
+
+    try {
+      const response = await scanBarcode(data);
+      const result = fromScanResponse(response);
+
+      if (!result) {
+        // found:false ไม่ใช่ error ตาม API_CONTRACT.md — แต่ยังไม่มีที่ให้ไปต่อ (Product Analysis
+        // ต้องมีผลจริงถึงจะเปิดได้) ใช้ overlay เดียวกับ error เพื่อความสม่ำเสมอของ UI ผู้ใช้เห็น
+        // แค่ "ทำต่อไม่ได้ ลองใหม่ได้" — response.message เป็นภาษาไทยพร้อมแสดงผลอยู่แล้ว
+        setStatus("error");
+        setErrorMessage(response.message ?? null);
+        return;
+      }
+
+      setStatus("idle");
+      goToAnalysis(result);
+    } catch (err) {
+      setStatus("error");
+      setErrorMessage(errorMessageOf(err));
+    } finally {
+      inFlightRef.current = false;
+    }
+  }
+
+  async function handleCapture() {
+    // shutter ในโหมด barcode ไม่ทำอะไร — barcode ใช้ auto-detect (onBarcodeScanned) ล้วนๆ
+    // ตาม HANDOFF ไม่มี state ไหนของโหมดนี้ที่กดชัตเตอร์แล้วทำงาน
+    // guard ด้วย inFlightRef ไม่ใช่ status === "loading" — สองแตะเร็วๆ ในติ๊กเดียวกันอ่าน status
+    // ที่ยังไม่ re-render ได้ทั้งคู่ ต้องใช้ ref ที่ set แบบ synchronous กันคำขอซ้อน
+    if (mode === "barcode" || inFlightRef.current) return;
+    inFlightRef.current = true;
+
+    setStatus("loading");
+    try {
+      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.7 });
+      if (!photo) throw new Error("ถ่ายรูปไม่สำเร็จ กรุณาลองใหม่");
+
+      const response = await analyzeLabel({ uri: photo.uri, name: "label.jpg", type: "image/jpeg" });
+      const result = fromAnalyzeLabelResponse(response, t("unidentifiedProductFromPhoto"));
+      setStatus("idle");
+      goToAnalysis(result);
+    } catch (err) {
+      setStatus("error");
+      setErrorMessage(errorMessageOf(err));
+    } finally {
+      inFlightRef.current = false;
+    }
   }
 
   return (
     <View style={styles.screen}>
       <CameraView
+        ref={cameraRef}
         style={StyleSheet.absoluteFill}
         facing={facing}
         enableTorch={torch}
         barcodeScannerSettings={{ barcodeTypes: ["ean13", "ean8"] }}
-        onBarcodeScanned={mode === "barcode" && !scanned ? handleBarcodeScanned : undefined}
+        onBarcodeScanned={mode === "barcode" && !scanned && status === "idle" ? handleBarcodeScanned : undefined}
       />
 
       {/* 4-band spotlight scrim around the viewfinder — see file header note */}
@@ -114,7 +257,7 @@ export default function Scan() {
           what's behind it, so it gets the standard barcode-scanner-hint pill treatment
           instead of relying on a text shadow alone. */}
       <View style={[styles.hintWrap, { bottom: 196 }]} pointerEvents="none">
-        <Text style={styles.hint}>{t("scanHint")}</Text>
+        <Text style={styles.hint}>{mode === "barcode" ? t("scanHint") : t("scanAiMealMode")}</Text>
       </View>
 
       <ScannerChrome
@@ -126,7 +269,35 @@ export default function Scan() {
         onClose={() => router.back()}
         onFlipCamera={() => setFacing((f) => (f === "back" ? "front" : "back"))}
         onPickPhoto={() => console.log("[scan] pick photo pressed")}
+        status={status === "error" ? "error" : status === "loading" ? "scanning" : "idle"}
       />
+
+      {status === "loading" ? (
+        <View style={styles.overlayCenter} pointerEvents="none">
+          <View style={styles.overlayCard}>
+            <ActivityIndicator color="#FAFAF8" size="large" />
+            <Text style={styles.overlayText}>{t("scanAnalyzing")}</Text>
+          </View>
+        </View>
+      ) : null}
+
+      {status === "error" ? (
+        <View style={styles.overlayCenter}>
+          <View style={[styles.overlayCard, { backgroundColor: "rgba(11,15,14,0.9)" }]}>
+            <Icon name="exclamationmark.triangle" size={32} color="#FF6B57" />
+            <Text style={styles.overlayTitle}>{t("scanErrorTitle")}</Text>
+            {errorMessage ? <Text style={styles.overlayText}>{errorMessage}</Text> : null}
+            <View style={styles.overlayButtonRow}>
+              <View style={{ flex: 1 }}>
+                <Button title={t("back")} variant="secondary" onPress={() => router.back()} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button title={t("retry")} variant="primary" onPress={resetAfterError} />
+              </View>
+            </View>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -189,5 +360,41 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     borderRadius: radius.pill,
     overflow: "hidden",
+  },
+  overlayCenter: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: space.xl,
+  },
+  overlayCard: {
+    width: "100%",
+    maxWidth: 320,
+    alignItems: "center",
+    gap: space.sm,
+    padding: space.xl,
+    borderRadius: radius.card,
+    backgroundColor: "rgba(11,15,14,0.72)",
+  },
+  overlayTitle: {
+    color: "#FAFAF8",
+    fontSize: 17,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  overlayText: {
+    color: "rgba(250,250,248,0.85)",
+    fontSize: 15,
+    textAlign: "center",
+  },
+  overlayButtonRow: {
+    flexDirection: "row",
+    gap: space.sm,
+    marginTop: space.sm,
+    alignSelf: "stretch",
   },
 });

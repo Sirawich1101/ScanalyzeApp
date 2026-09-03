@@ -1,0 +1,261 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import express from "express";
+
+import { mealLogRouter } from "../src/routes/mealLog";
+import * as authLib from "../src/lib/auth";
+import * as mealLogStore from "../src/services/mealLogStore";
+import { todayInBangkok } from "../src/services/mealLogSummary";
+
+function makeApp() {
+  const app = express();
+  app.use(express.json());
+  app.use("/api", mealLogRouter);
+  return app;
+}
+
+async function withServer(fn: (baseUrl: string) => Promise<void>) {
+  const server = makeApp().listen(0);
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("หา port ของ server ทดสอบไม่เจอ");
+
+  try {
+    await fn(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+test("GET /api/meal-log: ไม่ได้ล็อกอิน ต้อง 401", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => null);
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log`);
+    assert.equal(res.status, 401);
+  });
+});
+
+test("GET /api/meal-log: date รูปแบบผิด ต้อง 400", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log?date=not-a-date`);
+    const body = (await res.json()) as any;
+    assert.equal(res.status, 400);
+    assert.equal(body.error, "invalid_date");
+  });
+});
+
+test("GET /api/meal-log: date เป็นวันที่ไม่มีจริง (2024-02-30) ต้อง 400", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log?date=2024-02-30`);
+    assert.equal(res.status, 400);
+  });
+});
+
+test("GET /api/meal-log: ไม่ส่ง date มา ต้อง default เป็นวันนี้ตามเวลาไทย", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(mealLogStore, "getMealLogEntriesForRange", async () => []);
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log`);
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 200);
+    assert.equal(body.date, todayInBangkok());
+  });
+});
+
+test("GET /api/meal-log: รวมยอด cal/protein/carbs/fat จาก nutriments คูณ portions และคำนวณ upfPercent", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(mealLogStore, "getMealLogEntriesForRange", async () => [
+    {
+      id: "entry-1",
+      barcode: "3017620422003",
+      portions: 2,
+      meal_type: "breakfast",
+      logged_at: "2026-08-28T02:00:00.000Z",
+      products: {
+        name_en: "Nutella",
+        name_th: null,
+        brand: "Ferrero",
+        nova_group: 4,
+        nutriscore_grade: "e",
+        nutriments: {
+          "energy-kcal_100g": 539,
+          proteins_100g: 6.3,
+          carbohydrates_100g: 57.5,
+          fat_100g: 30.9,
+        },
+      },
+    },
+    {
+      id: "entry-2",
+      barcode: "8850100000001",
+      portions: 1,
+      meal_type: "lunch",
+      logged_at: "2026-08-28T05:00:00.000Z",
+      products: {
+        name_en: null,
+        name_th: "ข้าวกล้อง",
+        brand: null,
+        nova_group: 1,
+        nutriscore_grade: "a",
+        nutriments: {
+          "energy-kcal_100g": 111,
+          proteins_100g: 2.6,
+          carbohydrates_100g: 23,
+          fat_100g: 0.9,
+        },
+      },
+    },
+  ]);
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log?date=2026-08-28`);
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 200);
+    assert.equal(body.entries.length, 2);
+
+    const nutellaEntry = body.entries.find((e: any) => e.id === "entry-1");
+    assert.equal(nutellaEntry.product, "Nutella");
+    assert.equal(nutellaEntry.brand, "Ferrero");
+    assert.equal(nutellaEntry.nova, 4);
+    assert.equal(nutellaEntry.nutriScore, "e");
+    assert.equal(nutellaEntry.cal, 539 * 2);
+    assert.equal(nutellaEntry.protein, 6.3 * 2);
+
+    // 1 ใน 2 เอนทรีเป็น NOVA 4 → 50%
+    assert.equal(body.summary.upfPercent, 50);
+    // (539*2 + 111*1) = 1189
+    assert.equal(body.summary.cal, 1189);
+  });
+});
+
+test("GET /api/meal-log: สินค้าไม่มี nutriments เลย (เช่นมาจาก Gemini) ต้องได้ null ทั้งเอนทรีเดี่ยวและ summary — summary.cal เป็น null ไม่ใช่ 0 เพราะไม่มีเอนทรีไหนมีข้อมูลเลยสักตัว (qualifying count 0)", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(mealLogStore, "getMealLogEntriesForRange", async () => [
+    {
+      id: "entry-1",
+      barcode: "0000000000001",
+      portions: 1,
+      meal_type: null,
+      logged_at: "2026-08-28T02:00:00.000Z",
+      products: {
+        name_en: null,
+        name_th: "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)",
+        brand: null,
+        nova_group: 4,
+        nutriscore_grade: null,
+        nutriments: null,
+      },
+    },
+  ]);
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log?date=2026-08-28`);
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 200);
+    assert.equal(body.entries[0].cal, null);
+    assert.equal(body.entries[0].protein, null);
+    // ไม่มีเอนทรีไหนมีข้อมูลโภชนาการเลยสักตัว (qualifying count เป็น 0) → summary.cal เป็น null
+    // ไม่ใช่ 0 ที่จะอ่านผิดเป็น "วันนี้กินแล้ว 0 แคล" ทั้งที่ไม่มีอะไรให้วัดเลย
+    assert.equal(body.summary.cal, null);
+    assert.equal(Number.isNaN(body.summary.cal), false);
+    // แต่ยังนับเข้า upfPercent ได้ปกติ (มาจาก nova_group ไม่ใช่ nutriments — เอนทรีนี้มีอยู่จริง)
+    assert.equal(body.summary.upfPercent, 100);
+  });
+});
+
+test("GET /api/meal-log: ไม่มีเอนทรีเลยในวันนั้น ต้องได้ summary เป็น null ทั้งหมด (0/0 หาค่าไม่ได้จริง ไม่ใช่ 0 ที่วัดได้)", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(mealLogStore, "getMealLogEntriesForRange", async () => []);
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log?date=2026-08-28`);
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(body.entries, []);
+    assert.equal(body.summary.upfPercent, null);
+    assert.equal(body.summary.cal, null);
+  });
+});
+
+test("POST /api/meal-log: ไม่ได้ล็อกอิน ต้อง 401", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => null);
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log`, { method: "POST" });
+    assert.equal(res.status, 401);
+  });
+});
+
+test("POST /api/meal-log: barcode รูปแบบผิด ต้อง 400", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ portions: 1 }),
+    });
+    const body = (await res.json()) as any;
+    assert.equal(res.status, 400);
+    assert.equal(body.error, "invalid_barcode");
+  });
+});
+
+test("POST /api/meal-log: บาร์โค้ดไม่มีอยู่ในแคตตาล็อก ต้อง 400 ไม่ใช่ FK violation ดิบๆ และไม่ insert", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(mealLogStore, "findProductByBarcode", async () => null);
+  const insertSpy = t.mock.method(mealLogStore, "insertMealLogEntry", async () => {
+    throw new Error("ไม่ควรถูกเรียก");
+  });
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ barcode: "9999999999999" }),
+    });
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 400);
+    assert.equal(body.error, "product_not_found");
+    assert.equal(insertSpy.mock.callCount(), 0);
+  });
+});
+
+test("POST /api/meal-log: สำเร็จ — portions/mealType default ให้ถ้าไม่ส่งมา", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(mealLogStore, "findProductByBarcode", async () => ({ barcode: "3017620422003" }));
+  const insertSpy = t.mock.method(mealLogStore, "insertMealLogEntry", async () => ({
+    id: "new-entry",
+    barcode: "3017620422003",
+    portions: 1,
+    meal_type: null,
+    logged_at: "2026-08-28T02:00:00.000Z",
+  }));
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ barcode: "3017620422003" }),
+    });
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 201);
+    assert.equal(body.id, "new-entry");
+    assert.equal(body.mealType, null);
+    assert.equal(insertSpy.mock.callCount(), 1);
+    const args = insertSpy.mock.calls[0].arguments;
+    assert.deepEqual(args, ["user-1", "3017620422003", 1, null]);
+  });
+});

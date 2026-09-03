@@ -43,7 +43,8 @@ const OUTPUT_FORMAT = `
 {
   "ingredients": string[],          // ส่วนผสมแต่ละอย่าง แยกเป็นรายการ ตามที่เขียนบนฉลาก
   "novaGroup": 1 | 2 | 3 | 4,
-  "novaReason": string,             // อธิบายสั้นๆ ว่าตัดสินจากอะไร ถ้าเป็น NOVA 4 ต้องระบุตัวบ่งชี้ที่เจอ
+  "novaReasonTh": string,           // อธิบายสั้นๆ เป็นภาษาไทยว่าตัดสินจากอะไร ถ้าเป็น NOVA 4 ต้องระบุตัวบ่งชี้ที่เจอ
+  "novaReasonEn": string,           // แปล novaReasonTh เป็นภาษาอังกฤษ ความหมายเดียวกันเป๊ะ — แอปนี้เป็นแอปสองภาษา (ไทย/อังกฤษ) ห้ามตอบเป็นภาษาไทยแม้ข้อความอื่นในคำสั่งนี้จะเป็นภาษาไทยทั้งหมดก็ตาม
   "allergensInProduct": string[],   // ชื่อภาษาไทย เช่น ["กลูเตน","นม","ไข่","ถั่วเหลือง","ถั่วลิสง","งา","ปลา","กุ้ง","หอย","ซัลไฟต์"]
   "confidence": "high" | "medium" | "low",
   "rawText": string                 // ข้อความส่วนผสมทั้งหมดที่อ่านได้ ตามต้นฉบับ
@@ -97,7 +98,8 @@ ${OUTPUT_FORMAT}`;
 export interface GeminiLabelResult {
   ingredients: string[];
   novaGroup: 1 | 2 | 3 | 4;
-  novaReason: string;
+  novaReasonTh: string;
+  novaReasonEn: string;
   allergensInProduct: string[];
   confidence: "high" | "medium" | "low";
   rawText: string;
@@ -124,7 +126,8 @@ export function parseGeminiResponse(text: string): GeminiLabelResult {
   return {
     ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [],
     novaGroup: nova as 1 | 2 | 3 | 4,
-    novaReason: parsed.novaReason ?? "",
+    novaReasonTh: parsed.novaReasonTh ?? "",
+    novaReasonEn: parsed.novaReasonEn ?? "",
     allergensInProduct: Array.isArray(parsed.allergensInProduct) ? parsed.allergensInProduct : [],
     confidence: ["high", "medium", "low"].includes(parsed.confidence) ? parsed.confidence : "low",
     rawText: parsed.rawText ?? "",

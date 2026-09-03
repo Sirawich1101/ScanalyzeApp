@@ -1,26 +1,114 @@
 /**
- * เก็บคำตอบจากหน้า onboarding ไว้ในเครื่อง (AsyncStorage)
+ * เก็บคำตอบจากหน้า onboarding ไว้ในเครื่อง (AsyncStorage) เสมอ — เร็วและใช้งานได้ก่อนมี session ด้วย
+ * ซ้ำกับการซิงก์ขึ้น backend จริง (ดู syncOrWarn ด้านล่าง, PUT /api/me, PUT /api/me/allergens)
+ * ไม่ใช่แหล่งข้อมูลตัวจริงตัวเดียวอีกต่อไป (ตัดสินใจแล้วตาม docs/DECISION_user_allergens.md
+ * ทางเลือก B — เดิมไฟล์นี้เคยเขียนไว้ว่า "ทีมยังไม่ตกลง" ซึ่งไม่จริงแล้วตั้งแต่ J.7)
  *
- * ทำไมยังเก็บแค่ในเครื่อง:
- * ทีมยัง "ยังไม่ตกลง" ว่าหน้าตั้งค่าสารก่อภูมิแพ้จะเขียนลงตาราง user_allergens ยังไง
- * — จะให้ frontend เขียนตรงเข้า Supabase (ขัดกฎที่ว่าข้อมูลต้องผ่าน backend) หรือเพิ่ม API ใหม่
- * ดู `docs/PROJECT_STATE.md` หัวข้อ 4 — คนตัดสินคือ Sirawich
- *
- * ไฟล์นี้จึงทำหน้าที่แค่ "ไม่ให้ข้อมูลที่ผู้ใช้กรอกหายไปเฉยๆ" และเก็บสารก่อภูมิแพ้
- * เป็นชื่อไทยตาม CANONICAL_ALLERGENS ไว้แล้ว ตัดสินใจทางไหนก็ซิงก์ขึ้นเซิร์ฟเวอร์ได้ทันที
- * โดยไม่ต้องแปลงข้อมูลใหม่
+ * เก็บสารก่อภูมิแพ้เป็นชื่อไทยตาม CANONICAL_ALLERGENS ไว้แล้ว เพราะเป็นรูปแบบเดียวกับที่ต้องส่งขึ้น
+ * เซิร์ฟเวอร์พอดี ไม่ต้องแปลงข้อมูลใหม่ตอนซิงก์
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useEffect, useState } from "react";
+import { Alert } from "react-native";
 
+import { getMyProfile } from "./api";
 import type { CanonicalAllergen } from "./allergens";
+import { useLanguage } from "./i18n";
+import type { TranslationKey } from "./i18n/translations";
+import { getSupabase, isSupabaseConfigured } from "./supabase";
+import type { ProfileResponse } from "./types";
 
 const STORAGE_KEY = "scanalyze.profile.v1";
 
-// Mock persona — no real auth/user profile yet (screen 07 Home's "J" avatar and the
-// login screen both reference this same identity). Shared here so Settings/Profile
-// (screens 15/16) show the exact same name and email rather than two invented copies.
-export const MOCK_USER_NAME = "Jules";
-export const MOCK_USER_EMAIL = "jules@scanalyze.app";
+/**
+ * เดิมหน้า Home/Settings/Profile (screens 07/15/16) โชว์ "Jules" / "jules@scanalyze.app" คงที่
+ * (MOCK_USER_NAME/MOCK_USER_EMAIL เดิม) — auth เป็นของจริงแล้ว ต้องดึงอีเมลจริงจาก session และ
+ * ชื่อจริงจาก user_profiles.display_name (ผ่าน GET /api/me)
+ *
+ * display_name เป็น null ได้จริง (onboarding ยังเขียนแค่ AsyncStorage ไม่เคยเขียนขึ้น backend
+ * เลย ดู lib/profile.ts's UserProfile ด้านล่าง — ไม่มีฟิลด์ชื่อด้วยซ้ำ) — กรณีนี้ตกไปใช้
+ * profileNameFallback (ข้อความกลางๆ ตรงๆ ว่า "ยังไม่รู้จักชื่อ" ไม่ใช่ชื่อปลอมแบบ "Jules")
+ * แทนที่จะโชว์อีเมลซ้ำเป็นชื่อ (ที่นี่มักโชว์คู่กับอีเมลอยู่แล้วบรรทัดถัดไป จะกลายเป็นข้อความ
+ * เดียวกันซ้ำสองบรรทัด — บั๊กคลาสเดียวกับที่ชื่อสินค้า/ยี่ห้อเคยซ้ำกันในจอ Meal Log)
+ */
+export interface CurrentUser {
+  email: string | null;
+  displayName: string | null;
+}
+
+// 3 จอ (07/15/16) เรียก useCurrentUser() แยกกัน — Home mount ใหม่ทุกครั้งที่กลับมาที่แท็บ ถ้าไม่
+// cache จะยิง auth.getSession()/GET /api/me ซ้ำทุกครั้งที่จอไหนก็ตาม mount โดยไม่มีประโยชน์เพิ่ม
+// (ค่าอีเมล/ชื่อไม่เปลี่ยนระหว่าง session) module-level cache นี้ทำให้ mount ที่ 2 เป็นต้นไปอ่านค่า
+// ที่ resolve แล้วได้ทันทีจาก useState initializer โดยไม่ต้องรอ fetch ใหม่ — undefined หมายถึง
+// "ยังไม่เคย resolve ใน session นี้", null หมายถึง "resolve แล้วแต่ไม่มีค่าจริง" ต้องแยกสองสถานะนี้
+// เพราะอีเมล/ชื่อจริงเป็น null ได้ (ไม่ login / ยังไม่มี display_name)
+let cachedEmail: string | null | undefined;
+let cachedDisplayName: string | null | undefined;
+
+export function useCurrentUser(): CurrentUser {
+  const [email, setEmail] = useState<string | null>(cachedEmail ?? null);
+  const [displayName, setDisplayName] = useState<string | null>(cachedDisplayName ?? null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (cachedEmail === undefined) {
+      if (isSupabaseConfigured()) {
+        getSupabase()
+          .auth.getSession()
+          .then(({ data }) => {
+            cachedEmail = data.session?.user?.email ?? null;
+            if (!cancelled) setEmail(cachedEmail);
+          })
+          .catch(() => {
+            // อ่าน session ไม่ได้ก็ถือว่าไม่รู้อีเมล ไม่ใช่เรื่องที่ต้องทำให้จอพัง
+            cachedEmail = null;
+          });
+      } else {
+        cachedEmail = null;
+      }
+    }
+
+    if (cachedDisplayName === undefined) {
+      getMyProfile()
+        .then((profile) => {
+          cachedDisplayName = profile?.displayName ?? null;
+          if (!cancelled) setDisplayName(cachedDisplayName);
+        })
+        .catch(() => {
+          cachedDisplayName = null;
+          if (!cancelled) setDisplayName(null);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { email, displayName };
+}
+
+/**
+ * เรียกตอน sign out เท่านั้น — เคลียร์ cache ด้านบนกลับเป็น "ยังไม่เคย resolve" (undefined)
+ *
+ * ไม่งั้นสลับบัญชีบนเครื่องเดียวกันโดยไม่ force-quit แอป (เช่นทดสอบหลายบัญชี) จะยังเห็นอีเมล/ชื่อ
+ * ของบัญชีเก่าค้างอยู่ที่ Profile/Settings ทันทีหลังล็อกอินบัญชีใหม่ — useCurrentUser ข้ามการ fetch
+ * ใหม่ทุกครั้งที่ cachedEmail/cachedDisplayName ไม่ใช่ undefined โดยไม่รู้ว่า session เปลี่ยนไปแล้ว
+ */
+export function clearCurrentUserCache(): void {
+  cachedEmail = undefined;
+  cachedDisplayName = undefined;
+}
+
+/** ชื่อที่จะโชว์จริง + อักษรย่อสำหรับวงกลม avatar — ห่อ useCurrentUser ไว้เพราะ 3 จอ (07/15/16)
+ * ต้องได้ผลลัพธ์เดียวกันเป๊ะ ไม่ใช่คำนวณ fallback เองแยกกันจนหน้าตาไม่ตรงกัน */
+export function useDisplayIdentity(): { name: string; initial: string; email: string | null } {
+  const { t } = useLanguage();
+  const { displayName, email } = useCurrentUser();
+  const name = displayName || t("profileNameFallback");
+  return { name, initial: name[0]?.toUpperCase() ?? "?", email };
+}
 
 export interface UserProfile {
   age?: string;
@@ -67,4 +155,80 @@ export async function saveProfile(patch: UserProfile): Promise<void> {
 
 export async function clearProfile(): Promise<void> {
   await AsyncStorage.removeItem(STORAGE_KEY);
+}
+
+/**
+ * เรียก sync ขึ้น backend ระหว่าง onboarding (04/05/06 เรียกตัวนี้ตัวเดียวกันหมด ไม่ใช่ทำ error
+ * UI แยกกันคนละแบบ) — ไม่สำเร็จก็ไม่ทำให้ค้างอยู่หน้า onboarding ตลอดไป (ต้อง "ไปต่อได้เสมอ")
+ * แต่ก็ห้ามเงียบเหมือนสำเร็จ (ตรงนี้คือรูปแบบบั๊กเดิมที่เกิดมาแล้ว 5 ครั้งในโปรเจกต์นี้ — ข้อมูลที่
+ * ไม่รู้ว่าบันทึกจริงหรือเปล่า ต้องไม่โชว์เหมือนบันทึกสำเร็จแล้ว)
+ *
+ * ข้อมูลอยู่ใน AsyncStorage อยู่แล้วเสมอไม่ว่า sync จะสำเร็จไหม (ผู้เรียก saveProfile() ไว้ก่อน
+ * เรียกตัวนี้เสมอ) ข้อความเตือนจึงบอกได้ตรงๆ ว่า "ปลอดภัยอยู่ในเครื่องนี้" โดยไม่โกหก
+ */
+export async function syncOrWarn(t: (key: TranslationKey) => string, sync: () => Promise<void>): Promise<void> {
+  try {
+    await sync();
+  } catch (err) {
+    console.warn("[onboarding] ซิงก์ขึ้น backend ไม่สำเร็จ", err);
+    await new Promise<void>((resolve) => {
+      // onDismiss กัน promise ค้าง (ปุ่ม Continue โชว์ shimmer ค้างตลอดไปแล้วไปต่อไม่ได้เลย) กรณี
+      // alert ถูกปิดโดยไม่ได้กดปุ่มไหนเลย เช่น VoiceOver escape gesture บน iOS — Promise เองรับ
+      // resolve() ซ้ำได้อยู่แล้วโดยไม่มีผลข้างเคียง (ครั้งแรกชนะเสมอ) จึงไม่ต้องกัน race เอง
+      Alert.alert(
+        t("onboardingSyncFailedTitle"),
+        t("onboardingSyncFailedBody"),
+        [
+          { text: t("retry"), onPress: () => resolve(syncOrWarn(t, sync)) },
+          { text: t("continueAnyway"), style: "cancel", onPress: () => resolve() },
+        ],
+        { onDismiss: () => resolve() }
+      );
+    });
+  }
+}
+
+export type OnboardingDestination = "/health-goal" | "/about-you" | "/health-concerns" | "/home";
+
+/**
+ * ตัดสินใจว่า session ที่เพิ่งได้มา (login.tsx สำเร็จ หรือ _layout.tsx เจอ session ค้างตอน
+ * cold-start) ควรไปหน้าไหนต่อ — อ่านจาก GET /api/me (ProfileResponse) จริง แทนการสมมติว่า
+ * "มีบัญชีอยู่แล้ว = ทำ onboarding ครบแล้วเสมอ" (สมมติฐานเดิมที่ทั้งสองจอนี้ใช้มาตั้งแต่ PROMPT J.3
+ * — ตอนนั้น GET /api/me ยังไม่มีให้เช็คจริง) สมมติฐานเดิมทำให้ผู้ใช้ที่เริ่ม onboarding ไปครึ่งทาง
+ * แล้วแอปถูกปิด/สลับแท็บกลางคัน ไม่มีทางกลับเข้าไปทำต่อได้อีกเลย เพราะทั้ง login และ cold-start
+ * ส่งตรงไป /home ไม่ว่าอะไรก็ตาม (ดู PROMPT J.8)
+ *
+ * เกณฑ์การกลับเข้าไปทำต่อ ไม่ใช่การตรวจทีละฟิลด์ทุกตัวใน about-you เพราะทุกฟิลด์ที่นั่น (age/height/
+ * weight/activityLevel) เป็น optional และ Skip ได้โดยไม่ทิ้งร่องรอยอะไรเลย — ไม่มีทาง detect
+ * "เคยเห็นจอนี้แล้วแต่เลือกไม่ตอบ" ได้แม่นยำเหมือนกับ allergens (ที่มี allergens_confirmed_at
+ * เป็นสัญญาณตรงๆ) จึงใช้เกณฑ์นี้แทน:
+ *
+ * 1. profile === null (ยังไม่เคยเรียก PUT /api/me สำเร็จเลยสักครั้ง) → /health-goal จุดเริ่มต้นจริง
+ * 2. allergensConfirmedAt มีค่า → onboarding เสร็จสมบูรณ์แล้ว → /home ไม่ถามซ้ำอะไรทั้งนั้น
+ * 3. มีข้อมูล about-you อย่างน้อย 1 ฟิลด์ → /health-concerns ไม่ว่า goal จะตั้งไว้หรือไม่ก็ตาม
+ *    (แก้ PROMPT K.6: เดิมเช็ค !goal ก่อนข้อนี้ ทำให้คนที่ Skip health-goal.tsx แต่กรอก about-you
+ *    จริงจัง — goal ยังเป็น null อยู่ — ถูกเด้งกลับไป /health-goal ซ้ำทุกครั้งที่ login ทั้งที่ไปถึง
+ *    about-you แล้วจริงๆ ต่างจาก allergens ที่มีสัญญาณ "ยืนยันแล้ว" ตรงๆ goal ไม่มีสัญญาณแบบนั้น
+ *    เลย — Skip ของมันไม่เคยเขียนอะไรเลยสักครั้ง (ไม่ใช่แค่ไม่ sync ขึ้น backend แต่ไม่เรียก
+ *    saveProfile() ด้วยซ้ำ) จึงต้องใช้หลักฐานที่มีจริง (ข้อมูล about-you) แทนการเช็ค goal ตรงๆ
+ *    ก่อนจะรู้ว่าควรเด้งกลับไปเริ่มจาก health-goal ไหม — "เปลี่ยนได้ทุกเมื่อ" ของ K.5 ควรหมายความ
+ *    ว่า goal ที่ไม่เคยตอบไม่บล็อกการไปต่อจริงๆ ไม่ใช่แค่บล็อกน้อยลง)
+ * 4. goal เป็น null และ about-you ก็ว่างเปล่าทุกฟิลด์ (ข้อ 3 ไม่ผ่าน) → /health-goal ยังไม่เคยทำ
+ *    อะไรเลยจริงๆ จุดเริ่มต้นที่ถูกต้อง
+ * 5. อื่นๆ (มี goal แล้ว แต่ about-you ทุกฟิลด์ยังว่างเปล่า) → /about-you ขั้นต่อไปที่ยังไม่เคยทำ
+ */
+export function resolveOnboardingDestination(profile: ProfileResponse | null): OnboardingDestination {
+  if (!profile) return "/health-goal";
+  if (profile.allergensConfirmedAt) return "/home";
+
+  const hasAboutYouData =
+    profile.age !== null ||
+    profile.heightCm !== null ||
+    profile.weightKg !== null ||
+    profile.targetWeightKg !== null ||
+    profile.activityLevel !== null;
+  if (hasAboutYouData) return "/health-concerns";
+
+  if (!profile.goal) return "/health-goal";
+  return "/about-you";
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { normalizeAllergenTags } from "../src/lib/allergens";
+import { diffAllergenLists, isCanonicalAllergen, normalizeAllergenTags } from "../src/lib/allergens";
 
 test("แปลง tag ของ Open Food Facts เป็นชื่อไทย", () => {
   assert.deepEqual(normalizeAllergenTags(["en:milk"]), ["นม"]);
@@ -41,4 +41,47 @@ test("ครอบคลุมสารก่อภูมิแพ้หลั�
   // ถ้ามีตัวไหนแปลไม่ออก มันจะหลุดมาเป็นข้อความมีขีดกลางหรือภาษาอังกฤษ
   const untranslated = result.filter((name) => /[a-z-]/i.test(name));
   assert.deepEqual(untranslated, [], `ยังแปลไม่ครบ: ${untranslated.join(", ")}`);
+});
+
+test("isCanonicalAllergen: รับชื่อไทยที่ถูกต้องตามทั้ง 14 ชนิด", () => {
+  assert.equal(isCanonicalAllergen("นม"), true);
+  assert.equal(isCanonicalAllergen("สัตว์น้ำเปลือกแข็ง (กุ้ง/ปู)"), true);
+});
+
+test("isCanonicalAllergen: ปฏิเสธชื่ออังกฤษ/พิมพ์ผิด — จุดตรวจที่ PUT /api/me/allergens พึ่งพา", () => {
+  // เคสจริงที่เคยเกิด: frontend เก็บ "Milk" แทน "นม" แล้ว matching ล้มเหลวเงียบๆ
+  // (ดู docs/DECISION_user_allergens.md) — ด่านนี้ต้องจับได้ตั้งแต่ก่อนเขียนลงตาราง
+  assert.equal(isCanonicalAllergen("Milk"), false);
+  assert.equal(isCanonicalAllergen("milk"), false);
+  assert.equal(isCanonicalAllergen(""), false);
+});
+
+test("diffAllergenLists: ไม่มีอะไรเปลี่ยน ต้องไม่ลบหรือเพิ่มอะไรเลย", () => {
+  const { toRemove, toAdd } = diffAllergenLists(["นม", "กลูเตน"], ["นม", "กลูเตน"]);
+  assert.deepEqual(toRemove, []);
+  assert.deepEqual(toAdd, []);
+});
+
+test("diffAllergenLists: เพิ่มใหม่อย่างเดียว ของเดิมต้องไม่ถูกแตะ (ไม่มีช่วงที่รายการว่างเปล่า)", () => {
+  const { toRemove, toAdd } = diffAllergenLists(["นม"], ["นม", "กลูเตน"]);
+  assert.deepEqual(toRemove, []);
+  assert.deepEqual(toAdd, ["กลูเตน"]);
+});
+
+test("diffAllergenLists: ลบออกอย่างเดียว", () => {
+  const { toRemove, toAdd } = diffAllergenLists(["นม", "กลูเตน"], ["นม"]);
+  assert.deepEqual(toRemove, ["กลูเตน"]);
+  assert.deepEqual(toAdd, []);
+});
+
+test("diffAllergenLists: แทนที่ทั้งชุดด้วยรายการใหม่ทั้งหมด", () => {
+  const { toRemove, toAdd } = diffAllergenLists(["นม"], ["ไข่", "ปลา"]);
+  assert.deepEqual(toRemove, ["นม"]);
+  assert.deepEqual(toAdd, ["ไข่", "ปลา"]);
+});
+
+test("diffAllergenLists: ล้างทั้งหมด (incoming เป็น [])", () => {
+  const { toRemove, toAdd } = diffAllergenLists(["นม", "กลูเตน"], []);
+  assert.deepEqual(toRemove, ["นม", "กลูเตน"]);
+  assert.deepEqual(toAdd, []);
 });

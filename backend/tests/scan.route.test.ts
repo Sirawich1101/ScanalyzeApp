@@ -5,6 +5,7 @@ import express from "express";
 import { scanRouter } from "../src/routes/scan";
 import * as productLookup from "../src/services/productLookup";
 import * as authLib from "../src/lib/auth";
+import * as scanHistoryStore from "../src/services/scanHistoryStore";
 
 /**
  * ทดสอบระดับ route จริง — spin up Express บน ephemeral port แล้วยิง fetch จริง ไม่ใช่แค่เรียก
@@ -61,10 +62,14 @@ test("POST /api/scan: เจอสินค้าจาก cache (searchSupabase
 
     assert.equal(res.status, 200);
     assert.equal(body.found, true);
-    assert.equal(typeof body.upfExplainer, "string");
-    assert.match(body.upfExplainer, /NOVA 4/);
-    assert.doesNotMatch(body.upfExplainer, /พบวัตถุเจือปนอาหาร/); // ไม่มี additives จริง ไม่ควรมีประโยคนี้
+    assert.equal(typeof body.upfExplainerTh, "string");
+    assert.equal(typeof body.upfExplainerEn, "string");
+    assert.match(body.upfExplainerTh, /NOVA 4/);
+    assert.match(body.upfExplainerEn, /NOVA 4/);
+    assert.doesNotMatch(body.upfExplainerTh, /พบวัตถุเจือปนอาหาร/); // ไม่มี additives จริง ไม่ควรมีประโยคนี้
+    assert.doesNotMatch(body.upfExplainerEn, /food additives/);
     assert.deepEqual(body.keyNotes, []); // ไม่มี nutriments จริง ไม่ควรเดา
+    assert.equal(body.nutrimentsAvailable, false); // ต้องแยกจาก "ตรวจแล้วไม่พบ" ให้ชัด
     // ฟิลด์เดิมทั้งหมดต้องยังอยู่ ไม่ถูกเปลี่ยนชื่อหรือแทนที่ — additive only ตามที่สั่ง
     assert.ok(body.product);
     assert.equal(body.product.barcode, "8850188800010");
@@ -107,10 +112,53 @@ test("POST /api/scan: เจอสินค้าจาก cache (searchSupabase
 
     assert.equal(res.status, 200);
     assert.equal(body.product.source, "supabase"); // ยืนยันว่านี่คือ cache hit ไม่ใช่ค้นสด
-    assert.match(body.upfExplainer, /E322/); // ต้องมีรายการวัตถุเจือปนอาหาร เหมือนตอนค้นสด
-    assert.ok(body.keyNotes.includes("น้ำตาลสูง"));
-    assert.ok(body.keyNotes.includes("ไขมันอิ่มตัวสูง"));
+    assert.match(body.upfExplainerTh, /E322/); // ต้องมีรายการวัตถุเจือปนอาหาร เหมือนตอนค้นสด
+    assert.match(body.upfExplainerEn, /E322/);
+    assert.ok(body.keyNotes.includes("keyNoteHighSugar"));
+    assert.ok(body.keyNotes.includes("keyNoteHighSaturatedFat"));
     assert.ok(body.keyNotes.length > 0); // ก่อน fix จะเป็น [] เสมอสำหรับ cache hit
+    assert.equal(body.nutrimentsAvailable, true);
+  });
+});
+
+test("POST /api/scan: เจอสินค้าจาก cache ที่มี barcode จริงแต่ nutriments เป็น null (พบจริงจากสินค้าน้ำดื่มบนอุปกรณ์จริง) — keyNotes เป็น [] แต่ nutrimentsAvailable ต้องเป็น false ไม่ใช่ true", async (t) => {
+  // เคสจริงที่ทำให้พบบั๊ก: สินค้ามี barcode/นำทางผ่าน /api/scan จริง แต่ nutriments เป็น null
+  // ที่แหล่งข้อมูล — ก่อน fix นี้ frontend เดาว่า "มี barcode = มี nutriments" ผิด ทำให้ Key Notes
+  // การ์ดขึ้น "ไม่มีข้อควรระวังเป็นพิเศษ" ทั้งที่ไม่เคยตรวจจริง (ขัดแย้งกับ NutriScore ที่ขึ้น "?")
+  t.mock.method(productLookup, "searchSupabase", async () => ({
+    barcode: "8850124003829",
+    name: "Nestlé, เนสเล่",
+    imageUrl: "https://images.openfoodfacts.org/images/products/885/012/400/3829/front.jpg",
+    ingredients: [],
+    novaGroup: 1,
+    trafficLight: "green",
+    allergensInProduct: [],
+    allergensVerified: true,
+    source: "supabase",
+    additivesTags: [],
+    nutriments: null,
+    nameEn: null,
+    nameTh: null,
+    brand: "Nestlé, เนสเล่",
+    quantity: null,
+    nutriscoreGrade: "a",
+  }));
+  t.mock.method(authLib, "resolveAllergenCheck", async () => ({ status: "not_logged_in", matches: null }));
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/scan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ barcode: "8850124003829" }),
+    });
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(body.keyNotes, []);
+    assert.equal(body.nutrimentsAvailable, false); // ห้ามเป็น true แค่เพราะมี barcode
+    // brand/nutriscoreGrade ต้องไหลผ่านมาถึง product ด้วย (แก้บั๊กชื่อสินค้า/NutriScore "?" ไปพร้อมกัน)
+    assert.equal(body.product.brand, "Nestlé, เนสเล่");
+    assert.equal(body.product.nutriscoreGrade, "a");
   });
 });
 
@@ -147,14 +195,16 @@ test("POST /api/scan: เจอสินค้าจาก Open Food Facts ส�
     const body = (await res.json()) as any;
 
     assert.equal(res.status, 200);
-    assert.match(body.upfExplainer, /E322/);
-    assert.ok(body.keyNotes.includes("น้ำตาลสูง"));
-    assert.ok(body.keyNotes.includes("ไขมันอิ่มตัวสูง"));
-    assert.ok(!body.keyNotes.includes("โซเดียม/เกลือสูง")); // salt_100g=0.107 ต่ำกว่าเกณฑ์
+    assert.match(body.upfExplainerTh, /E322/);
+    assert.match(body.upfExplainerEn, /E322/);
+    assert.ok(body.keyNotes.includes("keyNoteHighSugar"));
+    assert.ok(body.keyNotes.includes("keyNoteHighSaturatedFat"));
+    assert.ok(!body.keyNotes.includes("keyNoteHighSodium")); // salt_100g=0.107 ต่ำกว่าเกณฑ์
+    assert.equal(body.nutrimentsAvailable, true);
   });
 });
 
-test("POST /api/scan: ไม่พบสินค้าเลย — response ยังเป็น found:false แบบเดิม ไม่มี upfExplainer/keyNotes ปน", async (t) => {
+test("POST /api/scan: ไม่พบสินค้าเลย — response ยังเป็น found:false แบบเดิม ไม่มี upfExplainerEn/Th/keyNotes ปน", async (t) => {
   t.mock.method(productLookup, "searchSupabase", async () => null);
   t.mock.method(productLookup, "searchOpenFoodFacts", async () => null);
 
@@ -168,7 +218,90 @@ test("POST /api/scan: ไม่พบสินค้าเลย — response �
 
     assert.equal(res.status, 200);
     assert.equal(body.found, false);
-    assert.equal(body.upfExplainer, undefined);
+    assert.equal(body.upfExplainerEn, undefined);
+    assert.equal(body.upfExplainerTh, undefined);
     assert.equal(body.keyNotes, undefined);
+    assert.equal(body.nutrimentsAvailable, undefined);
+  });
+});
+
+// scan_history (K.6) — 003 มีตารางนี้มาตั้งแต่แรกแต่ไม่เคยมี route ไหนเขียนเลยจนถึงตอนนี้
+
+const FAKE_PRODUCT = {
+  barcode: "8850188800010",
+  name: "ทดสอบ",
+  imageUrl: null,
+  ingredients: [],
+  novaGroup: 1 as const,
+  trafficLight: "green" as const,
+  allergensInProduct: [],
+  allergensVerified: false,
+  source: "supabase" as const,
+  additivesTags: [],
+  nutriments: null,
+};
+
+test("POST /api/scan: ล็อกอินอยู่และเจอสินค้า ต้องเรียก recordScan ด้วย userId/barcode ที่ถูกต้อง", async (t) => {
+  t.mock.method(productLookup, "searchSupabase", async () => FAKE_PRODUCT);
+  t.mock.method(authLib, "resolveAllergenCheck", async () => ({ status: "not_logged_in", matches: null }));
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  const recordSpy = t.mock.method(scanHistoryStore, "recordScan", async () => {});
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/scan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer fake-token" },
+      body: JSON.stringify({ barcode: "8850188800010" }),
+    });
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 200);
+    assert.equal(body.found, true);
+    assert.equal(recordSpy.mock.calls.length, 1);
+    const [userId, barcode, storedResult] = recordSpy.mock.calls[0].arguments;
+    assert.equal(userId, "user-1");
+    assert.equal(barcode, "8850188800010");
+    assert.equal((storedResult as any).product.barcode, "8850188800010");
+  });
+});
+
+test("POST /api/scan: ไม่ได้ล็อกอิน (ไม่ส่ง Authorization) ต้องไม่เรียก recordScan เลย — สแกนแบบไม่ล็อกอินยังใช้งานได้ปกติ แค่ไม่ถูกจดจำ", async (t) => {
+  t.mock.method(productLookup, "searchSupabase", async () => FAKE_PRODUCT);
+  t.mock.method(authLib, "resolveAllergenCheck", async () => ({ status: "not_logged_in", matches: null }));
+  const recordSpy = t.mock.method(scanHistoryStore, "recordScan", async () => {});
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/scan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ barcode: "8850188800010" }),
+    });
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 200);
+    assert.equal(body.found, true);
+    assert.equal(recordSpy.mock.calls.length, 0);
+  });
+});
+
+test("POST /api/scan: recordScan ล้มเหลว (เช่น migration ยังไม่ apply) ต้องไม่ทำให้ผลสแกนพังตาม — ผู้ใช้ยังต้องได้ found:true เหมือนเดิม", async (t) => {
+  t.mock.method(productLookup, "searchSupabase", async () => FAKE_PRODUCT);
+  t.mock.method(authLib, "resolveAllergenCheck", async () => ({ status: "not_logged_in", matches: null }));
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(scanHistoryStore, "recordScan", async () => {
+    throw new Error("column scan_history.something does not exist");
+  });
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/scan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer fake-token" },
+      body: JSON.stringify({ barcode: "8850188800010" }),
+    });
+    const body = (await res.json()) as any;
+
+    assert.equal(res.status, 200);
+    assert.equal(body.found, true);
+    assert.ok(body.product);
   });
 });

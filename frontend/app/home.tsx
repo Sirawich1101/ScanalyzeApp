@@ -3,30 +3,44 @@
  * status → app bar (wordmark · Upgrade · avatar) → hairline → Daily Targets card (4
  * ProgressBars, gap 26) → 2 recent scan rows (gap 12) → ScanAction → TabBar
  *
- * "J" avatar initial is a mock persona (matches the "jules@scanalyze.app" placeholder
- * used on the Login screen) — there's no real auth/user profile yet. The 2 recent-scan
- * rows are mocked product data for the same reason (no backend scan history yet).
+ * Avatar initial now comes from useDisplayIdentity() (lib/profile.ts) — real session email +
+ * user_profiles.display_name via GET /api/me, same identity Settings/Profile (15/16) show,
+ * not the old hardcoded "J" mock persona.
+ *
+ * Recent scans (K.6) now come from GET /api/scan-history — the last real piece of fabricated
+ * data on this screen (mockScan1/2Name/Subtitle showed "Greek Yogurt"/"Instant Noodles" no
+ * matter what the account had actually scanned). scan_history (migration 003) existed since
+ * before this round but had no route reading or writing it at all — wired end-to-end this
+ * round (backend/src/routes/scan.ts, analyzeLabel.ts, scanHistory.ts).
  *
  * Reskin note (Defect 6): "the scan action floats 20pt above the glass tab bar and 20pt
  * in from the right edge, clear of every label." Defect 11: "one ProgressBar everywhere,
  * 8pt, capsule, surface-2 track, mint fill, tabular value with the unit one step down."
  */
-import { useRouter } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
 import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow, ListRowDotPill } from "@/components/ui/ListRow";
 import { Logo } from "@/components/ui/Logo";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { ScanAction } from "@/components/ui/ScanAction";
 import { TabBar } from "@/components/ui/TabBar";
+import { getScanHistory } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
+import { useDisplayIdentity } from "@/lib/profile";
+import { formatRelativeTime } from "@/lib/relativeTime";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
-import { elevation, layout, space } from "@/lib/theme/tokens";
+import { elevation, layout, scoreColors, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
+import type { ScanHistoryEntry } from "@/lib/types";
+import { useDailyTargets } from "@/lib/useDailyTargets";
 
 const TABS = [
   { label: "navHome" as const, icon: "house" as const },
@@ -40,6 +54,44 @@ export default function Home() {
   const type = useType();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(0);
+  const { initial } = useDisplayIdentity();
+  const { status: targetsStatus, result: targetsResult, mealLog, reload: reloadTargets } = useDailyTargets();
+
+  const [scanHistoryStatus, setScanHistoryStatus] = useState<"loading" | "error" | "ready">("loading");
+  const [scans, setScans] = useState<ScanHistoryEntry[]>([]);
+
+  const loadScanHistory = useCallback(() => {
+    setScanHistoryStatus("loading");
+    getScanHistory()
+      .then((res) => {
+        setScans(res.scans);
+        setScanHistoryStatus("ready");
+      })
+      .catch(() => setScanHistoryStatus("error"));
+  }, []);
+
+  // เดียวกับ useDailyTargets — โหลดใหม่ทุกครั้งที่กลับมาที่แท็บนี้ ไม่ใช่แค่ครั้งแรกที่ mount เพราะ
+  // สแกนสินค้าใหม่แล้วกลับมา Home ต้องเห็นรายการอัปเดตทันที ไม่ใช่ค้างของเก่าจนกว่าจะ reload แอปทั้งก้อน
+  useFocusEffect(
+    useCallback(() => {
+      loadScanHistory();
+    }, [loadScanHistory])
+  );
+
+  // Meal Log (screen 13) now exists — wiring this tab is the one part of "no dead buttons"
+  // this screen was still missing. Overview has no screen yet (Group C+), same "not available
+  // yet" treatment as every other unbuilt destination in this app rather than a silent no-op.
+  function handleTabChange(index: number) {
+    if (index === 2) {
+      router.push("/meal-log");
+      return;
+    }
+    if (index === 1) {
+      Alert.alert(t("notAvailableYet"));
+      return;
+    }
+    setActiveTab(index);
+  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
@@ -95,7 +147,7 @@ export default function Home() {
               justifyContent: "center",
             }}
           >
-            <Text style={[type("headline"), { color: colors.onBrand }]}>J</Text>
+            <Text style={[type("headline"), { color: colors.onBrand }]}>{initial}</Text>
           </Pressable>
         </View>
       </View>
@@ -113,30 +165,67 @@ export default function Home() {
           >
             <Text style={[type("headline"), { color: colors.text1 }]}>{t("dailyTargets")}</Text>
             <Pressable onPress={() => router.push("/adjust-goals")}>
-              <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("adjustGoals")}</Text>
+              <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("dailyTargetsViewDetails")}</Text>
             </Pressable>
           </View>
-          <View style={{ gap: 26 }}>
-            <ProgressBar label={t("calories")} value={1000} target={2000} unit="kcal" />
-            <ProgressBar label={t("protein")} value={20} target={140} unit="g" />
-            <ProgressBar label={t("carbs")} value={135} target={150} unit="g" />
-            <ProgressBar label={t("fiber")} value={20} target={25} unit="g" />
-          </View>
+          {targetsStatus === "loading" ? (
+            <View style={{ gap: 26 }}>
+              <ProgressBar label={t("calories")} value={0} target={1} unit="kcal" loading />
+              <ProgressBar label={t("protein")} value={0} target={1} unit="g" loading />
+              <ProgressBar label={t("carbs")} value={0} target={1} unit="g" loading />
+              <ProgressBar label={t("fiber")} value={0} target={1} unit="g" loading />
+            </View>
+          ) : targetsStatus === "error" ? (
+            <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
+              <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
+              <Pressable onPress={reloadTargets}>
+                <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
+              </Pressable>
+            </View>
+          ) : targetsResult?.status === "ok" ? (
+            <View style={{ gap: 26 }}>
+              <ProgressBar label={t("calories")} value={mealLog?.summary.cal ?? null} target={targetsResult.targets.calories} unit="kcal" />
+              <ProgressBar label={t("protein")} value={mealLog?.summary.protein ?? null} target={targetsResult.targets.proteinG} unit="g" />
+              <ProgressBar label={t("carbs")} value={mealLog?.summary.carbs ?? null} target={targetsResult.targets.carbsG} unit="g" />
+              <ProgressBar label={t("fiber")} value={mealLog?.summary.fiber ?? null} target={targetsResult.targets.fiberG} unit="g" />
+              {/* PROMPT K.6 ข้อ 2 — คาร์บ/โปรตีน/แคลอรี่คำนวณจากโปรไฟล์จริง แต่ใยอาหารเป็นค่า
+                  อ้างอิงคงที่เท่ากันทุกคน (ดู nutritionTargets.ts หัวข้อ 7) ต้องไม่ปนกันแบบเงียบๆ */}
+              <Text style={[type("caption"), { color: colors.text3 }]}>{t("dailyTargetsSourceNoteFourMetrics")}</Text>
+            </View>
+          ) : targetsResult ? (
+            <DailyTargetsNotice result={targetsResult} />
+          ) : null}
         </Card>
 
-        <View style={{ gap: space.md, marginTop: space.xl }}>
-          <RecentScanRow
-            name={t("mockScan1Name")}
-            subtitle={t("mockScan1Subtitle")}
-            dotColor={colors.success}
-            novaLabel="NOVA 1"
-          />
-          <RecentScanRow
-            name={t("mockScan2Name")}
-            subtitle={t("mockScan2Subtitle")}
-            dotColor={colors.danger}
-            novaLabel="NOVA 4"
-          />
+        <View style={{ marginTop: space.xl }}>
+          {scanHistoryStatus === "loading" ? (
+            <View style={{ gap: space.md }}>
+              <RecentScanRow loading />
+              <RecentScanRow loading />
+            </View>
+          ) : scanHistoryStatus === "error" ? (
+            <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
+              <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>
+                {t("recentScansErrorLine")}
+              </Text>
+              <Pressable onPress={loadScanHistory}>
+                <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
+              </Pressable>
+            </View>
+          ) : scans.length > 0 ? (
+            <View style={{ gap: space.md }}>
+              {scans.map((scan) => (
+                <RecentScanRow key={scan.id} scan={scan} />
+              ))}
+            </View>
+          ) : (
+            <EmptyState
+              glyph="viewfinder"
+              line={t("recentScansEmptyLine")}
+              actionTitle={t("recentScansEmptyAction")}
+              onPress={() => router.push("/scan")}
+            />
+          )}
         </View>
       </ScrollView>
 
@@ -152,7 +241,7 @@ export default function Home() {
             { label: string; icon: (typeof TABS)[number]["icon"] },
           ]}
           active={activeTab}
-          onChange={setActiveTab}
+          onChange={handleTabChange}
         />
       </View>
     </SafeAreaView>
@@ -161,32 +250,39 @@ export default function Home() {
 
 /** Reskin: surface-1 card, radius16, shadow E1, padding 7/14 — tighter than the generic
  * Card component's 16pt default, so built as a plain row rather than forcing Card's API. */
-function RecentScanRow({
-  name,
-  subtitle,
-  dotColor,
-  novaLabel,
-}: {
-  name: string;
-  subtitle: string;
-  dotColor: string;
-  novaLabel: string;
-}) {
+function RecentScanRow({ scan, loading }: { scan?: ScanHistoryEntry; loading?: boolean }) {
   const { colors } = useAppearance();
+  const { t, language } = useLanguage();
+
+  const containerStyle = [
+    { backgroundColor: colors.surface1, borderRadius: 16, paddingVertical: 7, paddingHorizontal: 14 },
+    elevation.E1.rn,
+  ];
+
+  if (loading || !scan) {
+    return (
+      <View style={containerStyle}>
+        <ListRow title="" loading />
+      </View>
+    );
+  }
+
+  // scan.name ผ่าน fallbackName() มาแล้วฝั่ง backend เสมอ (อาจเป็นยี่ห้อล้วนๆ ถ้าสินค้าไม่มีชื่อจริง
+  // เช่นน้ำดื่มที่มีแค่ยี่ห้อ) — isBrandDerivedName กันไม่ให้ subtitle ซ้ำคำเดิมกับ title ในเคสนั้น
+  // (เดียวกับที่ meal-log.tsx ทำกับ entry.brand อยู่แล้ว — ปัญหาเดียวกันเป๊ะ คนละหน้าจอ)
+  const pickedBrand = pickBrandAlias(scan.brand, language);
+  const brandLabel = pickedBrand && !isBrandDerivedName(scan.name, pickedBrand) ? pickedBrand : null;
+  const time = formatRelativeTime(scan.scannedAt, t);
+  const subtitle = brandLabel ? `${brandLabel} · ${time}` : time;
+  const dotColor = scoreColors.nova[scan.novaGroup].fill;
 
   return (
-    <View
-      style={[
-        {
-          backgroundColor: colors.surface1,
-          borderRadius: 16,
-          paddingVertical: 7,
-          paddingHorizontal: 14,
-        },
-        elevation.E1.rn,
-      ]}
-    >
-      <ListRow title={name} subtitle={subtitle} trailing={<ListRowDotPill dotColor={dotColor} label={novaLabel} />} />
+    <View style={containerStyle}>
+      <ListRow
+        title={scan.name}
+        subtitle={subtitle}
+        trailing={<ListRowDotPill dotColor={dotColor} label={`NOVA ${scan.novaGroup}`} />}
+      />
     </View>
   );
 }

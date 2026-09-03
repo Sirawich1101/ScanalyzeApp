@@ -21,14 +21,15 @@ import type { SFSymbol } from "expo-symbols";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AllergenChipGrid } from "@/components/AllergenChipGrid";
 import { Button } from "@/components/ui/Button";
-import { Chip } from "@/components/ui/Chip";
 import { ListRow, ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
-import { ALLERGEN_OPTIONS, toCanonicalAllergens } from "@/lib/allergens";
+import { fromCanonicalAllergens, migrateLegacyAllergenIds, toCanonicalAllergens } from "@/lib/allergens";
+import { getMyAllergens, putMyAllergens } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
-import { loadProfile, saveProfile } from "@/lib/profile";
+import { loadProfile, saveProfile, syncOrWarn } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -41,31 +42,42 @@ const CONCERN_ROWS: { id: string; titleKey: TranslationKey; hintKey: Translation
   { id: "weight_calories", titleKey: "weightCalories", hintKey: "weightCaloriesHint", icon: "gauge", hue: "#3E7BD8" },
 ];
 
-// 2-per-row like Health Goal's grid, for the same reason: explicit rows give real cross-axis
-// stretch, so a chip that wraps to 2 lines (e.g. Shellfish's Thai label) still matches its
-// row-mate's height instead of leaving it visibly shorter.
-const ALLERGEN_ROWS = [
-  [ALLERGEN_OPTIONS[0], ALLERGEN_OPTIONS[1]],
-  [ALLERGEN_OPTIONS[2], ALLERGEN_OPTIONS[3]],
-  [ALLERGEN_OPTIONS[4], ALLERGEN_OPTIONS[5]],
-  [ALLERGEN_OPTIONS[6], ALLERGEN_OPTIONS[7]],
-];
-
 export default function HealthConcerns() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
   const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
+  const [syncing, setSyncing] = useState(false);
 
   // ดึงค่าที่เคยเลือกไว้กลับมาแสดง ไม่งั้นผู้ใช้เข้าหน้านี้ซ้ำจะเห็นปุ่มว่างเปล่า
   // แล้วเข้าใจผิดว่าที่ตั้งค่าสารก่อภูมิแพ้ไว้หายไป — เรื่องนี้เป็นข้อมูลด้านความปลอดภัย
+  //
+  // พรีฟิลจากทั้ง AsyncStorage (ในเครื่องนี้) และเซิร์ฟเวอร์ (บัญชีเดียวกัน อาจตั้งไว้จากเครื่องอื่น
+  // หรือมาจากการเข้าหน้านี้ซ้ำ) แล้วรวมกัน (union) — ไม่ใช่แค่ AsyncStorage อย่างเดียว เพราะ
+  // PUT /api/me/allergens เป็น full replace (docs/DECISION_user_allergens.md) ถ้าพรีฟิลจากในเครื่อง
+  // อย่างเดียวแล้วเครื่องนี้เพิ่งติดตั้งใหม่ (AsyncStorage ว่างเปล่า) การกด Continue จะเขียนทับ
+  // รายการจริงที่มีอยู่แล้วในบัญชีด้วยรายการว่าง/บางส่วนแบบเงียบๆ ทันที — ตรงข้ามกับที่ต้องการ
   useEffect(() => {
-    loadProfile().then((profile) => {
-      setSelectedAllergens(profile.allergenIds ?? []);
+    let cancelled = false;
+
+    Promise.all([
+      loadProfile(),
+      // ดึงไม่ได้ (เน็ตหลุด ฯลฯ) ก็ถือว่า "ยังไม่รู้ว่าเซิร์ฟเวอร์มีอะไรอยู่แล้ว" เฉยๆ ไม่ใช่เหตุผล
+      // ให้บล็อกหน้านี้ — ยังพรีฟิลจาก AsyncStorage ได้ตามปกติ แค่ไม่มี union กับฝั่งเซิร์ฟเวอร์รอบนี้
+      getMyAllergens().catch(() => null),
+    ]).then(([profile, serverAllergens]) => {
+      if (cancelled) return;
+      const localIds = migrateLegacyAllergenIds(profile.allergenIds ?? []);
+      const serverIds = serverAllergens ? fromCanonicalAllergens(serverAllergens) : [];
+      setSelectedAllergens(Array.from(new Set([...localIds, ...serverIds])));
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function toggleAllergen(id: string) {
@@ -83,6 +95,17 @@ export default function HealthConcerns() {
       // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
       console.warn("[health-concerns] บันทึกข้อมูลไม่สำเร็จ", err);
     }
+
+    // ข้อนี้สำคัญที่สุดในสามหน้า onboarding — allergensInProduct เทียบกับรายการนี้ตรงๆ
+    // (resolveAllergenCheck ใน backend/src/lib/auth.ts) ซิงก์ไม่สำเร็จตรงนี้แปลว่าการ์ดแพ้อาหาร
+    // ยังเทียบกับรายการว่างอยู่ต่อไป — ต้องแจ้งเตือนจริง ไม่ใช่ปล่อยผ่านเงียบๆ เหมือนสำเร็จ
+    // (ส่งแม้ selectedAllergens ว่างเปล่า — "ผู้ใช้ยืนยันว่าไม่มี" ก็เป็นคำตอบจริงที่ต้องส่งไปเก็บ)
+    setSyncing(true);
+    await syncOrWarn(t, async () => {
+      await putMyAllergens(toCanonicalAllergens(selectedAllergens));
+    });
+    setSyncing(false);
+
     router.replace("/home");
   }
 
@@ -135,28 +158,7 @@ export default function HealthConcerns() {
               leading={<ListRowIconTile icon="exclamationmark.triangle" hue={colors.warning} />}
             />
             <View style={{ height: 1, backgroundColor: colors.hairline, marginTop: 10, marginBottom: space.sm }} />
-            <Text style={[type("caption"), { color: colors.text3, marginBottom: space.xs }]}>
-              {t("commonAllergens")}
-            </Text>
-            {/* Explicit rows, not a flex-wrap grid — same reason as Health Goal's tiles: RN
-                doesn't equalize cross-axis size across wrapped lines, so a chip that wraps to
-                2 lines (Chip now allows that per typography rule 7) wouldn't stretch its
-                row-mate to match without a real row + flex:1. */}
-            <View style={{ gap: 6 }}>
-              {ALLERGEN_ROWS.map((row, i) => (
-                <View key={i} style={{ flexDirection: "row", gap: 6 }}>
-                  {row.map((option) => (
-                    <Chip
-                      key={option.id}
-                      style={{ flex: 1 }}
-                      label={language === "th" ? option.labelTh : option.labelEn}
-                      selected={selectedAllergens.includes(option.id)}
-                      onPress={() => toggleAllergen(option.id)}
-                    />
-                  ))}
-                </View>
-              ))}
-            </View>
+            <AllergenChipGrid selected={selectedAllergens} onToggle={toggleAllergen} />
           </View>
         </View>
       </ScrollView>
@@ -169,7 +171,7 @@ export default function HealthConcerns() {
           backgroundColor: colors.canvas,
         }}
       >
-        <Button title={t("continue")} variant="primary" onPress={handleContinue} />
+        <Button title={t("continue")} variant="primary" loading={syncing} onPress={handleContinue} />
       </View>
     </SafeAreaView>
   );

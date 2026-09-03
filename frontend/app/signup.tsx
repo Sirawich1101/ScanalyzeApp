@@ -9,19 +9,30 @@
  * the original used the same grey for both. Google and Apple keep their positions above
  * the Or rule." No Facebook button here — HANDOFF §4 lists only Google + Apple for 03.
  *
- * Auth is fully mocked (see app/login.tsx's note) — Sign up and both provider buttons
- * push straight to /health-goal. Apple is wired but inert (no real entitlement call).
+ * Auth is now wired to real Supabase Auth (PROMPT J.2). Sign up calls auth.signUp() and
+ * handles both configurations a Supabase project can be in, since there's no way to check
+ * the dashboard's "confirm email" setting directly: a response with an active session
+ * (confirmation OFF) proceeds straight to onboarding same as before; a response with a
+ * user but no session (confirmation ON) shows an explicit "check your email" state
+ * instead — there's no session yet to attach onboarding to, so it must not proceed.
+ *
+ * The 2 provider buttons are NOT wired to real OAuth (native redirect-URI/credential
+ * config is out of scope here) — per the "no dead buttons, no silent mocks" rule, they
+ * show an explicit "not available yet" alert instead of pretending to sign the user up.
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CloseButton } from "@/components/CloseButton";
 import { ProviderButton } from "@/components/ProviderButton";
 import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
+import { authErrorMessage } from "@/lib/authErrors";
 import { useLanguage } from "@/lib/i18n";
+import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -32,9 +43,43 @@ export default function SignUp() {
   const type = useType();
   const router = useRouter();
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmationPending, setConfirmationPending] = useState(false);
 
-  function proceed() {
-    router.push("/health-goal");
+  async function handleSignUp() {
+    if (!isSupabaseConfigured()) {
+      setError(t("authNotConfigured"));
+      return;
+    }
+
+    setError(null);
+    setLoading(true);
+    try {
+      const { data, error: signUpError } = await getSupabase().auth.signUp({ email, password });
+      if (signUpError) {
+        setError(authErrorMessage(t, signUpError));
+        return;
+      }
+
+      if (data.session) {
+        // ยืนยันอีเมลปิดอยู่ในโปรเจกต์นี้ — ได้ session ทันที ไปต่อ onboarding ได้เลย
+        // replace ไม่ใช่ push: ห้ามให้ back-swipe กลับมาที่ฟอร์มสมัครสมาชิกทั้งที่ถือ session อยู่แล้ว
+        router.replace("/health-goal");
+      } else {
+        // ยืนยันอีเมลเปิดอยู่ — ยังไม่มี session ให้ผูก onboarding เข้ากับอะไรเลย
+        setConfirmationPending(true);
+      }
+    } catch (err) {
+      setError(authErrorMessage(t, err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function providerNotAvailable() {
+    Alert.alert(t("notAvailableYet"));
   }
 
   return (
@@ -43,43 +88,69 @@ export default function SignUp() {
         <CloseButton onPress={() => router.back()} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.xl, paddingBottom: space.lg }}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        automaticallyAdjustKeyboardInsets
-      >
-        <Text style={[type("largeTitle"), { color: colors.brandPrimary, marginTop: 44, marginBottom: space.xl + 4 }]}>
-          {t("createAccountTitle")}
-        </Text>
-
-        <View style={{ gap: space.sm }}>
-          <ProviderButton provider="google" label={t("continueWithGoogle")} onPress={proceed} />
-          <ProviderButton provider="apple" label={t("continueWithApple")} onPress={proceed} />
+      {confirmationPending ? (
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32, paddingBottom: 34 }}>
+          <Icon name="envelope" size={52} color={colors.brandPrimary} />
+          <Text style={[type("title2"), { color: colors.text1, marginTop: 18, marginBottom: 8 }]}>{t("checkYourEmail")}</Text>
+          <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>
+            {t("confirmEmailBody")}
+            <Text style={[type("subhead", "600"), { color: colors.text1 }]}>{email}</Text>
+          </Text>
         </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.xl, paddingBottom: space.lg }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+        >
+          <Text style={[type("largeTitle"), { color: colors.brandPrimary, marginTop: 44, marginBottom: space.xl + 4 }]}>
+            {t("createAccountTitle")}
+          </Text>
 
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginVertical: 22 }}>
-          <View style={{ flex: 1, height: 1, backgroundColor: colors.hairline }} />
-          <Text style={[type("subhead", "600"), { color: colors.text2 }]}>{t("or")}</Text>
-          <View style={{ flex: 1, height: 1, backgroundColor: colors.hairline }} />
-        </View>
+          <View style={{ gap: space.sm }}>
+            <ProviderButton provider="google" label={t("continueWithGoogle")} onPress={providerNotAvailable} />
+            <ProviderButton provider="apple" label={t("continueWithApple")} onPress={providerNotAvailable} />
+          </View>
 
-        <Text style={[type("footnote", "600"), { color: colors.text2, marginBottom: 7 }]}>{t("email")}</Text>
-        <Input value={email} onChangeText={setEmail} placeholder={t("email")} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginVertical: 22 }}>
+            <View style={{ flex: 1, height: 1, backgroundColor: colors.hairline }} />
+            <Text style={[type("subhead", "600"), { color: colors.text2 }]}>{t("or")}</Text>
+            <View style={{ flex: 1, height: 1, backgroundColor: colors.hairline }} />
+          </View>
 
-        <View style={{ marginTop: space.lg }}>
-          <Button title={t("signUp")} variant="primary" disabled={!email} onPress={proceed} />
-        </View>
+          <Text style={[type("footnote", "600"), { color: colors.text2, marginBottom: 7 }]}>{t("email")}</Text>
+          <Input value={email} onChangeText={setEmail} placeholder={t("email")} />
 
-        <View style={{ flex: 1 }} />
+          <Text style={[type("footnote", "600"), { color: colors.text2, marginBottom: 7, marginTop: space.md }]}>
+            {t("password")}
+          </Text>
+          <Input value={password} onChangeText={setPassword} placeholder={t("password")} variant="password" />
 
-        <Text style={[type("footnote"), { color: colors.text2, textAlign: "center", paddingBottom: space.xs }]}>
-          {t("legalPrefix")}
-          <Text style={{ color: colors.brandPrimary, textDecorationLine: "underline" }}>{t("termsOfService")}</Text>
-          {t("legalAnd")}
-          <Text style={{ color: colors.brandPrimary, textDecorationLine: "underline" }}>{t("privacyPolicy")}</Text>.
-        </Text>
-      </ScrollView>
+          {error ? (
+            <Text style={[type("footnote", "600"), { color: colors.danger, marginTop: space.sm }]}>{error}</Text>
+          ) : null}
+
+          <View style={{ marginTop: space.lg }}>
+            <Button
+              title={t("signUp")}
+              variant="primary"
+              disabled={!email || !password}
+              loading={loading}
+              onPress={handleSignUp}
+            />
+          </View>
+
+          <View style={{ flex: 1 }} />
+
+          <Text style={[type("footnote"), { color: colors.text2, textAlign: "center", paddingBottom: space.xs }]}>
+            {t("legalPrefix")}
+            <Text style={{ color: colors.brandPrimary, textDecorationLine: "underline" }}>{t("termsOfService")}</Text>
+            {t("legalAnd")}
+            <Text style={{ color: colors.brandPrimary, textDecorationLine: "underline" }}>{t("privacyPolicy")}</Text>.
+          </Text>
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

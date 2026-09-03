@@ -19,7 +19,15 @@ import { Skeleton } from "./Skeleton";
 const BAR_HEIGHT = 8;
 
 type BaseProps = {
-  value: number;
+  /**
+   * null = ยังไม่มีเอนทรีที่มีค่านี้จริงในวันนี้เลย (GET /api/meal-log's summary — ดู
+   * mealLogSummary.ts) ต่างจาก 0 ที่แปลว่า "วัดแล้วได้ศูนย์จริง" — ต้องแยกสองเคสนี้เหมือนที่
+   * meal-log.tsx (screen 13) ทำกับ entry แต่ละแถวอยู่แล้ว (ขึ้น "—" ไม่ใช่เลข 0) K.6 นำ pattern
+   * เดียวกันมาใช้ที่นี่ เพราะตอนนี้ target เป็นค่าจริงที่คำนวณแล้ว (ไม่ใช่ mock) ค่า current ที่
+   * เคยเป็นเลขคงที่เสมอก็ต้องซื่อสัตย์แบบเดียวกัน — ยังไม่กินอะไรเลยวันนี้ไม่ควรขึ้น "0/2000 kcal"
+   * ที่อ่านเหมือนวัดแล้วได้ศูนย์
+   */
+  value: number | null;
   target: number;
   unit: string;
   showRemaining?: boolean;
@@ -36,8 +44,8 @@ export function ProgressBar(props: ProgressBarProps) {
   const type = useType();
   const [fillWidth] = useState(() => new Animated.Value(0));
 
-  const ratio = target > 0 ? Math.min(1, value / target) : 0;
-  const overTarget = value > target;
+  const ratio = value !== null && target > 0 ? Math.min(1, value / target) : 0;
+  const overTarget = value !== null && value > target;
 
   useEffect(() => {
     if (loading) return;
@@ -59,7 +67,7 @@ export function ProgressBar(props: ProgressBarProps) {
   }
 
   const fillColor = overTarget ? colors.danger : props.fill === "progressFillStandalone" ? colors.progressFillStandalone : colors.accentMint;
-  const remaining = Math.max(0, target - value);
+  const remaining = Math.max(0, target - (value ?? 0));
 
   return (
     <View style={{ gap: space.xs }}>
@@ -68,7 +76,7 @@ export function ProgressBar(props: ProgressBarProps) {
           <Text style={[type("subhead"), { color: colors.text1 }]}>{props.label}</Text>
         ) : null}
         <Text style={[type("footnote"), { color: colors.text2 }]}>
-          {value.toLocaleString()} / {target.toLocaleString()} {unit}
+          {value !== null ? value.toLocaleString() : "—"} / {target.toLocaleString()} {unit}
         </Text>
       </View>
       <View style={[styles.track, { backgroundColor: colors.surface2 }]}>
@@ -84,7 +92,9 @@ export function ProgressBar(props: ProgressBarProps) {
       </View>
       {showRemaining ? (
         <Text style={[type("caption"), { color: colors.text3 }]}>
-          {overTarget ? `${(value - target).toLocaleString()} ${unit} over` : `${remaining.toLocaleString()} ${unit} left`}
+          {overTarget && value !== null
+            ? `${(value - target).toLocaleString()} ${unit} over`
+            : `${remaining.toLocaleString()} ${unit} left`}
         </Text>
       ) : null}
     </View>

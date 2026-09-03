@@ -20,9 +20,10 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
+import { putMyProfile } from "@/lib/api";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
-import { loadProfile, saveProfile } from "@/lib/profile";
+import { loadProfile, saveProfile, syncOrWarn } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -45,25 +46,42 @@ export default function HealthGoal() {
   const type = useType();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [selected, setSelected] = useState<string[]>([]);
+  // เลือกได้ทีละอันเดียว (radio, ไม่ใช่ toggle) — ตรงกับ PUT /api/me ที่เก็บ goal เดียว (CHECK
+  // constraint 1 ค่า — migrations/005_user_profiles.sql), Profile's "Your Goal" ที่โชว์ค่าเดียว,
+  // และ Goal Overview (screen 14, ยังไม่สร้าง) ที่เป็นหน้ารายละเอียดของเป้าหมายเดียวด้วย — เดิมหน้านี้
+  // เก็บเป็น array เลือกได้หลายอันซึ่งไม่มีที่ไหนในแอปใช้มากกว่าตัวแรกอยู่แล้ว (profile.tsx's
+  // chooseGoal ก็เขียนทับเหลือ [id] เดียวเสมอ) การจะเก็บได้หลายอันจริงต้องเพิ่มคอลัมน์ array ใหม่
+  // (แบบ concerns) ซึ่งไม่มีใครอ่านจริงในแอปทั้งหมดตอนนี้ — ตัดสินใจแล้วว่าจอนี้ควรเป็น single-select
+  // ให้ตรงกับสคีมาที่มีจริง แทนที่จะแก้สคีมาให้ตรงกับ UI ที่ไม่มีใครใช้ประโยชน์จากความเป็น multi เลย
+  const [selected, setSelected] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     loadProfile().then((profile) => {
-      setSelected(profile.healthGoals ?? (profile.healthGoal ? [profile.healthGoal] : []));
+      setSelected(profile.healthGoals?.[0] ?? profile.healthGoal ?? null);
     });
   }, []);
 
-  function toggleGoal(id: string) {
-    setSelected((current) => (current.includes(id) ? current.filter((g) => g !== id) : [...current, id]));
+  function chooseGoal(id: string) {
+    setSelected(id);
   }
 
   async function handleContinue() {
     try {
-      await saveProfile({ healthGoals: selected });
+      await saveProfile({ healthGoals: selected ? [selected] : [] });
     } catch (err) {
       // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
       console.warn("[health-goal] บันทึกข้อมูลไม่สำเร็จ", err);
     }
+
+    if (selected) {
+      setSyncing(true);
+      await syncOrWarn(t, async () => {
+        await putMyProfile({ goal: selected });
+      });
+      setSyncing(false);
+    }
+
     router.push("/about-you");
   }
 
@@ -87,14 +105,14 @@ export default function HealthGoal() {
           {GOAL_ROWS.map((row, i) => (
             <View key={i} style={styles.gridRow}>
               {row.map((goal) => {
-                const isSelected = selected.includes(goal.id);
+                const isSelected = selected === goal.id;
                 return (
                   <Card
                     key={goal.id}
                     style={styles.tile}
                     variant={isSelected ? "brand" : "default"}
                     selected={isSelected}
-                    onPress={() => toggleGoal(goal.id)}
+                    onPress={() => chooseGoal(goal.id)}
                   >
                     <ListRowIconTile icon={goal.icon} hue={goal.hue} />
                     <Text style={[type("headline"), { color: colors.text1, marginTop: space.sm }]}>
@@ -121,9 +139,10 @@ export default function HealthGoal() {
         ]}
       >
         <Button
-          title={selected.length > 0 ? `${t("continue")} (${selected.length})` : t("continue")}
+          title={t("continue")}
           variant="primary"
-          disabled={selected.length === 0}
+          disabled={selected === null}
+          loading={syncing}
           onPress={handleContinue}
         />
       </View>

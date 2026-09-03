@@ -29,6 +29,89 @@ interface OffCatalogFields {
   nutriments: Record<string, unknown> | null;
 }
 
+/**
+ * ชื่อสินค้าที่จะแสดงจริง — ลำดับ fallback:
+ *   1. name_th / name_en (มีภาษาที่ยืนยันได้จริง)
+ *   2. brand (+ quantity ถ้ามี) — เชื่อถือได้เพราะเป็นชื่อทางการค้า/ตัวเลข ไม่ใช่ข้อความอิสระ
+ *      จึงไม่มีความเสี่ยงเรื่องภาษาแบบฟิลด์ product_name ทั่วไปของ OFF (ดูคอมเมนต์ที่
+ *      searchOpenFoodFacts ด้านล่างว่าทำไมถึงไม่ใช้ฟิลด์ทั่วไปนั้นเป็น fallback)
+ *   3. ข้อความ "ไม่ทราบชื่อสินค้า" — เมื่อ OFF ไม่มีข้อมูลอะไรเลยที่ใช้ได้จริงๆ (พบได้จริง เช่น
+ *      สินค้าน้ำดื่มบางยี่ห้อที่ OFF มีแค่ nova_group/nutriscore/brand แต่ไม่เคยมีใครกรอกชื่อ
+ *      แบบมีภาษาไว้เลย — ยืนยันจากบาร์โค้ดจริงที่เจอระหว่างทดสอบ)
+ */
+export function fallbackName(
+  nameTh: string | null,
+  nameEn: string | null,
+  brand: string | null,
+  quantity: string | null
+): string {
+  if (nameTh) return nameTh;
+  if (nameEn) return nameEn;
+  if (brand) return quantity ? `${brand} ${quantity}` : brand;
+  return "ไม่ทราบชื่อสินค้า";
+}
+
+/**
+ * Open Food Facts' `brands` field is a comma-separated list of aliases (พบจริง: "Nestlé, เนสเล่"
+ * — ชื่อเดียวกันคนละอักษร ไม่ใช่ยี่ห้อสองยี่ห้อ), ไม่ใช่ชื่อยี่ห้อเดี่ยวๆ — เอาตัวแรกพอ
+ *
+ * ใช้เฉพาะตอนสร้าง `name` ผ่าน fallbackName() เท่านั้น (name เป็นค่าคงที่ต่อ response ครั้งนั้น
+ * ไม่จำเป็นต้องรู้ภาษา) — ⚠️ ฟิลด์ `brand` เปล่าๆ ที่ตอบกลับไปตรงๆ (searchSupabase/
+ * searchOpenFoodFacts/mealLogSummary) ตั้งใจ "ไม่" เรียกฟังก์ชันนี้ ส่งค่าดิบทั้งก้อนไปแทน — การเลือก
+ * ชื่อที่ตรงภาษาปัจจุบันสำหรับแสดงผลทำที่ frontend ณ เวลา render (lib/productDisplay.ts's
+ * pickBrandAlias) เพราะ backend ไม่รู้ภาษาปัจจุบันของแอปเลย และต่อให้รู้ ค่าที่ตัดทิ้งไปแล้วตอน fetch
+ * ก็ไม่มีทางเปลี่ยนสดตอนผู้ใช้สลับภาษาได้ ต้อง fetch ใหม่เท่านั้น
+ */
+export function firstBrandAlias(brand: string | null): string | null {
+  if (!brand) return null;
+  const first = brand.split(",")[0]?.trim();
+  return first || null;
+}
+
+/**
+ * แยกรายการส่วนผสมของ OFF (ingredients_text_th/_en) เป็นชิ้นๆ — ต้องแยกแค่จุลภาคระดับบนสุดเท่านั้น
+ * ไม่ใช่ .split(",") ตรงๆ (บั๊กจริงที่พบ: "ผลิตจากโปรตีนนมเข้มข้น 9.1%, นมผงเต็มมันเนย 5%, และเวย์
+ * โปรตีนเข้มข้น 1.1%)" ถูกตัดขาดกลางวงเล็บ เพราะจุลภาคข้างในก็โดนตัดไปด้วย — ยืนยันจากสินค้าจริง
+ * บาร์โค้ด 8859473101316 "Sunshine Dairy" บัตเตอร์สก็อตช์)
+ *
+ * รองรับแค่วงเล็บกลม ASCII "()" เท่านั้น — ยังไม่เจอวงเล็บแบบอื่น (เช่นวงเล็บเต็มความกว้าง ｟｠/（）)
+ * ในข้อมูลจริงของ OFF ที่ตรวจสอบมา ถ้าเจอค่อยเพิ่มเข้า OPEN/CLOSE ด้านล่าง — โครงสร้างฟังก์ชันรองรับ
+ * หลายคู่วงเล็บพร้อมกันอยู่แล้ว
+ *
+ * depth ถูก clamp ไว้ที่ 0 เสมอ ไม่ปล่อยให้ติดลบ — ข้อมูลจริงมีวงเล็บไม่สมดุลได้ (บาร์โค้ดเดียวกันนี้
+ * เอง ingredients_text_en ลงท้ายด้วย "...Artificial flavoring)" ที่มี ")" เกินมาไม่มีคู่เปิด) ถ้าไม่
+ * clamp ตัวนับจะติดลบแล้วทำให้จุลภาคหลังจากนั้นถูกนับว่า "อยู่ในวงเล็บ" ทั้งที่จริงๆ ไม่มีวงเล็บเปิด
+ * ค้างอยู่เลย
+ */
+const BRACKET_OPEN = "(";
+const BRACKET_CLOSE = ")";
+
+export function splitIngredientsText(text: string): string[] {
+  const result: string[] = [];
+  let depth = 0;
+  let current = "";
+
+  for (const ch of text) {
+    if (BRACKET_OPEN.includes(ch)) {
+      depth += 1;
+      current += ch;
+    } else if (BRACKET_CLOSE.includes(ch)) {
+      depth = Math.max(0, depth - 1);
+      current += ch;
+    } else if (ch === "," && depth === 0) {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+
+  const last = current.trim();
+  if (last) result.push(last);
+
+  return result.filter(Boolean);
+}
+
 // Layer 1: ค้นใน Supabase ก่อน (ข้อมูลที่เคยบันทึกไว้แล้ว)
 export async function searchSupabase(
   barcode: string
@@ -51,12 +134,21 @@ export async function searchSupabase(
   const novaGroup = (data.nova_group ?? 4) as NovaGroup;
   const ingredientsText: string = data.ingredients_text_th || data.ingredients_text_en || "";
   const allergenTags: string[] = data.allergens_tags ?? [];
+  // ⚠️ ingredients_text_th ของ OFF บางแถวมีภาษาอังกฤษปนอยู่ในตัวข้อความเองจริงๆ (ผู้กรอกข้อมูลใส่
+  // คำแปลอังกฤษไว้ในวงเล็บถัดจากคำไทยทุกคำ — พบจริงจากบาร์โค้ด 8859473101316) ไม่ใช่ backend เอาสอง
+  // ฟิลด์มาต่อกันเอง — ปล่อยผ่านตามข้อมูลจริง ไม่ตัดข้อความทิ้งเอง เสี่ยงทำส่วนผสมจริงหายไป
+  // ⚠️ ใช้ firstBrandAlias() (ตัดเหลือชื่อแรก, ไม่รู้จักภาษา) แค่ตอนสร้างชื่อสินค้า — name เป็นค่า
+  // คงที่ต่อ response ครั้งนี้ ไม่จำเป็นต้องขึ้นกับภาษา ต่างจากฟิลด์ brand เปล่าๆ ด้านล่างที่ต้องส่ง
+  // ค่าดิบ (ทุกชื่อยี่ห้อคั่นด้วยจุลภาค) ต่อไปทั้งก้อน ให้ frontend เลือกชื่อที่ตรงภาษาปัจจุบันเอง ณ
+  // เวลา render จริง (ดู lib/productDisplay.ts's pickBrandAlias) — ถ้าเลือกทิ้งไปที่นี่ก่อน สลับ
+  // ภาษาที่หน้าจอจะไม่มีข้อมูลอีกชื่อให้เลือกใหม่เลย ต้อง fetch ใหม่ถึงจะเปลี่ยน (ผิดตามที่ต้องการ)
+  const nameBrand = firstBrandAlias(data.brand);
 
   return {
     barcode: data.barcode,
-    name: data.name_th || data.name_en || "ไม่ทราบชื่อสินค้า",
+    name: fallbackName(data.name_th, data.name_en, nameBrand, data.quantity),
     imageUrl: data.image_url,
-    ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
+    ingredients: ingredientsText ? splitIngredientsText(ingredientsText) : [],
     novaGroup,
     trafficLight: novaGroupToTrafficLight(novaGroup),
     // allergens_tags แถวที่มาจาก Gemini เป็นชื่อไทยตรงๆ ไม่ใช่ tag แบบ en:xxx ของ OFF (ดูหมายเหตุ
@@ -73,11 +165,26 @@ export async function searchSupabase(
     // เพิ่มมาให้ scan.ts's cache-hit path ได้ upfExplainer/keyNotes คุณภาพเท่ากับที่มาจาก
     // searchOpenFoodFacts สดๆ — ก่อนหน้านี้แถวจาก cache ไม่มี 2 ฟิลด์นี้เลย ทำให้ upfExplainer
     // เป็น template เปล่าๆ (ไม่มีรายชื่อวัตถุเจือปนอาหาร) และ keyNotes เป็น [] เสมอ ทั้งที่ข้อมูลมีอยู่
-    // ในตารางจริงแล้ว (เขียนไว้ตอน saveToSupabase()/seed-from-dump.ts เขียนแถวนี้ตั้งแต่แรก) — ไม่ใส่
-    // ฟิลด์อื่นของ OffCatalogFields เพิ่ม (name_en/brand/nutriscore_grade ฯลฯ) เพราะไม่มีอะไรต้องใช้
-    // ตอนนี้ ใส่เท่าที่จำเป็นจริงเท่านั้น
+    // ในตารางจริงแล้ว (เขียนไว้ตอน saveToSupabase()/seed-from-dump.ts เขียนแถวนี้ตั้งแต่แรก)
     additivesTags: data.additives_tags ?? [],
     nutriments: data.nutriments ?? null,
+
+    // เพิ่มมาทีหลัง (พบจริงจากสแกนสินค้าจริงบนอุปกรณ์): แถวที่ไม่มี name_en/name_th เลยแต่มี
+    // brand เก็บไว้ (เช่นน้ำดื่มบางยี่ห้อ) ก่อนหน้านี้ cache-hit ไม่คืน brand/nutriscore_grade
+    // เลยแม้ตารางจะมีค่าจริงอยู่ ทำให้หน้าจอ Product Analysis โชว์ NutriScore เป็น "?" และหา
+    // ชื่อสินค้าจาก fallbackName ไม่ได้ (ไม่มี brand ให้ fallback ไปด้วย) ทั้งที่ข้อมูลมีอยู่แล้วจริงๆ —
+    // ตอนค้นสด (searchOpenFoodFacts) คืนฟิลด์พวกนี้อยู่แล้ว จุดนี้แค่ทำให้ cache-hit เท่ากัน
+    nameEn: data.name_en ?? null,
+    nameTh: data.name_th ?? null,
+    // ดิบ ไม่ตัดเหลือชื่อเดียว — ดูหมายเหตุที่ nameBrand ด้านบนว่าทำไม
+    brand: data.brand ?? null,
+    quantity: data.quantity ?? null,
+    nutriscoreGrade: data.nutriscore_grade ?? null,
+    // เหตุผลเดียวกับ nameEn/nameTh ด้านบน (cache-hit เดิมไม่คืนเลยแม้ตารางจะมีค่าอยู่) — เพิ่มมาให้
+    // scan.ts คำนวณ ingredientsEn/ingredientsTh (รายการส่วนผสมแยกภาษา) ได้จาก cache-hit เท่ากับที่
+    // ค้นสด แทนที่จะมีแค่ ingredients ที่ยุบเหลือภาษาเดียวไปแล้ว
+    ingredientsTextEn: data.ingredients_text_en ?? null,
+    ingredientsTextTh: data.ingredients_text_th ?? null,
   };
 }
 
@@ -108,15 +215,20 @@ export async function searchOpenFoodFacts(
   // ยอมให้ name_en/ingredients_text_en เป็น null บ่อยกว่า ดีกว่าใส่ภาษาผิดเข้าไปแบบมั่นใจผิดๆ
   const nameTh: string | null = p.product_name_th || null;
   const nameEn: string | null = p.product_name_en || null;
+  // brand ดิบ (อาจมีหลายชื่อคั่นด้วยจุลภาค เช่น "Nestlé, เนสเล่") ส่งต่อทั้งก้อน — nameBrand ตัดเหลือ
+  // ชื่อแรกใช้แค่สร้าง name ด้านล่าง (ดูหมายเหตุยาวที่ nameBrand ใน searchSupabase ข้างบน เหตุผลเดียวกัน)
+  const brand: string | null = p.brands || null;
+  const nameBrand = firstBrandAlias(brand);
+  const quantity: string | null = p.quantity || null;
   const ingredientsTextTh: string | null = p.ingredients_text_th || null;
   const ingredientsTextEn: string | null = p.ingredients_text_en || null;
   const ingredientsText = ingredientsTextTh || ingredientsTextEn || "";
 
   return {
     barcode,
-    name: nameTh || nameEn || "ไม่ทราบชื่อสินค้า",
+    name: fallbackName(nameTh, nameEn, nameBrand, quantity),
     imageUrl: p.image_url ?? null,
-    ingredients: ingredientsText ? ingredientsText.split(",").map((s: string) => s.trim()) : [],
+    ingredients: ingredientsText ? splitIngredientsText(ingredientsText) : [],
     novaGroup,
     trafficLight: novaGroupToTrafficLight(novaGroup),
     allergensInProduct: normalizeAllergenTags(allergenTags),
@@ -126,8 +238,8 @@ export async function searchOpenFoodFacts(
     // ฟิลด์ของ schema ใหม่ที่ Product เดิมไม่มี — ดูคอมเมนต์ที่ OffCatalogFields ด้านบน
     nameEn,
     nameTh,
-    brand: p.brands || null,
-    quantity: p.quantity || null,
+    brand,
+    quantity,
     nutriscoreGrade: p.nutriscore_grade ?? null,
     ecoscoreGrade: p.ecoscore_grade ?? null,
     ingredientsTextEn,

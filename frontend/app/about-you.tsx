@@ -25,25 +25,21 @@ import { ListRow } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { UnitField } from "@/components/ui/UnitField";
+import { ACTIVITY_LEVELS, GENDERS } from "@/lib/aboutYouOptions";
+import { putMyProfile, type ProfilePatch } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
-import type { TranslationKey } from "@/lib/i18n/translations";
-import { loadProfile, saveProfile } from "@/lib/profile";
+import { loadProfile, saveProfile, syncOrWarn } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
 
-const GENDERS: { id: string; labelKey: TranslationKey }[] = [
-  { id: "female", labelKey: "genderFemale" },
-  { id: "male", labelKey: "genderMale" },
-  { id: "other", labelKey: "genderOther" },
-];
-
-const ACTIVITY_LEVELS: { id: string; labelKey: TranslationKey; hintKey: TranslationKey }[] = [
-  { id: "sedentary", labelKey: "activitySedentary", hintKey: "activitySedentaryHint" },
-  { id: "light", labelKey: "activityLight", hintKey: "activityLightHint" },
-  { id: "moderate", labelKey: "activityModerate", hintKey: "activityModerateHint" },
-  { id: "very", labelKey: "activityVery", hintKey: "activityVeryHint" },
-];
+/** ค่าว่าง/พิมพ์ไม่ครบไม่ควรส่งไปทับค่าจริงที่เคยมีอยู่ — PUT /api/me เป็น partial update
+ * (ฟิลด์ที่ไม่ส่งมาจะไม่ถูกแตะ) จึง "ไม่ส่ง" ดีกว่า "ส่ง NaN หรือ string ว่าง" เสมอ */
+function toFiniteNumber(value: string): number | undefined {
+  if (!value.trim()) return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
 
 // Profile persists metric only (heightCm/currentWeightKg/targetWeightKg — the field names
 // themselves are the backend contract). Unit switching only changes what's displayed; these
@@ -93,6 +89,7 @@ export default function AboutYou() {
   const [activityLevel, setActivityLevel] = useState("");
   const [genderSheetOpen, setGenderSheetOpen] = useState(false);
   const [activitySheetOpen, setActivitySheetOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   function handleHeightUnitChange(next: string) {
     const nextUnit = next === "cm" ? "cm" : "ft_in";
@@ -129,19 +126,47 @@ export default function AboutYou() {
   }, []);
 
   async function handleContinue() {
+    const heightCmValue = heightUnit === "cm" ? height : ftInToCm(heightFt, heightIn);
+    const currentWeightKgValue = weightUnit === "kg" ? currentWeight : lbsToKg(currentWeight);
+    const targetWeightKgValue = weightUnit === "kg" ? targetWeight : lbsToKg(targetWeight);
+
     try {
       await saveProfile({
         age,
         gender,
-        heightCm: heightUnit === "cm" ? height : ftInToCm(heightFt, heightIn),
-        currentWeightKg: weightUnit === "kg" ? currentWeight : lbsToKg(currentWeight),
-        targetWeightKg: weightUnit === "kg" ? targetWeight : lbsToKg(targetWeight),
+        heightCm: heightCmValue,
+        currentWeightKg: currentWeightKgValue,
+        targetWeightKg: targetWeightKgValue,
         activityLevel,
       });
     } catch (err) {
       // บันทึกไม่ได้ก็ไม่ควรทำให้ผู้ใช้ติดค้างอยู่หน้านี้ ไปต่อได้เลย
       console.warn("[about-you] บันทึกข้อมูลไม่สำเร็จ", err);
     }
+
+    // gender ตอนนี้ส่งขึ้น backend จริงแล้ว (migrations/008_user_profiles_gender.sql, K.6) — เดิม
+    // (J.6b) ตัดสินใจไม่ส่งเพราะไม่มีอะไรอ่านค่านี้ กลับคำตัดสินใจนั้นเพราะ Mifflin-St Jeor
+    // (lib/nutritionTargets.ts) ต้องใช้ค่านี้เป็นค่าคงที่ในสมการโดยตรง
+    const patch: ProfilePatch = {};
+    const ageNum = toFiniteNumber(age);
+    if (ageNum !== undefined) patch.age = ageNum;
+    const heightNum = toFiniteNumber(heightCmValue);
+    if (heightNum !== undefined) patch.heightCm = heightNum;
+    const weightNum = toFiniteNumber(currentWeightKgValue);
+    if (weightNum !== undefined) patch.weightKg = weightNum;
+    const targetNum = toFiniteNumber(targetWeightKgValue);
+    if (targetNum !== undefined) patch.targetWeightKg = targetNum;
+    if (activityLevel) patch.activityLevel = activityLevel;
+    if (gender) patch.gender = gender;
+
+    if (Object.keys(patch).length > 0) {
+      setSyncing(true);
+      await syncOrWarn(t, async () => {
+        await putMyProfile(patch);
+      });
+      setSyncing(false);
+    }
+
     router.push("/health-concerns");
   }
 
@@ -238,10 +263,17 @@ export default function AboutYou() {
           backgroundColor: colors.canvas,
         }}
       >
-        <Button title={t("continue")} variant="primary" onPress={handleContinue} />
+        <Button title={t("continue")} variant="primary" loading={syncing} onPress={handleContinue} />
       </View>
 
       <Sheet visible={genderSheetOpen} onDismiss={() => setGenderSheetOpen(false)}>
+        {/* บอกตรงๆ ตอนเลือกเลย ไม่ใช่ให้ไปเจอเองสามจอถัดไปว่าทำไม Daily Targets ไม่ขึ้น — เดียวกับ
+            หลักการที่ใช้กับ health-goal.tsx's "เปลี่ยนได้ทุกเมื่อ" (PROMPT K.5): ต้องเห็น ณ ตอน
+            ตัดสินใจ ไม่ใช่ discoverable ทีหลัง (ดู PROMPT K.6 — สูตร Mifflin-St Jeor มีค่าคงที่แค่
+            สำหรับ female/male เท่านั้น) */}
+        <Text style={[type("footnote"), { color: colors.text2, marginBottom: space.sm }]}>
+          {t("genderNutritionNote")}
+        </Text>
         {GENDERS.map((option) => (
           <OptionRow
             key={option.id}

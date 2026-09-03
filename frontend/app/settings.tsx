@@ -22,7 +22,7 @@ import { ListRow } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { useLanguage, type Language } from "@/lib/i18n";
-import { MOCK_USER_EMAIL, MOCK_USER_NAME } from "@/lib/profile";
+import { clearCurrentUserCache, useDisplayIdentity } from "@/lib/profile";
 import { getSupabase } from "@/lib/supabase";
 import { useAppearance, type AppearanceMode } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
@@ -45,6 +45,7 @@ export default function Settings() {
   const type = useType();
   const router = useRouter();
   const [langSheetOpen, setLangSheetOpen] = useState(false);
+  const { name, initial, email } = useDisplayIdentity();
 
   function notAvailableYet() {
     Alert.alert(t("notAvailableYet"));
@@ -59,6 +60,11 @@ export default function Settings() {
     } catch (err) {
       console.warn("[settings] signOut ไม่สำเร็จ", err);
       Alert.alert(t("logOut"), err instanceof Error ? err.message : String(err));
+    } finally {
+      // เคลียร์ทั้งสองกรณี (สำเร็จหรือไม่) เพราะ router.replace("/login") ข้างล่างเกิดขึ้นเสมอไม่ว่า
+      // signOut จะสำเร็จหรือพัง — ปล่อย cache ค้างไว้จะเห็นอีเมล/ชื่อบัญชีเก่าที่ Profile/Settings
+      // ทันทีที่บัญชีถัดไปล็อกอินบนเครื่องเดียวกันโดยไม่ force-quit แอประหว่างนั้น
+      clearCurrentUserCache();
     }
     router.replace("/login");
   }
@@ -74,15 +80,15 @@ export default function Settings() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
       <NavBar variant="pushed" title="" transparent back={() => router.back()} />
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxl }}>
         <Text style={[type("largeTitle"), { color: colors.text1, marginTop: space.xs, marginBottom: space.lg }]}>
           {t("settingsTitle")}
         </Text>
 
         <SettingsCard>
           <ListRow
-            title={MOCK_USER_NAME}
-            subtitle={MOCK_USER_EMAIL}
+            title={name}
+            subtitle={email ?? undefined}
             onPress={() => router.push("/profile")}
             leading={
               <View
@@ -95,14 +101,14 @@ export default function Settings() {
                   justifyContent: "center",
                 }}
               >
-                <Text style={[type("headline"), { color: colors.onBrand }]}>{MOCK_USER_NAME[0]}</Text>
+                <Text style={[type("headline"), { color: colors.onBrand }]}>{initial}</Text>
               </View>
             }
             trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
           />
         </SettingsCard>
 
-        <SettingsCard style={{ marginTop: 14 }}>
+        <SettingsCard style={{ marginTop: space.lg }}>
           <SettingsRow icon="sun.max">
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("appearanceLabel")}</Text>
             <AppearanceSegmented mode={mode} onChange={setMode} />
@@ -121,7 +127,7 @@ export default function Settings() {
           </SettingsRow>
         </SettingsCard>
 
-        <SettingsCard style={{ marginTop: 14 }}>
+        <SettingsCard style={{ marginTop: space.lg }}>
           <SettingsRow icon="crown" onPress={() => router.push("/upgrade")}>
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("deepDiveLabel")}</Text>
             <View style={{ height: 22, paddingHorizontal: 9, borderRadius: 11, backgroundColor: colors.brandSurface, alignItems: "center", justifyContent: "center" }}>
@@ -131,8 +137,8 @@ export default function Settings() {
           </SettingsRow>
         </SettingsCard>
 
-        <SettingsCard style={{ marginTop: 14 }}>
-          <SettingsRow icon="bell">
+        <SettingsCard style={{ marginTop: space.lg }}>
+          <SettingsRow icon="bell" onPress={notAvailableYet}>
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("notificationsLabel")}</Text>
             <Text style={[type("footnote"), { color: colors.text3 }]}>{t("comingSoon")}</Text>
             <Icon name="chevron.right" size={17} color={colors.text3} />
@@ -154,7 +160,10 @@ export default function Settings() {
           </SettingsRow>
         </SettingsCard>
 
-        <SettingsCard style={{ marginTop: 26 }}>
+        {/* Extra gap (xxl, not the lg used between the cards above) — a deliberate wider
+            separation ahead of the destructive actions, the same "danger zone gets its own
+            breathing room" convention as native iOS/Android settings screens. */}
+        <SettingsCard style={{ marginTop: space.xxl }}>
           <Pressable onPress={handleLogOut} style={{ height: 52, alignItems: "center", justifyContent: "center" }}>
             <Text style={[type("body"), { color: colors.danger }]}>{t("logOut")}</Text>
           </Pressable>

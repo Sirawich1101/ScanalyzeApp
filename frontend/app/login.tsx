@@ -10,27 +10,37 @@
  * (surface-1, hairline, 14pt radius, 52pt, 16pt inner). The three provider buttons
  * become one outlined secondary at 52pt with the mark in a fixed 22pt slot."
  *
- * Auth is fully mocked (no backend yet — see docs/PROJECT_STATE.md): Log In and all 3
- * provider buttons push straight to /health-goal, matching the prior v1 flow. Apple is
- * wired the same way but never calls the native Sign In with Apple API (entitlement is
- * excluded — see package.json's expo.autolinking._disabledReason); "inert" means no real
- * auth attempt, not a dead button — there must be no dead-end screens in this pass.
+ * Auth is now wired to real Supabase Auth (see PROMPT J.2) — Log In calls
+ * signInWithPassword, then asks GET /api/me (via resolveOnboardingDestination, PROMPT J.8)
+ * where this session should actually land: Home if onboarding is done, or back into
+ * whichever onboarding step is still unanswered otherwise. Before J.8 this always assumed
+ * "existing account = already onboarded" and went straight to Home unconditionally — a real
+ * gap once GET /api/me existed to check against, since a user who started onboarding and
+ * got interrupted (app closed, tab switched) had no way back in.
+ *
+ * The 3 provider buttons are NOT wired to real OAuth (needs native redirect-URI/Apple-
+ * Google credential config, out of scope here) — per the "no dead buttons, no silent
+ * mocks" rule, they show an explicit "not available yet" alert instead of pretending to
+ * log the user in, same pattern as Settings' Units row / Delete Account.
  *
  * The newer export's screen 02 artboard adds a "Forgot Password?" link right-aligned
- * below the Email field (this screen has no password field to sit beside — auth here is
- * email-only, per the mocked flow above). Wired to /forgot-password, prefilling whatever
- * email is already typed.
+ * below the Email field. Wired to /forgot-password, prefilling whatever email is already
+ * typed.
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CloseButton } from "@/components/CloseButton";
 import { ProviderButton } from "@/components/ProviderButton";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { getMyProfile } from "@/lib/api";
+import { authErrorMessage } from "@/lib/authErrors";
 import { useLanguage } from "@/lib/i18n";
+import { resolveOnboardingDestination } from "@/lib/profile";
+import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -41,9 +51,43 @@ export default function Login() {
   const type = useType();
   const router = useRouter();
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function proceed() {
-    router.push("/health-goal");
+  async function handleLogIn() {
+    if (!isSupabaseConfigured()) {
+      setError(t("authNotConfigured"));
+      return;
+    }
+
+    setError(null);
+    setLoading(true);
+    try {
+      const { error: signInError } = await getSupabase().auth.signInWithPassword({ email, password });
+      if (signInError) {
+        setError(authErrorMessage(t, signInError));
+        return;
+      }
+
+      // เช็คไม่ได้ (เน็ตหลุดตอนนี้พอดี ฯลฯ) ก็ไปหน้า Home ตามพฤติกรรมเดิม ดีกว่าค้างอยู่ที่นี่หรือ
+      // เดาพาไปหน้า onboarding ผิดขั้นแบบไม่มีข้อมูลรองรับ — ผิดพลาดไปทาง "เหมือนเดิม" ปลอดภัยกว่า
+      let destination: ReturnType<typeof resolveOnboardingDestination> = "/home";
+      try {
+        destination = resolveOnboardingDestination(await getMyProfile());
+      } catch (err) {
+        console.warn("[login] เช็คสถานะ onboarding ไม่สำเร็จ ไปหน้า Home ตามปกติ", err);
+      }
+      router.replace(destination);
+    } catch (err) {
+      setError(authErrorMessage(t, err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function providerNotAvailable() {
+    Alert.alert(t("notAvailableYet"));
   }
 
   return (
@@ -65,14 +109,29 @@ export default function Login() {
         <Text style={[type("footnote", "600"), { color: colors.text2, marginBottom: 7 }]}>{t("email")}</Text>
         <Input value={email} onChangeText={setEmail} placeholder={t("email")} />
 
+        <Text style={[type("footnote", "600"), { color: colors.text2, marginBottom: 7, marginTop: space.md }]}>
+          {t("password")}
+        </Text>
+        <Input value={password} onChangeText={setPassword} placeholder={t("password")} variant="password" />
+
         <View style={{ alignItems: "flex-end", marginTop: space.sm }}>
           <Pressable onPress={() => router.push({ pathname: "/forgot-password", params: email ? { email } : {} })} hitSlop={6}>
             <Text style={[type("footnote", "600"), { color: colors.brandPrimary }]}>{t("forgotPasswordLink")}</Text>
           </Pressable>
         </View>
 
+        {error ? (
+          <Text style={[type("footnote", "600"), { color: colors.danger, marginTop: space.sm }]}>{error}</Text>
+        ) : null}
+
         <View style={{ marginTop: space.md }}>
-          <Button title={t("logIn")} variant="primary" disabled={!email} onPress={proceed} />
+          <Button
+            title={t("logIn")}
+            variant="primary"
+            disabled={!email || !password}
+            loading={loading}
+            onPress={handleLogIn}
+          />
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: space.xxl, marginBottom: 22 }}>
@@ -82,9 +141,9 @@ export default function Login() {
         </View>
 
         <View style={{ gap: space.sm }}>
-          <ProviderButton provider="google" label={t("continueWithGoogle")} onPress={proceed} />
-          <ProviderButton provider="facebook" label={t("continueWithFacebook")} onPress={proceed} />
-          <ProviderButton provider="apple" label={t("continueWithApple")} onPress={proceed} />
+          <ProviderButton provider="google" label={t("continueWithGoogle")} onPress={providerNotAvailable} />
+          <ProviderButton provider="facebook" label={t("continueWithFacebook")} onPress={providerNotAvailable} />
+          <ProviderButton provider="apple" label={t("continueWithApple")} onPress={providerNotAvailable} />
         </View>
 
         <View style={{ flex: 1 }} />

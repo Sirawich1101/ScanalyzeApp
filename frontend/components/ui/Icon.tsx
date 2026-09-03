@@ -59,6 +59,20 @@ const ANDROID_ICON: Partial<Record<SFSymbol, AndroidSymbol>> = {
   "doc.text": "description",
   pencil: "edit",
   envelope: "mail",
+  // เพิ่มตอนเติมไอคอนแถว "Change Password" ในจอ 16 Profile — Material มีตัวตรง
+  lock: "lock",
+  // เพิ่มตอนสร้างจอ 12/13 Meal Log — ตาม HANDOFF §6
+  "cup.and.saucer": "local_cafe", // Breakfast — ไม่มีตัวตรง ใช้ถ้วยกาแฟแทน
+  "sun.max": "light_mode", // Lunch
+  clock: "schedule", // Material ไม่มีชื่อ "clock" ตรงๆ — schedule คือหน้าปัดนาฬิกาแบบเดียวกัน
+  "checkmark.circle": "check_circle",
+  // เพิ่มตอนเติมแถว Gender ในจอ 16 Profile (K.6) — Material มีตัวตรง
+  person: "person",
+  // เพิ่มตอนสร้างจอ 14 Goal Overview (K.6) — Daily Targets 6 tiles ต้องมีไอคอนต่อค่า
+  flame: "local_fire_department", // Calories
+  drop: "water_drop", // Fat
+  "drop.fill": "water_drop", // Water — Material ไม่แยก filled/outline เหมือน SF ใช้ตัวเดียวกัน
+  leaf: "eco", // Fiber — ไม่มีตัวตรง ใช้สัญลักษณ์ธรรมชาติ/eco แทน
 };
 
 export interface IconProps {
