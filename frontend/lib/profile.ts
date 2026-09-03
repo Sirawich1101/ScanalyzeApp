@@ -232,3 +232,18 @@ export function resolveOnboardingDestination(profile: ProfileResponse | null): O
   if (!profile.goal) return "/health-goal";
   return "/about-you";
 }
+
+/**
+ * ห่อ getMyProfile()+resolveOnboardingDestination() พร้อม fallback แบบเดียวกับที่ _layout.tsx
+ * ใช้ตอน cold-start เดิม — ดึงมาเป็นฟังก์ชันกลางเพราะตอนนี้มี 3 จุดที่ต้องได้พฤติกรรมเดียวกันเป๊ะ
+ * (confirm-email.tsx, reset-password.tsx ตอนผู้ใช้เลือกไม่สลับบัญชี, new-password.tsx หลังตั้ง
+ * รหัสผ่านใหม่สำเร็จ) ไม่ใช่ก็อปโค้ด try/catch เดิมซ้ำอีก 3 รอบ
+ */
+export async function resolveCurrentDestination(): Promise<OnboardingDestination> {
+  try {
+    return resolveOnboardingDestination(await getMyProfile());
+  } catch (err) {
+    console.warn("[profile] เช็คสถานะ onboarding ไม่สำเร็จ ไปหน้า Home ตามปกติ", err);
+    return "/home";
+  }
+}
