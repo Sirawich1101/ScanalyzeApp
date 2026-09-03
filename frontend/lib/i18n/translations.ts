@@ -136,11 +136,16 @@ export const en = {
   protein: "Protein",
   carbs: "Carbs",
   fiber: "Fiber",
-  // ข้อมูลตัวอย่าง (mock) ยังไม่มี backend จริง — คงชื่อ/เวลาให้ตรงกับ reskin เป๊ะๆ
-  mockScan1Name: "Greek Yogurt",
-  mockScan1Subtitle: "Meji - 5 hours ago",
-  mockScan2Name: "Instant Noodles",
-  mockScan2Subtitle: "Mama - Yesterday",
+  // แทนที่ mockScan1/2Name/Subtitle เดิม (K.6) — ตอนนี้ต่อ GET /api/scan-history จริงแล้ว ลบ key
+  // เก่าทิ้งไปเลยแทนที่จะปล่อยเป็น dead key ที่อาจถูกหยิบกลับมาใช้เงียบๆ ทีหลัง
+  recentScansEmptyLine: "No scans yet — your recently scanned products will show up here.",
+  recentScansEmptyAction: "Scan Now",
+  recentScansErrorLine: "Couldn't load recent scans",
+  timeJustNow: "Just now",
+  timeMinutesAgoSuffix: "min ago",
+  timeHoursAgoSuffix: "hr ago",
+  timeYesterday: "Yesterday",
+  timeDaysAgoSuffix: "days ago",
 
   // Daily Targets ทั้ง 3 จอ (07/08/14) — คำนวณจาก lib/nutritionTargets.ts (K.6)
   water: "Water",
@@ -379,6 +384,9 @@ export const en = {
   goalMatchesGoalPrefix: "Matches your goal: ",
   goalDoesNotMatchGoalPrefix: "Does not match your goal: ",
   goalMatchNotAvailable: "Goal Match not available yet",
+  // ต่างจาก goalMatchNotAvailable ด้านบน — เคสนี้คือเช็คไม่สำเร็จเลย (server error/เน็ตหลุด) ไม่ใช่
+  // แค่ยังไม่เคยตั้งเป้าหมาย ต้องอ่านออกว่าไม่ปกติ (ดู PROMPT K.6 ข้อ 4)
+  goalMatchCheckFailed: "Couldn't check right now",
   goalMatchDisclaimer: "First-pass estimate, not a full nutrition analysis",
   addToMealLogButton: "Add to Meal Log",
   scanAnotherButton: "Scan Another",
@@ -528,10 +536,14 @@ export const th: Record<TranslationKey, string> = {
   protein: "โปรตีน",
   carbs: "คาร์บ",
   fiber: "ใยอาหาร",
-  mockScan1Name: "กรีกโยเกิร์ต",
-  mockScan1Subtitle: "Meji · 5 ชั่วโมงที่แล้ว",
-  mockScan2Name: "บะหมี่กึ่งสำเร็จรูป",
-  mockScan2Subtitle: "Mama · เมื่อวาน",
+  recentScansEmptyLine: "ยังไม่มีประวัติการสแกน — สินค้าที่คุณสแกนล่าสุดจะโชว์ที่นี่",
+  recentScansEmptyAction: "สแกนเลย",
+  recentScansErrorLine: "โหลดประวัติการสแกนไม่สำเร็จ",
+  timeJustNow: "เมื่อสักครู่",
+  timeMinutesAgoSuffix: "นาทีที่แล้ว",
+  timeHoursAgoSuffix: "ชั่วโมงที่แล้ว",
+  timeYesterday: "เมื่อวาน",
+  timeDaysAgoSuffix: "วันที่แล้ว",
 
   water: "น้ำ",
   goToProfile: "ไปที่โปรไฟล์",
@@ -714,6 +726,7 @@ export const th: Record<TranslationKey, string> = {
   goalMatchesGoalPrefix: "ตรงกับเป้าหมาย: ",
   goalDoesNotMatchGoalPrefix: "ไม่ตรงกับเป้าหมาย: ",
   goalMatchNotAvailable: "ยังไม่มีข้อมูลเป้าหมาย",
+  goalMatchCheckFailed: "ตรวจสอบไม่สำเร็จตอนนี้",
   goalMatchDisclaimer: "เป็นการประเมินเบื้องต้น ไม่ใช่การวิเคราะห์ทางโภชนาการแบบเต็มรูปแบบ",
   addToMealLogButton: "เพิ่มลงบันทึกมื้ออาหาร",
   scanAnotherButton: "สแกนชิ้นต่อไป",

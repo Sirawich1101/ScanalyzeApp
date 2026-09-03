@@ -8,7 +8,15 @@
  * 2. `found: false` ไม่ใช่ error — เป็น response 200 ปกติ ให้เอา message ไปแสดงแล้วพาไปหน้าถ่ายรูป
  */
 import { getSupabase, isSupabaseConfigured } from "./supabase";
-import type { AnalyzeLabelResponse, ApiError, MealLogResponse, MealType, ProfileResponse, ScanResponse } from "./types";
+import type {
+  AnalyzeLabelResponse,
+  ApiError,
+  MealLogResponse,
+  MealType,
+  ProfileResponse,
+  ScanHistoryResponse,
+  ScanResponse,
+} from "./types";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -290,4 +298,24 @@ export async function postMealLog(input: {
   }
 
   if (!response.ok) await readError(response);
+}
+
+/**
+ * `GET /api/scan-history` — ประวัติการสแกนล่าสุด (สำหรับ Home's "recent scans", ดู
+ * docs/API_CONTRACT.md หัวข้อ 9) ต้องล็อกอินเสมอ (เหมือน getMealLog ด้านบน) — ไม่ล็อกอินคือ 401 จริง
+ * ให้ throw ออกไปให้ผู้เรียกจัดการ ไม่ใช่ fallback เงียบๆ เหมือน getMyProfile
+ */
+export async function getScanHistory(): Promise<ScanHistoryResponse> {
+  const baseUrl = requireApiUrl();
+  const headers = await authHeaders();
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/scan-history`, { headers });
+  } catch (err) {
+    toNetworkError(err);
+  }
+
+  if (!response.ok) await readError(response);
+  return (await response.json()) as ScanHistoryResponse;
 }

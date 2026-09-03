@@ -213,6 +213,26 @@ export interface MealLogResponse {
   };
 }
 
+/** `GET /api/scan-history` entries[] — คัดลอกจาก docs/API_CONTRACT.md หัวข้อ 9 (K.6) */
+export interface ScanHistoryEntry {
+  id: string;
+  barcode: string;
+  scannedAt: string;
+  /** ผ่าน fallbackName() มาแล้วเสมอฝั่ง backend — อาจเป็นยี่ห้อล้วนๆ ถ้าสินค้าไม่มีชื่อจริง */
+  name: string;
+  /** null เมื่อไม่มีข้อมูลยี่ห้อแยกเลย (แถวจาก /api/analyze-label) — ใช้คู่กับ pickBrandAlias/
+   * isBrandDerivedName (lib/productDisplay.ts) เดียวกับที่ MealLogEntry.brand ใช้อยู่แล้ว เพื่อไม่ให้
+   * ยี่ห้อซ้ำกับ name เวลา name เองก็มาจากยี่ห้อ (เคสสินค้าที่ไม่มี name_th/name_en เลย) */
+  brand: string | null;
+  novaGroup: NovaGroup;
+}
+
+/** `GET /api/scan-history` — คัดลอกจาก docs/API_CONTRACT.md หัวข้อ 9 */
+export interface ScanHistoryResponse {
+  /** สูงสุด 2 แถว, dedupe ตาม barcode แล้วจาก backend — frontend ไม่ต้อง dedupe ซ้ำอีก */
+  scans: ScanHistoryEntry[];
+}
+
 /** `GET /api/me` — คัดลอกจาก docs/API_CONTRACT.md */
 export interface ProfileResponse {
   displayName: string | null;
