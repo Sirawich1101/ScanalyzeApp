@@ -12,9 +12,11 @@
 005_user_profiles.sql         โปรไฟล์ผู้ใช้ (แทน mock "Jules") + RLS แยกตามเจ้าของ
 006_meal_log_entries.sql      บันทึกการกินอาหาร + RLS แยกตามเจ้าของ
 007_user_profiles_allergens_confirmed.sql   เพิ่มคอลัมน์ allergens_confirmed_at ให้ user_profiles
+008_user_profiles_gender.sql  เพิ่มคอลัมน์ gender ให้ user_profiles (Mifflin-St Jeor ต้องใช้)
+009_nutrition_basis.sql       product_quantity(_unit) ใน products + nutrition_basis/basis_quantity(_unit) ใน meal_log_entries — คำนวณ "ต่อบรรจุภัณฑ์" แทน 100g เสมอ
 ```
 
-001-003, 005-007 รันซ้ำได้ไม่พัง (ใช้ `if not exists` ไม่มี `drop table` เลย) — **004 ไม่เหมือนกัน**
+001-003, 005-009 รันซ้ำได้ไม่พัง (ใช้ `if not exists` ไม่มี `drop table` เลย) — **004 ไม่เหมือนกัน**
 ดูหัวข้อ "⚠️ 004 เปลี่ยนสถาปัตยกรรม products" ด้านล่างก่อนรัน
 
 > `../schema.sql` เป็นไฟล์เดิมที่ยังไม่เคยถูกรัน เก็บไว้อ้างอิงเฉยๆ
