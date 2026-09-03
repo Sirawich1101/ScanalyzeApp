@@ -17,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
-import { establishSessionFromDeepLink } from "@/lib/authDeepLink";
+import { authDeepLinkErrorCopy, establishSessionFromDeepLink } from "@/lib/authDeepLink";
 import { useLanguage } from "@/lib/i18n";
 import { resolveCurrentDestination } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
@@ -34,7 +34,7 @@ export default function ResetPassword() {
   const { t } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
-  const [failed, setFailed] = useState(false);
+  const [errorCopy, setErrorCopy] = useState<{ title: string; body: string } | null>(null);
   const processedRef = useRef(false);
 
   useEffect(() => {
@@ -56,31 +56,31 @@ export default function ResetPassword() {
           router.replace(await resolveCurrentDestination());
           return;
         }
-        setFailed(true);
+        setErrorCopy(authDeepLinkErrorCopy(outcome, t));
       })();
       return;
     }
 
     const timer = setTimeout(() => {
-      if (!processedRef.current) setFailed(true);
+      if (!processedRef.current) setErrorCopy(authDeepLinkErrorCopy("no_token", t));
     }, 5000);
     return () => clearTimeout(timer);
   }, [url, router, t]);
 
-  if (failed) {
+  if (errorCopy) {
     return (
       <SafeAreaView
         style={{ flex: 1, backgroundColor: colors.canvas, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}
       >
         <Icon name="exclamationmark.triangle" size={52} color={colors.danger} />
         <Text style={[type("title2"), { color: colors.text1, marginTop: 18, marginBottom: 8, textAlign: "center" }]}>
-          {t("authLinkFailedTitle")}
+          {errorCopy.title}
         </Text>
         <Text style={[type("subhead"), { color: colors.text2, textAlign: "center", marginBottom: space.xl }]}>
-          {t("authLinkFailedBody")}
+          {errorCopy.body}
         </Text>
         {/* ปุ่มพาไปจอที่ขอลิงก์ใหม่ได้จริง (forgot-password.tsx) ไม่ใช่ /login เฉยๆ — ข้อความ
-            "Request a new one from the app" ด้านบนต้องมีปุ่มที่ทำสิ่งนั้นได้จริงรองรับ */}
+            ด้านบนต้องมีปุ่มที่ทำสิ่งนั้นได้จริงรองรับ */}
         <Button title={t("sendResetLink")} variant="primary" onPress={() => router.replace("/forgot-password")} />
       </SafeAreaView>
     );

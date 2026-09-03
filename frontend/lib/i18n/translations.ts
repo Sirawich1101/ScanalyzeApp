@@ -329,8 +329,18 @@ export const en = {
 
   // ลิงก์ยืนยันอีเมล/รีเซ็ตรหัสผ่านที่เปิดจากอีเมล (confirm-email.tsx, reset-password.tsx,
   // new-password.tsx) — เพิ่มพร้อมกับตอนแก้ redirect ที่หายไปตั้งแต่ PROMPT J.3
-  authLinkFailedTitle: "This link no longer works",
-  authLinkFailedBody: "It may have expired or already been used. Request a new one from the app.",
+  //
+  // 4 สถานะที่แยกกันได้จริง (ไม่ใช่ 5 — "หมดอายุ" กับ "ถูกใช้ไปแล้ว" ใช้ error code เดียวกันเป๊ะจาก
+  // Supabase เอง "otp_expired" ไม่มีทางแยกจริงได้ ดูคอมเมนต์ที่ AuthDeepLinkOutcome ใน
+  // lib/authDeepLink.ts) ห้ามใช้ authLinkExpiredTitle/Body เป็น catch-all ของทุกสถานะเหมือนเดิม
+  authLinkNoTokenTitle: "This link doesn't look right",
+  authLinkNoTokenBody: "We couldn't find a confirmation code in it. Try opening it again from your email.",
+  authLinkExpiredTitle: "This link no longer works",
+  authLinkExpiredBody: "It may have expired or already been used. Request a new one from the app.",
+  authLinkNetworkTitle: "Couldn't connect",
+  authLinkNetworkBody: "Check your internet connection, then try opening the link again.",
+  authLinkUnexpectedTitle: "Something went wrong",
+  authLinkUnexpectedBody: "We couldn't complete this. Try opening the link again, or request a new one.",
   backToLogin: "Back to Log In",
   authSwitchAccountTitle: "Switch accounts?",
   authSwitchAccountBodyPrefix: "You're currently signed in as ",
@@ -697,8 +707,14 @@ export const th: Record<TranslationKey, string> = {
   authNotConfigured: "ยังไม่ได้ตั้งค่า Supabase — ตรวจสอบไฟล์ .env",
   confirmEmailBody: "เราได้ส่งลิงก์ยืนยันบัญชีไปที่ ",
 
-  authLinkFailedTitle: "ลิงก์นี้ใช้ไม่ได้แล้ว",
-  authLinkFailedBody: "ลิงก์อาจหมดอายุหรือถูกใช้ไปแล้ว ขอลิงก์ใหม่จากในแอปได้เลย",
+  authLinkNoTokenTitle: "ลิงก์นี้ดูไม่ถูกต้อง",
+  authLinkNoTokenBody: "หารหัสยืนยันในลิงก์นี้ไม่เจอ ลองเปิดลิงก์จากอีเมลอีกครั้ง",
+  authLinkExpiredTitle: "ลิงก์นี้ใช้ไม่ได้แล้ว",
+  authLinkExpiredBody: "ลิงก์อาจหมดอายุหรือถูกใช้ไปแล้ว ขอลิงก์ใหม่จากในแอปได้เลย",
+  authLinkNetworkTitle: "เชื่อมต่อไม่ได้",
+  authLinkNetworkBody: "ตรวจสอบอินเทอร์เน็ตแล้วลองเปิดลิงก์อีกครั้ง",
+  authLinkUnexpectedTitle: "เกิดข้อผิดพลาด",
+  authLinkUnexpectedBody: "ทำรายการนี้ไม่สำเร็จ ลองเปิดลิงก์อีกครั้ง หรือขอลิงก์ใหม่",
   backToLogin: "กลับไปหน้าเข้าสู่ระบบ",
   authSwitchAccountTitle: "สลับบัญชี?",
   authSwitchAccountBodyPrefix: "ตอนนี้คุณเข้าสู่ระบบอยู่ในชื่อ ",

@@ -18,7 +18,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
-import { establishSessionFromDeepLink } from "@/lib/authDeepLink";
+import { authDeepLinkErrorCopy, establishSessionFromDeepLink } from "@/lib/authDeepLink";
 import { useLanguage } from "@/lib/i18n";
 import { resolveCurrentDestination } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
@@ -36,7 +36,7 @@ export default function ConfirmEmail() {
   const { t } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
-  const [failed, setFailed] = useState(false);
+  const [errorCopy, setErrorCopy] = useState<{ title: string; body: string } | null>(null);
   const processedRef = useRef(false);
 
   useEffect(() => {
@@ -52,31 +52,32 @@ export default function ConfirmEmail() {
           router.replace(await resolveCurrentDestination());
           return;
         }
-        setFailed(true);
+        setErrorCopy(authDeepLinkErrorCopy(outcome, t));
       })();
       return;
     }
 
     // ทั้งพารามิเตอร์จาก _layout.tsx และ useLinkingURL() ยังไม่มีค่าเลยหลังรอไปพักหนึ่ง — แปลว่ามี
     // อะไรผิดปกติ (เช่น expo-router ไม่ได้ส่ง url param มาจริงตามที่คาด) ต้องบอกตรงๆ ไม่ใช่ค้างที่
-    // spinner ตลอดไปแบบไม่มีคำอธิบาย (เงื่อนไขผู้ใช้ห้ามไว้ตรงๆ)
+    // spinner ตลอดไปแบบไม่มีคำอธิบาย (เงื่อนไขผู้ใช้ห้ามไว้ตรงๆ) — ใช้ข้อความเดียวกับ "no_token"
+    // เพราะสถานการณ์ตรงกัน: ไม่มี URL ที่ใช้ได้จริงมาให้ประมวลผลเลย
     const timer = setTimeout(() => {
-      if (!processedRef.current) setFailed(true);
+      if (!processedRef.current) setErrorCopy(authDeepLinkErrorCopy("no_token", t));
     }, 5000);
     return () => clearTimeout(timer);
   }, [url, router, t]);
 
-  if (failed) {
+  if (errorCopy) {
     return (
       <SafeAreaView
         style={{ flex: 1, backgroundColor: colors.canvas, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}
       >
         <Icon name="exclamationmark.triangle" size={52} color={colors.danger} />
         <Text style={[type("title2"), { color: colors.text1, marginTop: 18, marginBottom: 8, textAlign: "center" }]}>
-          {t("authLinkFailedTitle")}
+          {errorCopy.title}
         </Text>
         <Text style={[type("subhead"), { color: colors.text2, textAlign: "center", marginBottom: space.xl }]}>
-          {t("authLinkFailedBody")}
+          {errorCopy.body}
         </Text>
         <Button title={t("backToLogin")} variant="primary" onPress={() => router.replace("/login")} />
       </SafeAreaView>

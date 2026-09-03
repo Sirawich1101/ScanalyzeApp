@@ -18,6 +18,7 @@
  */
 import { Alert } from "react-native";
 
+import { authErrorKey } from "./authErrors";
 import type { TranslationKey } from "./i18n/translations";
 import { clearCurrentUserCache } from "./profile";
 import { getSupabase } from "./supabase";
@@ -84,7 +85,22 @@ export function authCallbackPathname(url: string): "/confirm-email" | "/reset-pa
   return url.includes("reset-password") ? "/reset-password" : "/confirm-email";
 }
 
-export type AuthDeepLinkOutcome = "established" | "cancelled" | "failed" | "not_auth_link";
+/**
+ * ผู้ใช้ขอ 5 สถานะที่แยกกันได้จริงและแต่ละอันต้องพูดความจริง: "ไม่มี token ในลิงก์",
+ * "token ถูกใช้ไปแล้ว", "token หมดอายุ", "เปิดตอนล็อกอินอยู่คนละบัญชี", "network/server error"
+ * — แยกได้จริง 4 อย่างเท่านั้น ไม่ใช่ 5: "ถูกใช้ไปแล้ว" กับ "หมดอายุ" ที่ Supabase คืนมาใช้
+ * error code เดียวกันเป๊ะคือ "otp_expired" (ยืนยันจาก @supabase/auth-js's ErrorCode enum ตรงๆ
+ * — ไม่มีโค้ดแยกให้ "ใช้ไปแล้ว" ต่างหากเลย) เขียนข้อความแยกสองสถานะนี้จะโกหกอย่างใดอย่างหนึ่งเสมอ
+ * เพราะแอปเองก็ไม่รู้จริงว่าอันไหนคือสาเหตุ จึงรวมเป็นสถานะเดียวที่ยังจริงทั้งคู่ ("อาจหมดอายุ
+ * หรือถูกใช้ไปแล้ว") แทนที่จะเสแสร้งว่าแยกได้
+ */
+export type AuthDeepLinkOutcome =
+  | "established"
+  | "cancelled"
+  | "no_token"
+  | "otp_expired"
+  | "network_error"
+  | "unexpected_error";
 
 /** ไม่รู้อีเมลปลายทางล่วงหน้า (token_hash/code ยังไม่มีอะไรให้ decode ก่อนแลกจริง — การแลกคือ
  * การสลับ identity ไปแล้ว ย้อนกลับไม่ได้) จึงเตือนแบบทั่วไปที่เป็นจริงทุก shape แทน ไม่อ้างอีเมล
@@ -103,14 +119,28 @@ function confirmAccountSwitch(currentEmail: string, t: (key: TranslationKey) => 
   });
 }
 
+/** จำแนก error ที่ setSession/verifyOtp/exchangeCodeForSession โยนออกมาจริง เป็นหนึ่งใน
+ * AuthDeepLinkOutcome — เช็ค .code (AuthApiError's field เอง ไม่ใช่เดาจาก message) ก่อนเสมอ
+ * ค่อย fallback ไปเช็ค authErrorKey's network-match สำหรับ error ที่ไม่มี .code ตรงๆ (เช่น
+ * TypeError: Network request failed จาก fetch เอง ไม่ใช่ AuthApiError) */
+function classifyExchangeError(err: unknown): AuthDeepLinkOutcome {
+  const code = err && typeof err === "object" && "code" in err ? (err as { code?: unknown }).code : undefined;
+  if (code === "otp_expired") return "otp_expired";
+
+  const message = err instanceof Error ? err.message : String(err);
+  if (authErrorKey(message) === "authNetworkError") return "network_error";
+  return "unexpected_error";
+}
+
 export async function establishSessionFromDeepLink(
   rawUrl: string,
   t: (key: TranslationKey) => string
 ): Promise<AuthDeepLinkOutcome> {
   const parsed = parseAuthCallbackUrl(rawUrl);
-  if (!parsed) return "not_auth_link";
+  if (!parsed) return "no_token";
   // ลิงก์หมดอายุ/ถูกใช้ไปแล้ว/ถูกยกเลิก — Supabase ส่ง error_code/error มาใน URL ตรงๆ แทนที่จะมี token
-  if (parsed.errorCode) return "failed";
+  // (โค้ดเดียวเสมอ "otp_expired" ไม่ว่ากรณีไหน — ดูคอมเมนต์ที่ AuthDeepLinkOutcome ด้านบน)
+  if (parsed.errorCode) return parsed.errorCode === "otp_expired" ? "otp_expired" : "unexpected_error";
 
   const supabase = getSupabase();
 
@@ -140,10 +170,10 @@ export async function establishSessionFromDeepLink(
       const { error } = await supabase.auth.exchangeCodeForSession(parsed.code);
       if (error) throw error;
     } else {
-      return "not_auth_link";
+      return "no_token";
     }
-  } catch {
-    return "failed";
+  } catch (err) {
+    return classifyExchangeError(err);
   }
 
   // เพิ่งสลับ session จริง (อาจเป็นคนละบัญชีจากที่ cache ไว้) — เคลียร์ cache อีเมล/ชื่อของ
@@ -151,4 +181,26 @@ export async function establishSessionFromDeepLink(
   // (บั๊กคลาสเดียวกับที่ sign-out เคยเจอ — ดู clearCurrentUserCache's comment ใน lib/profile.ts)
   clearCurrentUserCache();
   return "established";
+}
+
+/** ก็อปเดียวสำหรับ confirm-email.tsx/reset-password.tsx ทั้งคู่ — คืน null สำหรับ "established"/
+ * "cancelled" (ไม่ใช่ error state ไม่ต้องมีข้อความ) มิฉะนั้นคืน title/body คู่ที่ตรงกับสถานะจริง
+ * ห้ามใช้ authLinkExpiredTitle/Body เป็น catch-all ของทุกสถานะเหมือนตอนยังไม่แยก */
+export function authDeepLinkErrorCopy(
+  outcome: AuthDeepLinkOutcome,
+  t: (key: TranslationKey) => string
+): { title: string; body: string } | null {
+  switch (outcome) {
+    case "established":
+    case "cancelled":
+      return null;
+    case "no_token":
+      return { title: t("authLinkNoTokenTitle"), body: t("authLinkNoTokenBody") };
+    case "otp_expired":
+      return { title: t("authLinkExpiredTitle"), body: t("authLinkExpiredBody") };
+    case "network_error":
+      return { title: t("authLinkNetworkTitle"), body: t("authLinkNetworkBody") };
+    case "unexpected_error":
+      return { title: t("authLinkUnexpectedTitle"), body: t("authLinkUnexpectedBody") };
+  }
 }
