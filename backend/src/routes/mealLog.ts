@@ -1,7 +1,12 @@
 import { Router } from "express";
 
 import { getUserIdFromRequest } from "../lib/auth";
-import { findProductByBarcode, getMealLogEntriesForRange, insertMealLogEntry } from "../services/mealLogStore";
+import {
+  computeNutritionBasis,
+  findProductByBarcode,
+  getMealLogEntriesForRange,
+  insertMealLogEntry,
+} from "../services/mealLogStore";
 import { buildMealLogResponse, parseDateParam, todayInBangkok } from "../services/mealLogSummary";
 
 export const mealLogRouter = Router();
@@ -52,7 +57,10 @@ mealLogRouter.post("/meal-log", async (req, res) => {
       });
     }
 
-    const entry = await insertMealLogEntry(userId, barcode, portions ?? 1, mealType ?? null);
+    // ตัดสินใจฐานการคำนวณ "ตอนนี้เลย" จาก product ที่เพิ่ง query มา ไม่ใช่ปล่อยให้อ่านย้อนหลังทีหลัง
+    // ต้องเดาว่าตอนบันทึกจริงรู้ขนาดบรรจุภัณฑ์ไหม (ดูเหตุผลยาวใน migration 009)
+    const basis = computeNutritionBasis(product);
+    const entry = await insertMealLogEntry(userId, barcode, portions ?? 1, mealType ?? null, basis);
 
     return res.status(201).json({
       id: entry.id,

@@ -47,6 +47,9 @@ test("buildMealLogResponse: คูณค่า nutriments ต่อ 100g ด้�
       portions: 2,
       meal_type: "breakfast",
       logged_at: "2026-08-28T02:00:00.000Z",
+      nutrition_basis: "per_100g",
+      basis_quantity: null,
+      basis_quantity_unit: null,
       products: {
         name_en: "Test Product",
         name_th: null,
@@ -83,6 +86,9 @@ test("buildMealLogResponse: ไม่มี nutriments (products เป็น nu
       portions: 1,
       meal_type: null,
       logged_at: "2026-08-28T02:00:00.000Z",
+      nutrition_basis: "per_100g",
+      basis_quantity: null,
+      basis_quantity_unit: null,
       products: {
         name_en: null,
         name_th: "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)",
@@ -99,6 +105,9 @@ test("buildMealLogResponse: ไม่มี nutriments (products เป็น nu
       portions: 1,
       meal_type: null,
       logged_at: "2026-08-28T03:00:00.000Z",
+      nutrition_basis: "per_100g",
+      basis_quantity: null,
+      basis_quantity_unit: null,
       products: null,
     },
   ]);
@@ -122,6 +131,9 @@ test("buildMealLogResponse: ชื่อสินค้าใช้ name_th ก�
       portions: 1,
       meal_type: null,
       logged_at: "2026-08-28T02:00:00.000Z",
+      nutrition_basis: "per_100g",
+      basis_quantity: null,
+      basis_quantity_unit: null,
       products: {
         name_en: "English Name",
         name_th: "ชื่อไทย",
@@ -145,6 +157,9 @@ test("buildMealLogResponse: ไม่มี name_th/name_en เลยแต่�
       portions: 1,
       meal_type: null,
       logged_at: "2026-08-28T02:00:00.000Z",
+      nutrition_basis: "per_100g",
+      basis_quantity: null,
+      basis_quantity_unit: null,
       products: {
         name_en: null,
         name_th: null,
@@ -162,4 +177,75 @@ test("buildMealLogResponse: ไม่มี name_th/name_en เลยแต่�
   // ชื่อที่ตรงภาษาปัจจุบันเอง ณ เวลา render (เปลี่ยนภาษาแล้วไม่ต้อง fetch ใหม่ถึงจะเห็นชื่ออีกแบบ)
   assert.equal(result.entries[0].product, "Nestlé");
   assert.equal(result.entries[0].brand, "Nestlé, เนสเล่");
+});
+
+test("buildMealLogResponse: nutrition_basis='package' คูณด้วย basis_quantity/100 ไม่ใช่ 100 กรัมตรงๆ (บาร์โค้ดจริง 8859473101316 — โปรตีน 33g/ขวด 340 มล. ไม่ใช่ 9.7g)", () => {
+  const result = buildMealLogResponse("2026-09-04", [
+    {
+      id: "e1",
+      barcode: "8859473101316",
+      portions: 1,
+      meal_type: "breakfast",
+      logged_at: "2026-09-04T02:00:00.000Z",
+      nutrition_basis: "package",
+      basis_quantity: 340,
+      basis_quantity_unit: "ml",
+      products: {
+        name_en: "Lactose Free Milk Butter Scotch",
+        name_th: null,
+        brand: "Sunshine Dairy",
+        quantity: "340 mL",
+        nova_group: 4,
+        nutriscore_grade: "c",
+        nutriments: {
+          "energy-kcal_100g": 73.5294117647059,
+          proteins_100g: 9.70588235294118,
+          carbohydrates_100g: 5.58823529411765,
+          fat_100g: 1.47058823529412,
+        },
+      },
+    },
+  ]);
+
+  // 9.70588... * (340/100) = 33.0 พอดี (ค่าจริงบนฉลากขวด) ไม่ใช่ 9.7 ที่ portions*1 เดิมจะให้
+  assert.equal(Math.round(result.entries[0].protein! * 10) / 10, 33);
+  assert.equal(Math.round(result.entries[0].cal!), 250);
+  assert.equal(result.entries[0].nutritionBasis, "package");
+  assert.equal(result.entries[0].basisQuantity, 340);
+  assert.equal(result.entries[0].basisQuantityUnit, "ml");
+  assert.equal(result.summary.basis, "package");
+});
+
+test("buildMealLogResponse: summary.basis เป็น 'mixed' เมื่อวันเดียวกันมีทั้งเอนทรีเก่า (per_100g) และใหม่ (package) ปนกัน — ต้องไม่เลือกพูดฐานใดฐานหนึ่งเฉยๆ", () => {
+  const result = buildMealLogResponse("2026-09-04", [
+    {
+      id: "e1",
+      barcode: "111",
+      portions: 1,
+      meal_type: null,
+      logged_at: "2026-09-04T02:00:00.000Z",
+      nutrition_basis: "per_100g",
+      basis_quantity: null,
+      basis_quantity_unit: null,
+      products: null,
+    },
+    {
+      id: "e2",
+      barcode: "222",
+      portions: 1,
+      meal_type: null,
+      logged_at: "2026-09-04T03:00:00.000Z",
+      nutrition_basis: "package",
+      basis_quantity: 340,
+      basis_quantity_unit: "ml",
+      products: null,
+    },
+  ]);
+
+  assert.equal(result.summary.basis, "mixed");
+});
+
+test("buildMealLogResponse: summary.basis เป็น null เมื่อไม่มีเอนทรีเลยในวันนั้น", () => {
+  const result = buildMealLogResponse("2026-09-04", []);
+  assert.equal(result.summary.basis, null);
 });

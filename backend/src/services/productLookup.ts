@@ -27,6 +27,16 @@ interface OffCatalogFields {
   categoriesTags: string[];
   additivesTags: string[];
   nutriments: Record<string, unknown> | null;
+  /**
+   * ตัวเลขปกติของ OFF เอง (เช่น 340 + "ml") ต่างจาก `quantity` ด้านบนที่เป็นข้อความอิสระตามที่
+   * กรอกมา ("340 mL", "1 L", "6 x 200ml", ...) — เพิ่มมาสำหรับคำนวณ "ต่อบรรจุภัณฑ์" ใน meal log
+   * (ดู mealLog.ts's computeNutritionBasis) ไม่ต้อง parse ข้อความอิสระเองเลย เพราะ OFF ให้ตัวเลข
+   * normalize มาแล้วตรงๆ — ยืนยันจาก API จริง (บาร์โค้ด 8859473101316: product_quantity: 340,
+   * product_quantity_unit: "ml") ไม่ใช่เดา — ไม่มีค่าเมื่อ OFF เองไม่มีข้อมูลนี้ให้ (พบได้จริงสำหรับ
+   * สินค้าที่กรอกข้อมูลไม่ครบ) ต้องถือเป็น "ไม่รู้ขนาดบรรจุภัณฑ์" ไม่ใช่เดาเป็น 1 หรือ null แปลว่า 0
+   */
+  productQuantity: number | null;
+  productQuantityUnit: string | null;
 }
 
 /**
@@ -185,6 +195,11 @@ export async function searchSupabase(
     // ค้นสด แทนที่จะมีแค่ ingredients ที่ยุบเหลือภาษาเดียวไปแล้ว
     ingredientsTextEn: data.ingredients_text_en ?? null,
     ingredientsTextTh: data.ingredients_text_th ?? null,
+    // เพิ่มมาพร้อมการคำนวณ "ต่อบรรจุภัณฑ์" ใน meal log — แถวที่ cache ไว้ก่อนคอลัมน์นี้จะมีค่าเป็น
+    // null ทั้งคู่จนกว่าจะถูกสแกนซ้ำ (Layer 2 ไปดึงจาก OFF สดใหม่แล้ว upsert ทับ) ไม่มี backfill
+    // อัตโนมัติให้แถวเก่า — เป็นพฤติกรรมที่ตั้งใจ ดูคอมเมนต์ยาวใน migration 009
+    productQuantity: data.product_quantity ?? null,
+    productQuantityUnit: data.product_quantity_unit ?? null,
   };
 }
 
@@ -223,6 +238,11 @@ export async function searchOpenFoodFacts(
   const ingredientsTextTh: string | null = p.ingredients_text_th || null;
   const ingredientsTextEn: string | null = p.ingredients_text_en || null;
   const ingredientsText = ingredientsTextTh || ingredientsTextEn || "";
+  // ตัวเลข normalize ของ OFF เอง — บางแถวเก่าเป็น string ตัวเลขแทนที่จะเป็น number จริง (พบจาก
+  // ข้อมูล OFF ที่กรอกมาไม่สม่ำเสมอ) เผื่อไว้ด้วย Number(...) เหมือน nutrimentPer100g ทำ
+  const productQuantityRaw = typeof p.product_quantity === "number" ? p.product_quantity : Number(p.product_quantity);
+  const productQuantity = Number.isFinite(productQuantityRaw) && productQuantityRaw > 0 ? productQuantityRaw : null;
+  const productQuantityUnit: string | null = productQuantity !== null ? p.product_quantity_unit || null : null;
 
   return {
     barcode,
@@ -248,6 +268,8 @@ export async function searchOpenFoodFacts(
     categoriesTags: p.categories_tags ?? [],
     additivesTags: p.additives_tags ?? [],
     nutriments: p.nutriments ?? null,
+    productQuantity,
+    productQuantityUnit,
   };
 }
 
@@ -293,6 +315,8 @@ export async function saveToSupabase(product: Product & Partial<OffCatalogFields
     categories_tags: product.categoriesTags ?? null,
     additives_tags: product.additivesTags ?? null,
     nutriments: product.nutriments ?? null,
+    product_quantity: product.productQuantity ?? null,
+    product_quantity_unit: product.productQuantityUnit ?? null,
     source: dbSource,
     off_last_synced_at: new Date().toISOString(),
   });

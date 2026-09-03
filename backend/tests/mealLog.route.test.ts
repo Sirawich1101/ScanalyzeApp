@@ -232,9 +232,13 @@ test("POST /api/meal-log: บาร์โค้ดไม่มีอยู่ใ
   });
 });
 
-test("POST /api/meal-log: สำเร็จ — portions/mealType default ให้ถ้าไม่ส่งมา", async (t) => {
+test("POST /api/meal-log: สำเร็จ — portions/mealType default ให้ถ้าไม่ส่งมา, ไม่รู้ขนาดบรรจุภัณฑ์ตกไป per_100g", async (t) => {
   t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
-  t.mock.method(mealLogStore, "findProductByBarcode", async () => ({ barcode: "3017620422003" }));
+  t.mock.method(mealLogStore, "findProductByBarcode", async () => ({
+    barcode: "3017620422003",
+    product_quantity: null,
+    product_quantity_unit: null,
+  }));
   const insertSpy = t.mock.method(mealLogStore, "insertMealLogEntry", async () => ({
     id: "new-entry",
     barcode: "3017620422003",
@@ -256,6 +260,46 @@ test("POST /api/meal-log: สำเร็จ — portions/mealType default ใ�
     assert.equal(body.mealType, null);
     assert.equal(insertSpy.mock.callCount(), 1);
     const args = insertSpy.mock.calls[0].arguments;
-    assert.deepEqual(args, ["user-1", "3017620422003", 1, null]);
+    assert.deepEqual(args, [
+      "user-1",
+      "3017620422003",
+      1,
+      null,
+      { nutritionBasis: "per_100g", basisQuantity: null, basisQuantityUnit: null },
+    ]);
+  });
+});
+
+test("POST /api/meal-log: สินค้ารู้ขนาดบรรจุภัณฑ์ (product_quantity) — บันทึกฐาน 'package' พร้อมขนาดที่ใช้จริงตอนนั้น", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(mealLogStore, "findProductByBarcode", async () => ({
+    barcode: "8859473101316",
+    product_quantity: 340,
+    product_quantity_unit: "ml",
+  }));
+  const insertSpy = t.mock.method(mealLogStore, "insertMealLogEntry", async () => ({
+    id: "new-entry",
+    barcode: "8859473101316",
+    portions: 1,
+    meal_type: null,
+    logged_at: "2026-09-04T02:00:00.000Z",
+  }));
+
+  await withServer(async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/meal-log`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ barcode: "8859473101316" }),
+    });
+
+    assert.equal(res.status, 201);
+    const args = insertSpy.mock.calls[0].arguments;
+    assert.deepEqual(args, [
+      "user-1",
+      "8859473101316",
+      1,
+      null,
+      { nutritionBasis: "package", basisQuantity: 340, basisQuantityUnit: "ml" },
+    ]);
   });
 });
