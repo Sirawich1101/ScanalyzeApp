@@ -13,7 +13,7 @@ import { useCallback, useState } from "react";
 
 import { ApiRequestError, getMealLog, getMyProfile } from "./api";
 import { computeNutritionTargets, type NutritionTargetsResult } from "./nutritionTargets";
-import type { MealLogResponse } from "./types";
+import type { MealLogResponse, ProfileResponse } from "./types";
 
 export type DailyTargetsStatus = "loading" | "error" | "ready";
 
@@ -24,6 +24,12 @@ export interface DailyTargetsState {
   result: NutritionTargetsResult | null;
   /** ยอดกินจริงของวันนี้ (ตามเวลาไทย) — ใช้คู่กับ result สำหรับ ProgressBar */
   mealLog: MealLogResponse | null;
+  /** โปรไฟล์ดิบที่ใช้คำนวณ result — ให้ผู้เรียกอ่านฟิลด์อื่นที่ result ไม่ได้ถืออยู่ (เช่น
+   * goal-overview.tsx ต้องรู้ profile.goal เพื่อโชว์ไอคอน/หัวเรื่อง/Recommended Foods ของเป้าหมาย
+   * นั้น — nutritionTargets.ts ตั้งใจไม่เก็บ goal id ไว้ใน NutritionTargets เอง เพราะนั่นเป็นข้อมูล
+   * metadata ของเป้าหมาย ไม่ใช่ตัวเลขที่คำนวณได้) null ระหว่าง loading/error เหมือน result
+   */
+  profile: ProfileResponse | null;
   reload: () => void;
 }
 
@@ -32,23 +38,25 @@ export function useDailyTargets(): DailyTargetsState {
   const [errorInfo, setErrorInfo] = useState<{ code: string; message: string } | null>(null);
   const [result, setResult] = useState<NutritionTargetsResult | null>(null);
   const [mealLog, setMealLog] = useState<MealLogResponse | null>(null);
+  const [profile, setProfile] = useState<ProfileResponse | null>(null);
 
   const load = useCallback(() => {
     setStatus("loading");
     setErrorInfo(null);
     Promise.all([getMyProfile(), getMealLog()])
-      .then(([profile, log]) => {
+      .then(([profileRes, log]) => {
         setResult(
           computeNutritionTargets({
-            age: profile?.age ?? null,
-            heightCm: profile?.heightCm ?? null,
-            weightKg: profile?.weightKg ?? null,
-            gender: profile?.gender ?? null,
-            activityLevel: profile?.activityLevel ?? null,
-            goal: profile?.goal ?? null,
+            age: profileRes?.age ?? null,
+            heightCm: profileRes?.heightCm ?? null,
+            weightKg: profileRes?.weightKg ?? null,
+            gender: profileRes?.gender ?? null,
+            activityLevel: profileRes?.activityLevel ?? null,
+            goal: profileRes?.goal ?? null,
           })
         );
         setMealLog(log);
+        setProfile(profileRes);
         setStatus("ready");
       })
       .catch((err) => {
@@ -66,5 +74,5 @@ export function useDailyTargets(): DailyTargetsState {
     }, [load])
   );
 
-  return { status, errorInfo, result, mealLog, reload: load };
+  return { status, errorInfo, result, mealLog, profile, reload: load };
 }

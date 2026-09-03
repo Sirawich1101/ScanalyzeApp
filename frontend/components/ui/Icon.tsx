@@ -68,6 +68,11 @@ const ANDROID_ICON: Partial<Record<SFSymbol, AndroidSymbol>> = {
   "checkmark.circle": "check_circle",
   // เพิ่มตอนเติมแถว Gender ในจอ 16 Profile (K.6) — Material มีตัวตรง
   person: "person",
+  // เพิ่มตอนสร้างจอ 14 Goal Overview (K.6) — Daily Targets 6 tiles ต้องมีไอคอนต่อค่า
+  flame: "local_fire_department", // Calories
+  drop: "water_drop", // Fat
+  "drop.fill": "water_drop", // Water — Material ไม่แยก filled/outline เหมือน SF ใช้ตัวเดียวกัน
+  leaf: "eco", // Fiber — ไม่มีตัวตรง ใช้สัญลักษณ์ธรรมชาติ/eco แทน
 };
 
 export interface IconProps {

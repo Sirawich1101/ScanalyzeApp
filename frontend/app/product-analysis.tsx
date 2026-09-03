@@ -476,6 +476,7 @@ function GoalMatchCard({
   const { t } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
+  const router = useRouter();
 
   if (profileState === "loading") {
     return <Card loading>{null}</Card>;
@@ -502,7 +503,11 @@ function GoalMatchCard({
   const tint = matched ? colors.success : colors.danger;
 
   return (
-    <Card>
+    // แตะได้ (เดิมเป็นแค่การ์ดโชว์เฉยๆ) — พาไป Goal Overview (screen 14, PROMPT K.6) หน้ารายละเอียด
+    // เป้าหมายนี้เป้าหมายเดียว มี Daily Targets/Progress/Recommended Foods จริงให้ดูต่อ ก่อนหน้านี้
+    // จอ 14 ไม่มีทางเข้าถึงเลยจากที่ไหนในแอปทั้งที่สร้างไว้แล้ว — เป็นการ์ดที่เหมาะที่สุด (พูดเรื่อง
+    // เป้าหมายเดียวกันอยู่แล้ว) ต่างจากกรณี "ยังไม่ตั้งเป้าหมาย" ด้านบนที่ไม่มีจอเป้าหมายเฉพาะให้ไปต่อ
+    <Card onPress={goal ? () => router.push("/goal-overview") : undefined}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         <ListRowIconTile icon={goal?.icon ?? "target"} hue={goal?.hue ?? colors.text3} />
         <View style={{ flex: 1 }}>
@@ -513,6 +518,7 @@ function GoalMatchCard({
           </Text>
         </View>
         <Icon name={matched ? "checkmark" : "xmark"} size={20} color={tint} />
+        {goal ? <Icon name="chevron.right" size={15} color={colors.text3} /> : null}
       </View>
       <Text style={[type("caption"), { color: colors.text3, marginTop: space.sm }]}>{t("goalMatchDisclaimer")}</Text>
     </Card>

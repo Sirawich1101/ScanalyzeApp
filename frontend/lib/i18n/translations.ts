@@ -203,6 +203,10 @@ export const en = {
   recommendedFoodDiseasePrevention3: "Whole grains over refined grains",
   recommendedFoodDiseasePrevention4: "Limit processed & high-sodium foods",
   recommendedFoodDiseasePrevention5: "Limit added sugar",
+  // ยังไม่เคยเลือกเป้าหมายเลย (profile.goal เป็น null) — จอนี้ทั้งจอเป็นหน้ารายละเอียดของเป้าหมาย
+  // เดียว ไม่มีเป้าหมายให้แสดงจริงๆ ต่างจาก dailyTargetsIncompleteLine (ตอบเป้าหมายแล้ว แค่ age/
+  // height/weight/gender/activityLevel ไม่ครบ)
+  goalOverviewNoGoalLine: "You haven't set a goal yet.",
 
   // หน้า home + การสแกน
   scanButton: "Scan",
@@ -562,6 +566,7 @@ export const th: Record<TranslationKey, string> = {
   recommendedFoodDiseasePrevention3: "ธัญพืชไม่ขัดสีแทนแป้งขัดขาว",
   recommendedFoodDiseasePrevention4: "ลดอาหารแปรรูปและโซเดียมสูง",
   recommendedFoodDiseasePrevention5: "ลดน้ำตาลที่เติมเพิ่ม",
+  goalOverviewNoGoalLine: "คุณยังไม่ได้ตั้งเป้าหมาย",
 
   scanButton: "สแกน",
   scannerTitle: "สแกน",
