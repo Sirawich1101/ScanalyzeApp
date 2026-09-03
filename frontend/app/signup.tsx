@@ -57,7 +57,14 @@ export default function SignUp() {
     setError(null);
     setLoading(true);
     try {
-      const { data, error: signUpError } = await getSupabase().auth.signUp({ email, password });
+      const { data, error: signUpError } = await getSupabase().auth.signUp({
+        email,
+        password,
+        // ไม่ตั้งไว้แต่ก่อน (PROMPT J.3) — ตกไปที่ Site URL เริ่มต้นของโปรเจกต์ (เว็บ localhost)
+        // ต้องอยู่ใน Redirect URLs allowlist ของ Supabase Dashboard ด้วย ไม่งั้นตกไปที่ Site URL
+        // เงียบๆ เหมือนเดิม (ดู scanalyze://** ใน docs ที่ทีมต้องเพิ่มเอง)
+        options: { emailRedirectTo: "scanalyze://confirm-email" },
+      });
       if (signUpError) {
         setError(authErrorMessage(t, signUpError));
         return;
