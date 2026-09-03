@@ -82,13 +82,34 @@ just not anywhere the backend, or a second device, will ever see it.
 | `meal_log_entries` | 3 | Some real manual testing has happened; still not seed data. |
 | `scan_history` | 0 | No route reads from or writes to this table today. |
 
-### Deep links don't work
+### Deep links (confirm-email / reset-password) — fixed, unverified on-device
 
-Password reset (`forgot-password.tsx`) and email confirmation (`signup.tsx`) both call the real
-Supabase method with no `redirectTo`/`emailRedirectTo`, and there is no `Linking`/deep-link handler
-anywhere in the app for the `scanalyze://` scheme (`app.json`'s `scheme`). The request-sending half
-works; tapping the link in the email doesn't land anywhere useful in the app. This is a known gap,
-not a bug you introduced if you notice it.
+Was: password reset (`forgot-password.tsx`) and email confirmation (`signup.tsx`) both called the
+real Supabase method with no `redirectTo`/`emailRedirectTo`, and there was no `Linking`/deep-link
+handler anywhere in the app for the `scanalyze://` scheme — the request-sending half worked, but
+tapping the link in the email didn't land anywhere useful.
+
+Now: `signUp()` sets `emailRedirectTo: "scanalyze://confirm-email"`, `resetPasswordForEmail()` sets
+`redirectTo: "scanalyze://reset-password"`. Two new screens (`app/confirm-email.tsx`,
+`app/reset-password.tsx`) catch the incoming link via `expo-linking`'s `useLinkingURL()`, parse the
+token via `lib/authDeepLink.ts` (handles all 3 shapes Supabase can send: fragment
+access_token/refresh_token, token_hash+type, or a PKCE code — deliberately not assuming which one
+this project's GoTrue actually issues), and establish the session. Confirm-email continues into
+onboarding/Home via `resolveCurrentDestination()`; reset-password lands on the new
+`app/new-password.tsx` screen (didn't exist before — screens 18/19 were request-and-confirmation
+only). `_layout.tsx`'s cold-start bootstrap defers to these screens instead of racing them with its
+own `router.replace()`.
+
+**Requires a Supabase Dashboard change to actually work**: `scanalyze://**` must be added to
+Authentication → URL Configuration → Redirect URLs, or both links keep falling back to Site URL
+exactly as before. See the PROMPT that introduced this fix for the exact dashboard values and the
+list of what could/couldn't be verified without a real device + real email.
+
+App-not-installed is not fixable within the app as configured — there's no universal link /
+associated domain, only the custom `scanalyze://` scheme (confirmed via `app.json`), so a link
+opened where the app isn't installed has no app-side catch. Fixing that would mean adding iOS
+Associated Domains + Android App Links (a real HTTPS domain + hosted `apple-app-site-association`/
+`assetlinks.json`), out of scope here.
 
 ---
 
