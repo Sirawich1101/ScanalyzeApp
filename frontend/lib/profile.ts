@@ -137,9 +137,44 @@ export interface UserProfile {
   preferences?: string[];
 }
 
+/**
+ * คีย์เดียวเดิม (ไม่มี user id ปน) ทำให้สลับบัญชีบนเครื่องเดียวกันเห็นคำตอบของบัญชีก่อนหน้าทันที
+ * (พบจริงจากการทดสอบ log out/sign-in — Profile โชว์อายุ/ส่วนสูง/น้ำหนัก/เป้าหมายของบัญชีเก่า) แก้ด้วย
+ * การผูกคีย์เข้ากับ user id แทนที่จะ "เคลียร์ตอน sign-in" — ลองแบบหลังแล้วพบปัญหาใหม่: ผู้ใช้เดิม
+ * ที่ล็อกอินกลับเข้าบัญชีตัวเองบนเครื่องเดิม (ไม่ได้สลับบัญชี) จะเห็นข้อมูลของตัวเองหายไปทุกครั้งที่
+ * ล็อกอินใหม่ เพราะ profile.tsx อ่านค่า 4 เมตริก+เป้าหมายจาก loadProfile() (ในเครื่อง) ล้วนๆ ไม่มีการ
+ * ดึงจาก GET /api/me มา rehydrate เลย (ต่างจาก allergens ที่ merge ทั้งสองแหล่ง) — namespace ตาม
+ * user id แก้ทั้งสองปัญหาพร้อมกัน: บัญชีอื่นไม่เห็นข้อมูลกัน แต่บัญชีเดิมเห็นข้อมูลตัวเองต่อเนื่อง
+ * เรียกจากที่เดิมทุกจุด (health-goal.tsx, about-you.tsx, health-concerns.tsx, profile.tsx) โดยไม่ต้อง
+ * แก้ signature ที่ไหนเลย เพราะ resolve user id ไว้ข้างในฟังก์ชันเหล่านี้เอง
+ */
+async function currentProfileStorageKey(): Promise<string> {
+  if (!isSupabaseConfigured()) return `${STORAGE_KEY}.anon`;
+  try {
+    const { data } = await getSupabase().auth.getSession();
+    const userId = data.session?.user.id;
+    return userId ? `${STORAGE_KEY}.${userId}` : `${STORAGE_KEY}.anon`;
+  } catch {
+    return `${STORAGE_KEY}.anon`;
+  }
+}
+
 export async function loadProfile(): Promise<UserProfile> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const key = await currentProfileStorageKey();
+    let raw = await AsyncStorage.getItem(key);
+    if (raw === null) {
+      // เครื่องที่เคยตอบ onboarding ไว้ "ก่อน" รอบนี้ (คีย์ยังไม่มี user id ต่อท้าย) — ย้ายข้อมูลเก่า
+      // มาไว้ใต้คีย์ใหม่ครั้งเดียว ไม่งั้นผู้ใช้เดิมจะเห็นคำตอบตัวเองหายไปทันทีที่อัปเดตแอป (อ่านว่าเป็น
+      // บั๊กใหม่ ทั้งที่จริงคือข้อมูลเก่าถูกทิ้งไว้ใต้คีย์เก่าเฉยๆ) ปลอดภัยแม้เรียกซ้ำพร้อมกันจากหลายจอ
+      // (mount พร้อมกันตอนเปิดแอป) เพราะ copy ไปคีย์ปลายทางเดียวกันซ้ำไม่มีผลเสีย
+      const legacyRaw = await AsyncStorage.getItem(STORAGE_KEY);
+      if (legacyRaw !== null) {
+        await AsyncStorage.setItem(key, legacyRaw);
+        await AsyncStorage.removeItem(STORAGE_KEY);
+        raw = legacyRaw;
+      }
+    }
     return raw ? (JSON.parse(raw) as UserProfile) : {};
   } catch {
     // อ่านไม่ได้/ข้อมูลเสีย — เริ่มใหม่ดีกว่าทำแอปพัง
@@ -150,11 +185,19 @@ export async function loadProfile(): Promise<UserProfile> {
 /** บันทึกทับเฉพาะฟิลด์ที่ส่งมา ฟิลด์อื่นคงเดิม */
 export async function saveProfile(patch: UserProfile): Promise<void> {
   const current = await loadProfile();
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, ...patch }));
+  const key = await currentProfileStorageKey();
+  await AsyncStorage.setItem(key, JSON.stringify({ ...current, ...patch }));
 }
 
+/**
+ * เรียกตอน sign out เพื่อสุขอนามัย (ไม่ใช่เพื่อกันบัญชีอื่นเห็นข้อมูล — namespacing ด้านบนกันเรื่องนั้น
+ * อยู่แล้ว) — ต้องเรียก "ก่อน" auth.signOut() เสมอ ไม่ใช่หลัง เพราะ currentProfileStorageKey() ต้อง
+ * อ่าน session ปัจจุบันมาสร้างคีย์ที่จะลบ ถ้าเรียกหลัง signOut() แล้ว session จะหายไปก่อน กลายเป็นลบ
+ * คีย์ "anon" ที่ไม่ตรงกับของจริงเลย
+ */
 export async function clearProfile(): Promise<void> {
-  await AsyncStorage.removeItem(STORAGE_KEY);
+  const key = await currentProfileStorageKey();
+  await AsyncStorage.removeItem(key);
 }
 
 /**

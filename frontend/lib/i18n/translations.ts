@@ -255,6 +255,8 @@ export const en = {
   comingSoon: "Coming soon",
   appVersionLabel: "App Version",
   logOut: "Log Out",
+  logOutConfirmTitle: "Log Out?",
+  logOutConfirmBody: "You'll need to log in again to access your account.",
   deleteAccount: "Delete Account",
   deleteAccountConfirmTitle: "Delete Account?",
   deleteAccountConfirmBody:
@@ -633,6 +635,8 @@ export const th: Record<TranslationKey, string> = {
   comingSoon: "เร็วๆ นี้",
   appVersionLabel: "เวอร์ชันแอป",
   logOut: "ออกจากระบบ",
+  logOutConfirmTitle: "ออกจากระบบ?",
+  logOutConfirmBody: "คุณจะต้องเข้าสู่ระบบใหม่เพื่อใช้งานบัญชีของคุณอีกครั้ง",
   deleteAccount: "ลบบัญชี",
   deleteAccountConfirmTitle: "ลบบัญชี?",
   deleteAccountConfirmBody: "การลบบัญชีจะลบข้อมูลทั้งหมดของคุณอย่างถาวรและไม่สามารถกู้คืนได้",

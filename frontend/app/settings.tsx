@@ -22,7 +22,7 @@ import { ListRow } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { useLanguage, type Language } from "@/lib/i18n";
-import { clearCurrentUserCache, useDisplayIdentity } from "@/lib/profile";
+import { clearCurrentUserCache, clearProfile, useDisplayIdentity } from "@/lib/profile";
 import { getSupabase } from "@/lib/supabase";
 import { useAppearance, type AppearanceMode } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
@@ -51,8 +51,28 @@ export default function Settings() {
     Alert.alert(t("notAvailableYet"));
   }
 
-  async function handleLogOut() {
+  function handleLogOut() {
+    // เดิมไม่มี confirm เลย แตะครั้งเดียวออกทันที — ผู้ใช้ขอไว้ตรงๆ ให้ตามแบบ handleDeleteAccount
+    // ด้านล่าง (destructive + Cancel เป็นค่าเริ่มต้นที่ปลอดภัย) ไม่ใช่ signOut() ตั้งแต่แตะแรก
+    Alert.alert(t("logOutConfirmTitle"), t("logOutConfirmBody"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("logOut"), style: "destructive", onPress: performLogOut },
+    ]);
+  }
+
+  async function performLogOut() {
     try {
+      // ต้องเรียกก่อน signOut() เสมอ — clearProfile() อ่าน session ปัจจุบันเพื่อสร้างคีย์ AsyncStorage
+      // ที่จะลบ (ผูกกับ user id แล้ว ดู lib/profile.ts) ถ้าเรียกหลัง signOut() session จะหายไปก่อน
+      //
+      // try/catch แยกของตัวเอง ไม่ใช่ปล่อยรวมกับ signOut() ด้านล่าง — ตอนนี้เป็นแค่การเก็บกวาดเพื่อ
+      // สุขอนามัย ไม่ใช่ความถูกต้อง (namespacing กันบัญชีอื่นเห็นข้อมูลกันไว้แล้วอยู่แล้ว) พังตรงนี้แล้ว
+      // ยังต้อง signOut() ต่อเสมอ ไม่งั้นผู้ใช้ยังล็อกอินค้างอยู่จริงทั้งที่ UI พาไป Welcome ไปแล้ว
+      try {
+        await clearProfile();
+      } catch (err) {
+        console.warn("[settings] clearProfile ไม่สำเร็จ (ไม่ใช่เรื่องร้ายแรง signOut() ยังทำต่อ)", err);
+      }
       // getSupabase() throws synchronously (caught here, not at import time) when the
       // env vars aren't set — same failure path as any other signOut error, both
       // surfaced to the user instead of an uncaught crash.
@@ -61,12 +81,20 @@ export default function Settings() {
       console.warn("[settings] signOut ไม่สำเร็จ", err);
       Alert.alert(t("logOut"), err instanceof Error ? err.message : String(err));
     } finally {
-      // เคลียร์ทั้งสองกรณี (สำเร็จหรือไม่) เพราะ router.replace("/login") ข้างล่างเกิดขึ้นเสมอไม่ว่า
+      // เคลียร์ทั้งสองกรณี (สำเร็จหรือไม่) เพราะ dismissAll()+replace("/") ข้างล่างเกิดขึ้นเสมอไม่ว่า
       // signOut จะสำเร็จหรือพัง — ปล่อย cache ค้างไว้จะเห็นอีเมล/ชื่อบัญชีเก่าที่ Profile/Settings
       // ทันทีที่บัญชีถัดไปล็อกอินบนเครื่องเดียวกันโดยไม่ force-quit แอประหว่างนั้น
       clearCurrentUserCache();
     }
-    router.replace("/login");
+    // router.replace("/login") เดิมแทนที่แค่ "จอบนสุด" ในสแตก — Home/Profile/ฯลฯ ที่เคย push ไว้ก่อน
+    // หน้านี้ยังค้างอยู่ข้างล่างเหมือนเดิมทุกอย่าง (พร้อม state เก่าในหน่วยความจำ) กด X บน Log In
+    // (router.back()) เลยเผยจอเหล่านั้นกลับมาได้ทั้งที่ signOut() สำเร็จไปแล้วจริง — dismissAll() ล้าง
+    // ทุกจอที่ push ไว้ในสแตกออกก่อน เหลือแค่จอราก แล้ว replace("/") เปลี่ยนจอรากนั้นเป็น Welcome
+    // (สำหรับ session ที่ล็อกอินอยู่ จอรากจะเป็นปลายทางที่ _layout.tsx ตัดสินใจไว้ตอน cold-start เช่น
+    // /home ไม่ใช่ "/" อยู่แล้ว จึงต้อง replace ทับอีกทีไม่ใช่แค่ dismissAll() เฉยๆ) ไม่มีจอที่ค้าง
+    // session เก่าเหลืออยู่ในสแตกให้ back/X/hardware-back กลับไปเจอได้อีกเลย
+    router.dismissAll();
+    router.replace("/");
   }
 
   function handleDeleteAccount() {
