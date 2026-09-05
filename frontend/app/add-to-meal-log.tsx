@@ -38,6 +38,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiRequestError, postMealLog } from "@/lib/api";
+import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
@@ -74,6 +75,9 @@ export default function AddToMealLog() {
   const [portions, setPortions] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // แยกจาก error ธรรมดา — 401 ไม่มีทางแก้ด้วยการกดปุ่มเดิมซ้ำ (ฟอร์มเดิมยังโชว์อยู่ กด "เพิ่มลงบันทึก"
+  // อีกกี่ครั้งก็ 401 ซ้ำเหมือนเดิม) ต้องพาไปล็อกอินใหม่จริงๆ ไม่ใช่แค่โชว์ข้อความดิบจาก backend
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [loggedAt] = useState(() => new Date());
 
   function dismiss() {
@@ -91,10 +95,28 @@ export default function AddToMealLog() {
       // ไปแล้วอีกรอบ (เหตุผลเดียวกับที่ signup.tsx ใช้ replace ตอนสมัครสำเร็จได้ session ทันที)
       router.replace("/meal-log");
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : String(err));
+      if (err instanceof ApiRequestError && err.code === "unauthorized") {
+        setSessionExpired(true);
+      } else {
+        setError(err instanceof ApiRequestError ? err.message : String(err));
+      }
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (sessionExpired) {
+    // เดิม (ก่อน fix) แค่โชว์ error.message ดิบจาก backend ("กรุณาเข้าสู่ระบบก่อนใช้งาน") เป็นตัวหนังสือ
+    // เล็กๆ ใต้ฟอร์มเดิมที่ยังกดซ้ำได้ — กดซ้ำก็ 401 อีกเหมือนเดิมไม่มีทางไปต่อจริง แทนที่ทั้งฟอร์มด้วย
+    // สถานะที่พาไปล็อกอินใหม่ได้จริง เหมือนเคส !barcode/!name ด้านล่างที่แทนที่ทั้งฟอร์มเหมือนกัน
+    return (
+      <SheetPanel onDismiss={dismiss} insetBottom={insets.bottom}>
+        <SessionExpiredNotice />
+        <View style={{ marginTop: space.sm }}>
+          <Button title={t("cancel")} variant="secondary" onPress={dismiss} />
+        </View>
+      </SheetPanel>
+    );
   }
 
   if (!barcode || !name) {

@@ -120,7 +120,11 @@ export function ScannerChrome({
           treatment, not just a styling nit. */}
       <View style={styles.controlRow}>
         <ControlButton size={52} onPress={onPickPhoto} icon="photo" />
-        <ShutterButton onPress={onCapture} ringColor={shutterRing} />
+        {/* Barcode mode scans by auto-detect (onBarcodeScanned in scan.tsx) — the shutter has no
+            job there. HANDOFF §4/09 shows one static 3-button cluster with no per-mode variant
+            called out, so it stays visible (not hidden) but is disabled here: dimmed, no press
+            feedback, no onPress firing. Silent no-op-but-looks-pressable was the audited defect. */}
+        <ShutterButton onPress={onCapture} ringColor={shutterRing} disabled={mode === "barcode"} />
         <ControlButton size={52} onPress={onFlipCamera} icon="arrow.triangle.2.circlepath" />
       </View>
     </View>
@@ -217,13 +221,20 @@ function ControlButton({ size, icon, onPress }: { size: number; icon: Parameters
   );
 }
 
-function ShutterButton({ onPress, ringColor }: { onPress: () => void; ringColor: string }) {
+function ShutterButton({ onPress, ringColor, disabled }: { onPress: () => void; ringColor: string; disabled?: boolean }) {
   return (
     <Pressable
-      onPress={onPress}
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel="Capture"
-      style={({ pressed }) => [styles.shutterOuter, { borderColor: ringColor }, pressed && { opacity: 0.85 }]}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.shutterOuter,
+        { borderColor: ringColor },
+        disabled && styles.shutterDisabled,
+        pressed && !disabled && { opacity: 0.85 },
+      ]}
     >
       <View style={styles.shutterInner} />
     </Pressable>
@@ -269,4 +280,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   shutterInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: "#FFFFFF" },
+  shutterDisabled: { opacity: 0.35 },
 });

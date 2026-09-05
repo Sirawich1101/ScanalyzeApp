@@ -483,6 +483,8 @@ export const en = {
   mealLogNoResultsLine: "No meals match your search.",
   mealLogClearSearchButton: "Clear search",
   mealLogLoginPrompt: "Log in to see your meal log",
+  sessionExpiredTitle: "You've been signed out",
+  sessionExpiredBody: "Log in again to continue.",
 
   // ปุ่มเปลี่ยนภาษา
   languageName: "English",
@@ -857,6 +859,8 @@ export const th: Record<TranslationKey, string> = {
   mealLogNoResultsLine: "ไม่พบมื้ออาหารที่ค้นหา",
   mealLogClearSearchButton: "ล้างการค้นหา",
   mealLogLoginPrompt: "เข้าสู่ระบบเพื่อดูบันทึกการกิน",
+  sessionExpiredTitle: "คุณถูกออกจากระบบแล้ว",
+  sessionExpiredBody: "เข้าสู่ระบบอีกครั้งเพื่อไปต่อ",
 
   languageName: "ไทย",
 };

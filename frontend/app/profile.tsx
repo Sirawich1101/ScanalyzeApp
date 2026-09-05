@@ -39,6 +39,7 @@ import { Icon } from "@/components/ui/Icon";
 import { ListRow, ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { Sheet } from "@/components/ui/Sheet";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { UnitField } from "@/components/ui/UnitField";
 import { ACTIVITY_LEVELS, GENDERS } from "@/lib/aboutYouOptions";
 import { ALLERGEN_OPTIONS, fromCanonicalAllergens, migrateLegacyAllergenIds, toCanonicalAllergens } from "@/lib/allergens";
@@ -117,6 +118,10 @@ export default function Profile() {
   const { height: windowHeight } = useWindowDimensions();
 
   const [profile, setProfile] = useState<UserProfile>({});
+  // false จนกว่า loadProfile() resolve ครั้งแรก — {} ตอนเริ่มต้นแยกไม่ออกจาก "โหลดแล้ว ไม่เคยกรอก
+  // อะไรเลยจริงๆ" ทำให้ทุกช่อง (อายุ/ส่วนสูง/น้ำหนัก/เป้าหมาย/เพศ/กิจกรรม) โชว์ "—" วาบตอนเปิดจอ
+  // ก่อนข้อมูลจริงมาถึงเสมอ (บั๊กตระกูลเดียวกับ "no goal set" ที่โผล่ก่อน loading จบ)
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [editingField, setEditingField] = useState<MetricField | null>(null);
   const [draft, setDraft] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
@@ -137,7 +142,7 @@ export default function Profile() {
   const [allergenSheetOpen, setAllergenSheetOpen] = useState(false);
   const [allergenSyncing, setAllergenSyncing] = useState(false);
   const [allergenRetrying, setAllergenRetrying] = useState(false);
-  const { name, initial, email } = useDisplayIdentity();
+  const { name, initial, email, nameLoaded } = useDisplayIdentity();
 
   async function loadServerAllergens() {
     try {
@@ -158,6 +163,7 @@ export default function Profile() {
     loadProfile().then((p) => {
       if (cancelled) return;
       setProfile(p);
+      setProfileLoaded(true);
       const localIds = migrateLegacyAllergenIds(p.allergenIds ?? []);
       setLocalAllergenIds(localIds);
       setSelectedAllergens(localIds);
@@ -348,15 +354,25 @@ export default function Profile() {
                 justifyContent: "center",
               }}
             >
-              <Text style={[type("title1"), { color: colors.onBrand }]}>{initial}</Text>
+              {/* nameLoaded gate — เดิมโชว์อักษรย่อของ profileNameFallback วาบก่อนชื่อจริงโหลดเสร็จ
+                  ทุก cold start (บั๊กตระกูลเดียวกับ "no goal set" ที่โผล่ก่อน loading จบ) */}
+              {nameLoaded ? (
+                <Text style={[type("title1"), { color: colors.onBrand }]}>{initial}</Text>
+              ) : (
+                <Skeleton width={24} height={24} radius={12} />
+              )}
             </View>
             {/* flexShrink so a real (unbounded-length) name/email never pushes Edit off-row or
                 wraps awkwardly — the old mock values ("Jules"/jules@scanalyze.app) happened to
                 always fit, but real session data doesn't come with that guarantee. */}
-            <View style={{ flexShrink: 1 }}>
-              <Text style={[type("title2"), { color: colors.text1 }]} numberOfLines={1}>
-                {name}
-              </Text>
+            <View style={{ flexShrink: 1, gap: nameLoaded ? 0 : 4 }}>
+              {nameLoaded ? (
+                <Text style={[type("title2"), { color: colors.text1 }]} numberOfLines={1}>
+                  {name}
+                </Text>
+              ) : (
+                <Skeleton width={140} height={22} radius={6} />
+              )}
               <Text style={[type("subhead"), { color: colors.text2 }]} numberOfLines={1}>
                 {email ?? ""}
               </Text>
@@ -383,6 +399,7 @@ export default function Profile() {
               value={profile.age}
               unit={t("metricYears")}
               onEdit={() => openEdit("age", profile.age)}
+              loading={!profileLoaded}
             />
             <MetricTile
               icon="gauge"
@@ -390,6 +407,7 @@ export default function Profile() {
               value={profile.heightCm}
               unit="cm"
               onEdit={() => openEdit("height", profile.heightCm)}
+              loading={!profileLoaded}
             />
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
@@ -399,6 +417,7 @@ export default function Profile() {
               value={profile.currentWeightKg}
               unit="kg"
               onEdit={() => openEdit("currentWeight", profile.currentWeightKg)}
+              loading={!profileLoaded}
             />
             <MetricTile
               icon="target"
@@ -406,6 +425,7 @@ export default function Profile() {
               value={profile.targetWeightKg}
               unit="kg"
               onEdit={() => openEdit("targetWeight", profile.targetWeightKg)}
+              loading={!profileLoaded}
             />
           </View>
         </View>
@@ -430,9 +450,15 @@ export default function Profile() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[type("footnote"), { color: colors.text2 }]}>{t("yourGoal")}</Text>
-            <Text style={[type("headline"), { color: colors.text1 }]}>
-              {currentGoal ? t(currentGoal.titleKey) : "—"}
-            </Text>
+            {/* profileLoaded gate — เดิมโชว์ "—" วาบก่อน loadProfile() resolve เสมอ แยกไม่ออกจาก
+                "โหลดแล้ว ไม่เคยตั้งเป้าหมายจริงๆ" (บั๊กตระกูลเดียวกับ goal-overview.tsx) */}
+            {profileLoaded ? (
+              <Text style={[type("headline"), { color: colors.text1 }]}>
+                {currentGoal ? t(currentGoal.titleKey) : "—"}
+              </Text>
+            ) : (
+              <Skeleton width={100} height={19} radius={5} />
+            )}
           </View>
           <Pressable
             onPress={() => setGoalSheetOpen(true)}
@@ -539,9 +565,13 @@ export default function Profile() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[type("footnote"), { color: colors.text2 }]}>{t("gender")}</Text>
-            <Text style={[type("headline"), { color: colors.text1 }]}>
-              {currentGender ? t(currentGender.labelKey) : "—"}
-            </Text>
+            {profileLoaded ? (
+              <Text style={[type("headline"), { color: colors.text1 }]}>
+                {currentGender ? t(currentGender.labelKey) : "—"}
+              </Text>
+            ) : (
+              <Skeleton width={80} height={19} radius={5} />
+            )}
           </View>
           <Pressable
             onPress={() => setGenderSheetOpen(true)}
@@ -572,9 +602,13 @@ export default function Profile() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[type("footnote"), { color: colors.text2 }]}>{t("activityLevel")}</Text>
-            <Text style={[type("headline"), { color: colors.text1 }]}>
-              {currentActivity ? t(currentActivity.labelKey) : "—"}
-            </Text>
+            {profileLoaded ? (
+              <Text style={[type("headline"), { color: colors.text1 }]}>
+                {currentActivity ? t(currentActivity.labelKey) : "—"}
+              </Text>
+            ) : (
+              <Skeleton width={90} height={19} radius={5} />
+            )}
           </View>
           <Pressable
             onPress={() => setActivitySheetOpen(true)}
@@ -757,12 +791,16 @@ function MetricTile({
   value,
   unit,
   onEdit,
+  loading,
 }: {
   icon: Parameters<typeof Icon>[0]["name"];
   label: string;
   value: string | undefined;
   unit: string;
   onEdit: () => void;
+  /** true ก่อน loadProfile() resolve ครั้งแรก — ต้องแยกจาก value ว่างจริง (ยังไม่เคยกรอก) ไม่งั้น
+   * ทุกช่องโชว์ "—" วาบตอนเปิดจอก่อนข้อมูลจริงมาถึงเสมอ (บั๊กตระกูลเดียวกับ "no goal set") */
+  loading?: boolean;
 }) {
   const { colors } = useAppearance();
   const type = useType();
@@ -798,10 +836,14 @@ function MetricTile({
           <Icon name="pencil" size={13} color={colors.text3} />
         </Pressable>
       </View>
-      <Text style={[type("title3"), { color: colors.text1 }]}>
-        {value || "—"}
-        <Text style={[type("subhead", "600"), { color: colors.text2 }]}> {unit}</Text>
-      </Text>
+      {loading ? (
+        <Skeleton width={64} height={22} radius={6} />
+      ) : (
+        <Text style={[type("title3"), { color: colors.text1 }]}>
+          {value || "—"}
+          <Text style={[type("subhead", "600"), { color: colors.text2 }]}> {unit}</Text>
+        </Text>
+      )}
     </View>
   );
 }

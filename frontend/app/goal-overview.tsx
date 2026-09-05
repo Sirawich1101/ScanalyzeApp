@@ -33,12 +33,14 @@ import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
+import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
@@ -67,7 +69,7 @@ export default function GoalOverview() {
   const { colors } = useAppearance();
   const type = useType();
   const router = useRouter();
-  const { status, result, mealLog, profile, reload } = useDailyTargets();
+  const { status, errorInfo, result, mealLog, profile, reload } = useDailyTargets();
 
   const goal = GOALS.find((g) => g.id === profile?.goal) ?? null;
   const wash = withAlpha(goal?.hue ?? colors.text3, 0.16);
@@ -78,7 +80,45 @@ export default function GoalOverview() {
       <NavBar variant="pushed" title="" transparent back={() => router.back()} />
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxl }}>
-        {!goal ? (
+        {/* status ต้องเช็คก่อน !goal เสมอ — goal มาจาก profile?.goal ซึ่งเป็น null ทั้งตอน "ยังโหลด
+            ไม่เสร็จ" และตอน "โหลดเสร็จแล้วแต่ไม่เคยตั้งเป้าหมายจริงๆ" เดิมเช็ค !goal ก่อน status เลย
+            ทำให้จอนี้โชว์ "ยังไม่ตั้งเป้าหมาย" วาบทุกครั้งที่เปิดจอ ก่อนที่ useDailyTargets() จะโหลด
+            เสร็จจริง (แม้ผู้ใช้จะตั้งเป้าหมายไว้แล้วก็ตาม) — บั๊กตระกูลเดียวกับที่ profile.tsx เพิ่งแก้
+            (allergensLoaded, profileLoaded) ย้ายมาไว้ตรงนี้ให้เห็นภาพเดียวกันทั้งแอป */}
+        {status === "loading" ? (
+          <>
+            <View style={{ alignItems: "center", marginTop: space.sm, marginBottom: space.xl }}>
+              <Skeleton width={56} height={56} radius={18} />
+              <View style={{ marginTop: space.md, alignItems: "center", gap: 6 }}>
+                <Skeleton width={180} height={28} radius={6} />
+                <Skeleton width={220} height={16} radius={5} />
+              </View>
+            </View>
+            <Text style={[type("title3"), { color: colors.text1, marginBottom: space.md }]}>{t("dailyTargets")}</Text>
+            <View style={{ gap: 8 }}>
+              {TILE_ROWS.map((row, i) => (
+                <View key={i} style={{ flexDirection: "row", gap: 8 }}>
+                  {row.map((tile) => (
+                    <Card key={tile.key} style={{ flex: 1 }} loading>
+                      {null}
+                    </Card>
+                  ))}
+                </View>
+              ))}
+            </View>
+          </>
+        ) : status === "error" ? (
+          errorInfo?.code === "unauthorized" ? (
+            <View style={{ marginTop: space.xxl }}>
+              <SessionExpiredNotice />
+            </View>
+          ) : (
+            <View style={{ alignItems: "center", gap: space.sm, marginTop: space.xxl, padding: space.lg }}>
+              <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
+              <Button title={t("retry")} variant="text" onPress={reload} />
+            </View>
+          )
+        ) : !goal ? (
           <View style={{ alignItems: "center", gap: space.sm, marginTop: space.xxl, padding: space.lg }}>
             <Icon name="target" size={32} color={colors.text3} />
             <Text style={[type("headline"), { color: colors.text1, textAlign: "center" }]}>
@@ -110,24 +150,10 @@ export default function GoalOverview() {
 
             <Text style={[type("title3"), { color: colors.text1, marginBottom: space.md }]}>{t("dailyTargets")}</Text>
 
-            {status === "loading" ? (
-              <View style={{ gap: 8 }}>
-                {TILE_ROWS.map((row, i) => (
-                  <View key={i} style={{ flexDirection: "row", gap: 8 }}>
-                    {row.map((tile) => (
-                      <Card key={tile.key} style={{ flex: 1 }} loading>
-                        {null}
-                      </Card>
-                    ))}
-                  </View>
-                ))}
-              </View>
-            ) : status === "error" ? (
-              <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
-                <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
-                <Button title={t("retry")} variant="text" onPress={reload} />
-              </View>
-            ) : result?.status === "ok" ? (
+            {/* status ("loading"/"error" ของ useDailyTargets เอง) ถูกดักไปแล้วชั้นนอกด้านบน — ถึงตรงนี้
+                รับประกันว่าเป็น "ready" เสมอ เหลือแค่เช็ค result.status (สถานะ 3 แบบของสูตรคำนวณเอง:
+                ok/incomplete/unsupported_sex) ซึ่งเป็นคนละสถานะกัน ไม่ใช่ของซ้ำ */}
+            {result?.status === "ok" ? (
               <>
                 <View style={{ gap: 8 }}>
                   {TILE_ROWS.map((row, i) => (

@@ -39,6 +39,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "rea
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiRequestError, getMealLog } from "@/lib/api";
+import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -160,18 +161,24 @@ export default function MealLog() {
           <ActivityIndicator color={colors.brandPrimary} />
         </View>
       ) : status === "error" ? (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl, gap: space.md }}>
-          <Icon name="exclamationmark.triangle" size={32} color={colors.warning} />
-          <Text style={[type("headline"), { color: colors.text1, textAlign: "center" }]}>
-            {errorInfo?.code === "unauthorized" ? t("mealLogLoginPrompt") : t("scanErrorTitle")}
-          </Text>
-          {errorInfo && errorInfo.code !== "unauthorized" ? (
-            <>
-              <Text style={[type("body"), { color: colors.text2, textAlign: "center" }]}>{errorInfo.message}</Text>
-              <Button title={t("retry")} variant="primary" onPress={load} />
-            </>
-          ) : null}
-        </View>
+        errorInfo?.code === "unauthorized" ? (
+          // เดิมโชว์แค่ headline เปล่า ไม่มีข้อความ ไม่มีปุ่มเลย — ผู้ใช้ติดอยู่ตรงนี้กดอะไรไม่ได้เลย
+          // จนกว่าจะบังเอิญนึกออกเองว่าต้องไปเปิดจอ Log In เอง ใช้ตัวกลางร่วมกับทุกจอที่รับ 401 ได้
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl }}>
+            <SessionExpiredNotice titleKey="mealLogLoginPrompt" />
+          </View>
+        ) : (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl, gap: space.md }}>
+            <Icon name="exclamationmark.triangle" size={32} color={colors.warning} />
+            <Text style={[type("headline"), { color: colors.text1, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
+            {errorInfo ? (
+              <>
+                <Text style={[type("body"), { color: colors.text2, textAlign: "center" }]}>{errorInfo.message}</Text>
+                <Button title={t("retry")} variant="primary" onPress={load} />
+              </>
+            ) : null}
+          </View>
+        )
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.lg }}>
           {/* ไม่มีเอนทรีเลย (บัญชีใหม่/ยังไม่ได้บันทึกอะไรวันนี้) แปลว่าทุก metric เป็น null หมด —

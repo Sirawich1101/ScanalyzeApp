@@ -45,7 +45,7 @@ export default function Settings() {
   const type = useType();
   const router = useRouter();
   const [langSheetOpen, setLangSheetOpen] = useState(false);
-  const { name, initial, email } = useDisplayIdentity();
+  const { name, initial, email, nameLoaded } = useDisplayIdentity();
 
   function notAvailableYet() {
     Alert.alert(t("notAvailableYet"));
@@ -114,10 +114,15 @@ export default function Settings() {
         </Text>
 
         <SettingsCard>
+          {/* loading={!nameLoaded} — ก่อน fix นี้แถวนี้โชว์ profileNameFallback ("Scanalyze User")
+              วาบทุก cold start ก่อนชื่อจริงโหลดเสร็จ เหมือนกับที่ goal-overview.tsx เคยโชว์
+              "ยังไม่ตั้งเป้าหมาย" ก่อน loading จบ — ListRow มี skeleton state ของตัวเองอยู่แล้ว ใช้
+              อันนี้แทนที่จะคิดใหม่ */}
           <ListRow
             title={name}
             subtitle={email ?? undefined}
             onPress={() => router.push("/profile")}
+            loading={!nameLoaded}
             leading={
               <View
                 style={{

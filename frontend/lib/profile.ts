@@ -11,7 +11,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 
-import { getMyProfile } from "./api";
+import { ApiRequestError, getMyProfile } from "./api";
 import type { CanonicalAllergen } from "./allergens";
 import { useLanguage } from "./i18n";
 import type { TranslationKey } from "./i18n/translations";
@@ -34,6 +34,11 @@ const STORAGE_KEY = "scanalyze.profile.v1";
 export interface CurrentUser {
   email: string | null;
   displayName: string | null;
+  /** false จนกว่า displayName จะ resolve จริงครั้งแรก (สำเร็จหรือพัง ก็ถือว่า resolve แล้ว) — แยกจาก
+   * "displayName เป็น null" (ซึ่งแปลว่า resolve แล้วแต่ไม่มีชื่อจริง) เพราะ useDisplayIdentity ด้านล่าง
+   * ต้องรู้ว่าตอนนี้ยัง "ไม่รู้" อยู่ไหม ไม่งั้น 3 จอที่ใช้ (Home/Settings/Profile) จะโชว์
+   * profileNameFallback วาบก่อนชื่อจริงโหลดเสร็จทุกครั้งที่เปิดแอปใหม่ */
+  nameLoaded: boolean;
 }
 
 // 3 จอ (07/15/16) เรียก useCurrentUser() แยกกัน — Home mount ใหม่ทุกครั้งที่กลับมาที่แท็บ ถ้าไม่
@@ -48,6 +53,7 @@ let cachedDisplayName: string | null | undefined;
 export function useCurrentUser(): CurrentUser {
   const [email, setEmail] = useState<string | null>(cachedEmail ?? null);
   const [displayName, setDisplayName] = useState<string | null>(cachedDisplayName ?? null);
+  const [nameLoaded, setNameLoaded] = useState(cachedDisplayName !== undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,11 +79,23 @@ export function useCurrentUser(): CurrentUser {
       getMyProfile()
         .then((profile) => {
           cachedDisplayName = profile?.displayName ?? null;
-          if (!cancelled) setDisplayName(cachedDisplayName);
+          if (!cancelled) {
+            setDisplayName(cachedDisplayName);
+            setNameLoaded(true);
+          }
         })
-        .catch(() => {
+        .catch((err) => {
+          // 401 จริง (session หมดอายุ) ต้องไม่ mark ว่า "resolve แล้ว" — ถ้า set nameLoaded(true)
+          // ตรงนี้ 3 จอที่ใช้ (Home/Settings/Profile) จะโชว์ profileNameFallback เป็นคำตอบที่ยืนยัน
+          // แล้วว่า "ไม่มีชื่อ" ทั้งที่ความจริงคือ "ยังไม่รู้เลยเพราะเช็คไม่ได้" — Skeleton ที่ค้างอยู่
+          // (ยัง false ต่อไป) ตรงกับความจริงมากกว่า ต่างจาก error อื่น (เน็ตหลุด/server พัง) ที่ยังคง
+          // พฤติกรรมเดิม เพราะไม่มีเหตุผลเชื่อว่าลองใหม่จะได้คำตอบต่างไป
+          if (err instanceof ApiRequestError && err.code === "unauthorized") return;
           cachedDisplayName = null;
-          if (!cancelled) setDisplayName(null);
+          if (!cancelled) {
+            setDisplayName(null);
+            setNameLoaded(true);
+          }
         });
     }
 
@@ -86,7 +104,7 @@ export function useCurrentUser(): CurrentUser {
     };
   }, []);
 
-  return { email, displayName };
+  return { email, displayName, nameLoaded };
 }
 
 /**
@@ -102,12 +120,16 @@ export function clearCurrentUserCache(): void {
 }
 
 /** ชื่อที่จะโชว์จริง + อักษรย่อสำหรับวงกลม avatar — ห่อ useCurrentUser ไว้เพราะ 3 จอ (07/15/16)
- * ต้องได้ผลลัพธ์เดียวกันเป๊ะ ไม่ใช่คำนวณ fallback เองแยกกันจนหน้าตาไม่ตรงกัน */
-export function useDisplayIdentity(): { name: string; initial: string; email: string | null } {
+ * ต้องได้ผลลัพธ์เดียวกันเป๊ะ ไม่ใช่คำนวณ fallback เองแยกกันจนหน้าตาไม่ตรงกัน
+ *
+ * ส่ง nameLoaded ต่อออกไปตรงๆ — ผู้เรียกต้องโชว์ Skeleton แทน name/initial ตอนที่ยัง false ไม่ใช่
+ * โชว์ profileNameFallback ("Scanalyze User") ไปก่อนแล้วค่อยสลับเป็นชื่อจริงทีหลัง (เคยเกิดจริงทุก
+ * cold start ของ 3 จอนี้ก่อน fix — เป็นเคสเดียวกับ "no goal set" ที่โชว์ก่อน loading เสร็จ) */
+export function useDisplayIdentity(): { name: string; initial: string; email: string | null; nameLoaded: boolean } {
   const { t } = useLanguage();
-  const { displayName, email } = useCurrentUser();
+  const { displayName, email, nameLoaded } = useCurrentUser();
   const name = displayName || t("profileNameFallback");
-  return { name, initial: name[0]?.toUpperCase() ?? "?", email };
+  return { name, initial: name[0]?.toUpperCase() ?? "?", email, nameLoaded };
 }
 
 export interface UserProfile {
