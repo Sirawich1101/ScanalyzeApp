@@ -277,9 +277,23 @@ export const en = {
   goalChangeHint: "Not a fixed choice — change it anytime.",
   yourAllergens: "Your Allergens",
   noAllergensSet: "None set",
+  // "Your Allergens" ต้องโชว์สิ่งที่ backend เช็คจริง (resolveAllergenCheck อ่านจาก user_allergens
+  // ตรงๆ) ไม่ใช่ union ของในเครื่อง+เซิร์ฟเวอร์เหมือนเดิม — ที่มาของปัญหา "แสดงว่าป้องกันอยู่ทั้งที่
+  // ยังไม่ถูกเช็คจริง" เพิ่ม 4 คีย์นี้พร้อมกันตอนแก้จุดนั้น
+  allergensCouldNotVerify: "Couldn't check what's currently being scanned for.",
+  allergensPendingPrefix: "Last entered on this device: ",
+  allergensPendingSuffix: " — not yet confirmed saved.",
+  allergensRetrySync: "Save now",
   change: "Change",
   changePassword: "Change Password",
   changeEmail: "Change Email",
+  // Profile's 4 metric tiles (age/height/weight/target weight) — เพิ่มพร้อมต่อ syncOrWarn+
+  // putMyProfile เข้ากับ saveEdit() ที่เดิมเขียนแค่ AsyncStorage เฉยๆ ไม่เคยขึ้น backend เลย
+  ageInvalidRange: "Enter an age between 1 and 120.",
+  heightInvalidRange: "Enter a height between 50 and 250 cm.",
+  weightInvalidRange: "Enter a weight between 20 and 300 kg.",
+  profileSaveFailedLocalTitle: "Couldn't save on this device",
+  profileSaveFailedLocalBody: "Try again — this value wasn't saved.",
 
   // หน้าอัปเกรด / Paywall (17)
   paywallHeadline: "See exactly what's in your food",
@@ -351,7 +365,9 @@ export const en = {
   passwordMismatch: "Passwords don't match",
   updatePassword: "Update Password",
   passwordUpdatedTitle: "Password updated",
-  passwordUpdatedBody: "Continuing…",
+  // เดิม "Continuing…" (auto-sign-in ต่อเข้าแอปเลย) — ตัดสินใจแล้วให้ sign out จาก recovery
+  // session แล้วบังคับล็อกอินใหม่ด้วยรหัสผ่านใหม่แทน (ดู new-password.tsx's handleUpdatePassword)
+  passwordUpdatedBody: "Log in with your new password to continue.",
   authRecoveryLinkRequired: "Open the reset link from your email first.",
 
   // สแกน — สถานะระหว่างเรียก backend จริง (loading/error overlay ทับกล้อง)
@@ -666,9 +682,18 @@ export const th: Record<TranslationKey, string> = {
   goalChangeHint: "เปลี่ยนได้ทุกเมื่อ ไม่ใช่ตัวเลือกที่ตายตัว",
   yourAllergens: "สารก่อภูมิแพ้ของคุณ",
   noAllergensSet: "ยังไม่มีรายการ",
+  allergensCouldNotVerify: "ตรวจสอบรายการที่กำลังเช็คอยู่ไม่สำเร็จ",
+  allergensPendingPrefix: "ที่กรอกล่าสุดในเครื่องนี้: ",
+  allergensPendingSuffix: " — ยังไม่ยืนยันว่าบันทึกสำเร็จ",
+  allergensRetrySync: "บันทึกตอนนี้",
   change: "เปลี่ยน",
   changePassword: "เปลี่ยนรหัสผ่าน",
   changeEmail: "เปลี่ยนอีเมล",
+  ageInvalidRange: "กรอกอายุระหว่าง 1 ถึง 120 ปี",
+  heightInvalidRange: "กรอกส่วนสูงระหว่าง 50 ถึง 250 ซม.",
+  weightInvalidRange: "กรอกน้ำหนักระหว่าง 20 ถึง 300 กก.",
+  profileSaveFailedLocalTitle: "บันทึกในเครื่องไม่สำเร็จ",
+  profileSaveFailedLocalBody: "ลองใหม่อีกครั้ง — ค่านี้ยังไม่ถูกบันทึก",
 
   paywallHeadline: "รู้ทุกอย่างที่อยู่ในอาหารของคุณ",
   currentPlanLabel: "แผนปัจจุบันของคุณ",
@@ -730,7 +755,7 @@ export const th: Record<TranslationKey, string> = {
   passwordMismatch: "รหัสผ่านไม่ตรงกัน",
   updatePassword: "เปลี่ยนรหัสผ่าน",
   passwordUpdatedTitle: "เปลี่ยนรหัสผ่านสำเร็จ",
-  passwordUpdatedBody: "กำลังไปต่อ…",
+  passwordUpdatedBody: "เข้าสู่ระบบด้วยรหัสผ่านใหม่เพื่อไปต่อ",
   authRecoveryLinkRequired: "เปิดลิงก์รีเซ็ตรหัสผ่านจากอีเมลก่อน",
 
   scanAnalyzing: "กำลังวิเคราะห์...",

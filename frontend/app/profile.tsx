@@ -42,9 +42,9 @@ import { Sheet } from "@/components/ui/Sheet";
 import { UnitField } from "@/components/ui/UnitField";
 import { ACTIVITY_LEVELS, GENDERS } from "@/lib/aboutYouOptions";
 import { ALLERGEN_OPTIONS, fromCanonicalAllergens, migrateLegacyAllergenIds, toCanonicalAllergens } from "@/lib/allergens";
-import { getMyAllergens, putMyProfile, putMyAllergens } from "@/lib/api";
+import { getMyAllergens, putMyProfile, putMyAllergens, type ProfilePatch } from "@/lib/api";
 import { GOALS } from "@/lib/goals";
-import { useLanguage } from "@/lib/i18n";
+import { useLanguage, type Language } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { loadProfile, saveProfile, syncOrWarn, useDisplayIdentity, type UserProfile } from "@/lib/profile";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
@@ -59,6 +59,56 @@ const GOAL_ROWS = [
 
 type MetricField = "age" | "height" | "currentWeight" | "targetWeight";
 
+/** ช่วงค่าที่สูตร Mifflin-St Jeor (lib/nutritionTargets.ts) ให้ผลลัพธ์ที่มีความหมายจริง — ค่านอก
+ * ช่วงนี้ไม่ใช่แค่ "ไม่สมจริง" แต่ทำให้ BMR ที่คำนวณได้ผิดเพี้ยนจนไม่มีความหมาย (เช่นอายุติดลบ)
+ * ปฏิเสธตั้งแต่กรอกเข้ามาที่ Sheet นี้เลย ไม่ปล่อยให้ไหลไปเป็น "unsupported"/"incomplete" ที่
+ * nutritionTargets.ts จัดการเองไม่ได้ (ทั้งสองสถานะนั้นมีไว้รองรับ null/ค่าที่ไม่รู้จัก ไม่ใช่ตัวเลข
+ * ที่รู้ค่าแต่ไร้สาระ) */
+const METRIC_RANGES: Record<MetricField, { min: number; max: number; errorKey: TranslationKey }> = {
+  age: { min: 1, max: 120, errorKey: "ageInvalidRange" },
+  height: { min: 50, max: 250, errorKey: "heightInvalidRange" },
+  currentWeight: { min: 20, max: 300, errorKey: "weightInvalidRange" },
+  targetWeight: { min: 20, max: 300, errorKey: "weightInvalidRange" },
+};
+
+function metricToProfilePatch(field: MetricField, value: number): ProfilePatch {
+  return field === "age"
+    ? { age: value }
+    : field === "height"
+      ? { heightCm: value }
+      : field === "currentWeight"
+        ? { weightKg: value }
+        : { targetWeightKg: value };
+}
+
+/** เทียบว่าสองรายการมีสมาชิกชุดเดียวกันไหม (ไม่สนลำดับ, ไม่สนตัวซ้ำ) — ใช้ตัดสินว่า local กับ server
+ * ตรงกันจริงหรือมี "pending" ค้างอยู่ (ดู PROMPT: allergen divergence fix) เทียบด้วย Set ทั้งคู่ ไม่ใช่
+ * length ก่อน — ["milk","milk"] กับ ["milk","egg"] ยาวเท่ากันแต่ไม่ใช่ชุดเดียวกัน เทียบ length ตรงๆ
+ * จะพลาดเคสนี้ (migrateLegacyAllergenIds ไม่ได้การันตีว่าไม่มีตัวซ้ำ) */
+function sameAllergenSet(a: string[], b: string[]): boolean {
+  const setA = new Set(a);
+  const setB = new Set(b);
+  if (setA.size !== setB.size) return false;
+  for (const id of setA) {
+    if (!setB.has(id)) return false;
+  }
+  return true;
+}
+
+function summarizeAllergenIds(ids: string[], language: Language): string {
+  return ids
+    .map((id) => {
+      const option = ALLERGEN_OPTIONS.find((o) => o.id === id);
+      return option ? (language === "th" ? option.labelTh : option.labelEn) : id;
+    })
+    .join(", ");
+}
+
+/** สิ่งที่ backend เช็คจริง (resolveAllergenCheck อ่าน user_allergens ตรงๆ) — "loading" ระหว่างดึง,
+ * "error" เมื่อดึงไม่สำเร็จ (ต้องไม่ตีความเป็น "ไม่มีรายการ" — ไม่รู้ค่ากับรู้ว่าว่างเปล่าคนละเรื่องกัน),
+ * "loaded" คือค่าจริงที่ backend กำลังใช้อยู่ตอนนี้ */
+type ServerAllergenState = { status: "loading" } | { status: "loaded"; ids: string[] } | { status: "error" };
+
 export default function Profile() {
   const { t, language } = useLanguage();
   const { colors } = useAppearance();
@@ -69,53 +119,97 @@ export default function Profile() {
   const [profile, setProfile] = useState<UserProfile>({});
   const [editingField, setEditingField] = useState<MetricField | null>(null);
   const [draft, setDraft] = useState("");
+  const [editError, setEditError] = useState<string | null>(null);
   const [goalSheetOpen, setGoalSheetOpen] = useState(false);
   const [genderSheetOpen, setGenderSheetOpen] = useState(false);
   const [activitySheetOpen, setActivitySheetOpen] = useState(false);
   const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
-  // แยกจาก selectedAllergens.length === 0 — ก่อนโหลดเสร็จ selectedAllergens ก็เป็น [] เหมือนกัน
-  // แต่ความหมายคนละอย่าง ("ยังไม่รู้" ต่างจาก "รู้แล้วว่าไม่มี") ถ้าไม่แยกจะเห็น "ยังไม่มีรายการ"
-  // วาบหนึ่งก่อนสลับเป็นรายการจริงทุกครั้งที่เปิดหน้านี้ — เคสเดียวกับที่ allergens_confirmed_at
-  // ต้องแยกจาก user_allergens ว่าง (ดู PROMPT J.8 review)
-  const [allergensLoaded, setAllergensLoaded] = useState(false);
+  // null = ยังไม่โหลดจาก AsyncStorage เลย ต่างจาก [] ที่แปลว่า "โหลดแล้ว ไม่มีรายการในเครื่องจริง"
+  // — ต้องแยกเพราะใช้เทียบกับ serverAllergenState ด้านล่างว่ามี "pending" ค้างอยู่ไหม เทียบกับ null
+  // ไม่ได้ความหมายอะไรเลย (ยังไม่รู้จะเทียบกับอะไร)
+  const [localAllergenIds, setLocalAllergenIds] = useState<string[] | null>(null);
+  // สิ่งที่ backend เช็คจริงตอนนี้ (resolveAllergenCheck อ่านจากที่นี่ตรงๆ) — "Your Allergens" ต้อง
+  // โชว์จากตัวนี้เท่านั้น ไม่ใช่ union กับในเครื่องเหมือนเดิม (นั่นคือที่มาของปัญหา "บอกว่าป้องกันอยู่
+  // ทั้งที่ยังไม่ถูกเช็คจริง") — local ยังมีหน้าที่จริงอยู่ (syncOrWarn บันทึกในเครื่องก่อนเสมอไม่ให้
+  // คำตอบหาย) แต่ต้องแสดงแยกต่างหากพร้อมป้ายกำกับว่ายังไม่ยืนยันว่าบันทึกสำเร็จ ไม่ใช่ผสมเข้าเป็น
+  // ก้อนเดียวกับของจริง
+  const [serverAllergenState, setServerAllergenState] = useState<ServerAllergenState>({ status: "loading" });
   const [allergenSheetOpen, setAllergenSheetOpen] = useState(false);
   const [allergenSyncing, setAllergenSyncing] = useState(false);
+  const [allergenRetrying, setAllergenRetrying] = useState(false);
   const { name, initial, email } = useDisplayIdentity();
+
+  async function loadServerAllergens() {
+    try {
+      const ids = await getMyAllergens();
+      // null ที่นี่หมายถึง "ไม่ล็อกอิน" ตามที่ getMyAllergens's comment ระบุ — จอนี้เข้าถึงได้เฉพาะ
+      // ตอนล็อกอินอยู่แล้วเท่านั้น เกิดขึ้นจริงไม่ได้ แต่ถ้าเกิดขึ้นก็ต้องถือเป็น "ไม่รู้ค่า" เหมือน error
+      // ไม่ใช่ "server มีรายการว่างเปล่า" (สองเคสนี้ต้องไม่ปนกันเป็นค่าเดียว — ต้นเหตุของปัญหานี้)
+      setServerAllergenState(ids !== null ? { status: "loaded", ids: fromCanonicalAllergens(ids) } : { status: "error" });
+    } catch (err) {
+      console.warn("[profile] ดึงสารก่อภูมิแพ้จากเซิร์ฟเวอร์ไม่สำเร็จ", err);
+      setServerAllergenState({ status: "error" });
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
 
-    // เดียวกับ health-concerns.tsx's prefill: รวม AsyncStorage (ในเครื่องนี้) กับเซิร์ฟเวอร์
-    // (บัญชีเดียวกัน อาจตั้งไว้จากเครื่องอื่น) เข้าด้วยกัน — ไม่ใช่แค่ในเครื่องอย่างเดียว เพราะกด
-    // Save ที่นี่จะ PUT /api/me/allergens แบบ full replace เหมือนกัน เครื่องที่เพิ่งติดตั้งใหม่
-    // (AsyncStorage ว่าง) ต้องไม่เขียนทับรายการจริงที่มีอยู่แล้วในบัญชีด้วยรายการว่างเงียบๆ
-    Promise.all([loadProfile(), getMyAllergens().catch(() => null)]).then(([p, serverAllergens]) => {
+    loadProfile().then((p) => {
       if (cancelled) return;
       setProfile(p);
       const localIds = migrateLegacyAllergenIds(p.allergenIds ?? []);
-      const serverIds = serverAllergens ? fromCanonicalAllergens(serverAllergens) : [];
-      setSelectedAllergens(Array.from(new Set([...localIds, ...serverIds])));
-      setAllergensLoaded(true);
+      setLocalAllergenIds(localIds);
+      setSelectedAllergens(localIds);
     });
+    loadServerAllergens();
 
     return () => {
       cancelled = true;
     };
   }, []);
 
+  // "error" ต้องนับเป็น pending ด้วยถ้ามีของในเครื่องอยู่ ไม่ใช่แค่ "loaded" ที่ไม่ตรงกัน — เทสต์ที่ผู้ใช้
+  // ระบุไว้คือ บังคับ sync ล้มเหลว → force quit → เปิดใหม่ → เครือข่ายแบบเดียวกันที่ทำให้ sync ล้มเหลวก็
+  // มักทำให้ loadServerAllergens() ที่ดึงตอนเปิดแอปใหม่ล้มเหลวด้วย (status จะเป็น "error" ไม่ใช่ "loaded")
+  // ถ้าเงื่อนไขนี้เช็คเฉพาะ "loaded" แถบเตือนจะหายไปพอดีตอนที่มันสำคัญที่สุด — ไม่นับตอน "loading" เพราะ
+  // นั่นแค่กำลังโหลดตามปกติตอนเปิดจอครั้งแรก ยังไม่รู้ว่าจะเจอ error หรือเปล่า ยังสรุปว่า "pending" ไม่ได้
+  const hasPendingAllergenChange =
+    localAllergenIds !== null &&
+    localAllergenIds.length > 0 &&
+    serverAllergenState.status !== "loading" &&
+    (serverAllergenState.status === "error" || !sameAllergenSet(localAllergenIds, serverAllergenState.ids));
+
   function openEdit(field: MetricField, current: string | undefined) {
     setDraft(current ?? "");
+    setEditError(null);
     setEditingField(field);
   }
 
   async function saveEdit() {
-    if (!editingField) return;
+    // จับค่าไว้ในตัวแปร local ตั้งแต่ต้นฟังก์ชัน ไม่ใช่ใช้ editingField (state ตัวนอก) ต่อไปเรื่อยๆ
+    // หลัง setEditingField(null) ด้านล่าง — แม้ในทางเทคนิค closure ของฟังก์ชันนี้จะยังจับค่าตอนเรียก
+    // ไว้ถูกต้องอยู่แล้ว (ไม่ใช่ bug จริง) แต่การอ่านโค้ดต่อจากบรรทัดที่เพิ่ง set เป็น null ไปแล้วว่า
+    // "ยังจะใช้ได้อยู่นะ" ทำให้ตรวจสอบยาก เปลี่ยนเป็นตัวแปร const ตัดความกำกวมนี้ทิ้งไปเลย
+    const field = editingField;
+    if (!field) return;
+    const range = METRIC_RANGES[field];
+    const num = Number(draft);
+    // ปฏิเสธที่นี่เลย ไม่ใช่บันทึกค่าไร้สาระแล้วปล่อยให้ nutritionTargets.ts เจอทีหลัง — สูตรนั้น
+    // ไม่มีสถานะรองรับ "ตอบแล้วแต่ตอบมั่ว" (มีแค่ incomplete กับ unsupported_sex ซึ่งเป็นคนละเคส)
+    // ค่าแบบนี้จะไหลผ่านไปกลายเป็น Daily Target ที่คำนวณจากอายุติดลบหรือส่วนสูง 900 ซม.แบบเงียบๆ
+    if (!draft.trim() || !Number.isFinite(num) || num < range.min || num > range.max) {
+      setEditError(t(range.errorKey));
+      return;
+    }
+    setEditError(null);
+
     const patch: UserProfile =
-      editingField === "age"
+      field === "age"
         ? { age: draft }
-        : editingField === "height"
+        : field === "height"
           ? { heightCm: draft }
-          : editingField === "currentWeight"
+          : field === "currentWeight"
             ? { currentWeightKg: draft }
             : { targetWeightKg: draft };
 
@@ -124,8 +218,20 @@ export default function Profile() {
     try {
       await saveProfile(patch);
     } catch (err) {
-      console.warn("[profile] บันทึกข้อมูลไม่สำเร็จ", err);
+      // เดิมกลืน error นี้เงียบๆ ไม่บอกผู้ใช้เลย — ค่าที่ไม่รู้ว่าบันทึกจริงหรือเปล่าต้องไม่เนียนเหมือน
+      // บันทึกสำเร็จ (กฎเดิมของโปรเจกต์นี้ที่ syncOrWarn ใช้อยู่แล้ว แต่ผู้เขียนโค้ดเดิมของฟังก์ชันนี้
+      // ไม่ได้ทำตาม)
+      console.warn("[profile] บันทึกข้อมูลในเครื่องไม่สำเร็จ", err);
+      Alert.alert(t("profileSaveFailedLocalTitle"), t("profileSaveFailedLocalBody"));
     }
+
+    // ค่าเดียวกับที่เพิ่งตรวจสอบแล้วว่าอยู่ในช่วงที่สูตรใช้ได้จริงด้านบน — ไม่ใช่ draft ดิบที่ยังไม่แปลง
+    // เป็นตัวเลข ก่อนหน้านี้ฟังก์ชันนี้เขียนแค่ AsyncStorage เฉยๆ ไม่เคยส่งขึ้น backend เลยแม้แต่ครั้ง
+    // เดียว ทั้งที่ 4 ฟิลด์นี้คือ input ตรงๆ ของสูตร Mifflin-St Jeor (nutritionTargets.ts) — Daily
+    // Targets ทั้งแอปจึงไม่เคยขยับตามการแก้ไขที่นี่เลย ทั้งที่จอบอกว่าบันทึกแล้ว
+    await syncOrWarn(t, async () => {
+      await putMyProfile(metricToProfilePatch(field, num));
+    });
   }
 
   async function chooseGoal(id: string) {
@@ -181,24 +287,47 @@ export default function Profile() {
     } catch (err) {
       console.warn("[profile] บันทึกสารก่อภูมิแพ้ไม่สำเร็จ (ในเครื่อง)", err);
     }
+    // อัปเดตทันทีไม่ว่าการเขียนในเครื่องข้างบนจะสำเร็จไหม — ค่าที่ตั้งใจบันทึกคือ selectedAllergens
+    // อยู่แล้ว ใช้ตัวนี้เทียบกับ serverAllergenState ด้านล่างเพื่อรู้ว่ามี "pending" ค้างอยู่ไหม
+    setLocalAllergenIds(selectedAllergens);
 
     setAllergenSyncing(true);
-    await syncOrWarn(t, async () => {
+    const synced = await syncOrWarn(t, async () => {
       await putMyAllergens(canonical);
     });
     setAllergenSyncing(false);
+    // sync สำเร็จจริง (นับรวมกรณีกด "ลองใหม่" ใน alert แล้วสำเร็จ) ค่อยถือว่า server ตรงกับที่เพิ่ง
+    // บันทึกแล้ว — ถ้าเลือก "ไปต่อเลย" หรือปิด alert ทิ้ง serverAllergenState ยังคงค่าเดิม (ไม่ตรงกับ
+    // local ที่เพิ่งอัปเดต) แปลว่า hasPendingAllergenChange จะเป็น true ทันที ให้แถบเตือนโผล่ขึ้นมาเอง
+    if (synced) {
+      setServerAllergenState({ status: "loaded", ids: selectedAllergens });
+    }
     setAllergenSheetOpen(false);
+  }
+
+  /** ปุ่ม "บันทึกตอนนี้" บนแถบเตือน pending — ลองส่ง localAllergenIds (คำตอบล่าสุดในเครื่อง) ขึ้น
+   * เซิร์ฟเวอร์อีกครั้ง โดยไม่ต้องเปิด Sheet ใหม่เลย ต่างจาก dialog ที่ปิดไปแล้วไม่เหลือร่องรอยอะไร —
+   * แถบนี้คงอยู่จนกว่า local กับ server จะตรงกันจริง ไม่ใช่แค่จนกว่าจะปิด dialog */
+  async function retryAllergenSync() {
+    if (localAllergenIds === null) return;
+    const canonical = toCanonicalAllergens(localAllergenIds);
+    setAllergenRetrying(true);
+    const synced = await syncOrWarn(t, async () => {
+      await putMyAllergens(canonical);
+    });
+    setAllergenRetrying(false);
+    if (synced) {
+      setServerAllergenState({ status: "loaded", ids: localAllergenIds });
+    }
   }
 
   const currentGoal = GOALS.find((g) => g.id === profile.healthGoals?.[0]);
   const currentGender = GENDERS.find((g) => g.id === profile.gender);
   const currentActivity = ACTIVITY_LEVELS.find((a) => a.id === profile.activityLevel);
-  const allergenSummary = selectedAllergens
-    .map((id) => {
-      const option = ALLERGEN_OPTIONS.find((o) => o.id === id);
-      return option ? (language === "th" ? option.labelTh : option.labelEn) : id;
-    })
-    .join(", ");
+  // ต้องมาจาก serverAllergenState เท่านั้น — คือสิ่งที่ backend เช็คจริงตอนนี้ (ดูคอมเมนต์ที่ประกาศ
+  // type ด้านบน) ไม่ใช่ selectedAllergens ซึ่งเป็นแค่ draft ที่กำลังแก้ใน Sheet
+  const allergenSummary = serverAllergenState.status === "loaded" ? summarizeAllergenIds(serverAllergenState.ids, language) : "";
+  const pendingAllergenSummary = hasPendingAllergenChange ? summarizeAllergenIds(localAllergenIds!, language) : "";
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
@@ -316,35 +445,74 @@ export default function Profile() {
 
         <View
           style={[
-            { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.surface1, borderRadius: radius.card, padding: 16, marginTop: space.sm },
+            { backgroundColor: colors.surface1, borderRadius: radius.card, padding: 16, marginTop: space.sm },
             elevation.E1.rn,
           ]}
         >
-          <View
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 12,
-              backgroundColor: withAlpha(colors.warning, 0.14),
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon name="exclamationmark.triangle" size={22} color={colors.warning} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 12,
+                backgroundColor: withAlpha(colors.warning, 0.14),
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Icon name="exclamationmark.triangle" size={22} color={colors.warning} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[type("footnote"), { color: colors.text2 }]}>{t("yourAllergens")}</Text>
+              {/* ต้องมาจาก serverAllergenState เท่านั้น — คือรายการที่ resolveAllergenCheck (backend)
+                  เช็คจริงตอนนี้ ไม่ใช่ union กับในเครื่องเหมือนเดิม ซึ่งเคยทำให้จอนี้บอกว่า "ป้องกันอยู่"
+                  ทั้งที่ยังไม่ถูกเช็คจริงถ้า sync ก่อนหน้าล้มเหลวแบบเงียบๆ */}
+              <Text style={[type("headline"), { color: serverAllergenState.status === "error" ? colors.warning : colors.text1 }]} numberOfLines={1}>
+                {serverAllergenState.status === "loading"
+                  ? "—"
+                  : serverAllergenState.status === "error"
+                    ? t("allergensCouldNotVerify")
+                    : allergenSummary || t("noAllergensSet")}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                setSelectedAllergens(localAllergenIds ?? []);
+                setAllergenSheetOpen(true);
+              }}
+              style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 2, height: 32 }, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("change")}</Text>
+              <Icon name="chevron.right" size={15} color={colors.brandPrimary} />
+            </Pressable>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[type("footnote"), { color: colors.text2 }]}>{t("yourAllergens")}</Text>
-            <Text style={[type("headline"), { color: colors.text1 }]} numberOfLines={1}>
-              {allergensLoaded ? allergenSummary || t("noAllergensSet") : "—"}
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => setAllergenSheetOpen(true)}
-            style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 2, height: 32 }, pressed && { opacity: 0.7 }]}
-          >
-            <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("change")}</Text>
-            <Icon name="chevron.right" size={15} color={colors.brandPrimary} />
-          </Pressable>
+
+          {serverAllergenState.status === "error" ? (
+            <Pressable onPress={loadServerAllergens} style={({ pressed }) => [{ marginTop: space.sm }, pressed && { opacity: 0.7 }]}>
+              <Text style={[type("footnote", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
+            </Pressable>
+          ) : null}
+
+          {/* Pending: local (เพิ่งบันทึกในเครื่อง) ต่างจาก server (สิ่งที่เช็คจริง) — ต้องเห็นได้ทันที
+              และอยู่ต่อเนื่องจนกว่าจะ sync สำเร็จจริง ไม่ใช่แค่จนกว่าจะปิด alert ที่เคยเตือนไปครั้งเดียว
+              แล้วไม่เหลือร่องรอย (ทดสอบ: บังคับ sync ล้มเหลว → กด "ไปต่อเลย" → force quit แอป →
+              เปิดใหม่ → แถบนี้ต้องยังโผล่อยู่ เพราะเทียบจากสองแหล่งที่ persist ทั้งคู่จริง ไม่ใช่ธงในหน่วยความจำ) */}
+          {hasPendingAllergenChange ? (
+            <View style={{ marginTop: space.sm, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.hairline }}>
+              <Text style={[type("footnote"), { color: colors.warning, marginBottom: space.xs }]}>
+                {t("allergensPendingPrefix")}
+                {pendingAllergenSummary || t("noAllergensSet")}
+                {t("allergensPendingSuffix")}
+              </Text>
+              <Button
+                title={t("allergensRetrySync")}
+                variant="text"
+                height={28}
+                loading={allergenRetrying}
+                onPress={retryAllergenSync}
+              />
+            </View>
+          ) : null}
         </View>
 
         {/* Gender + Activity Level (K.6) — เดิมสองฟิลด์นี้ตอบได้แค่ตอน onboarding (about-you.tsx)
@@ -450,7 +618,13 @@ export default function Profile() {
         </View>
       </ScrollView>
 
-      <Sheet visible={editingField !== null} onDismiss={() => setEditingField(null)}>
+      <Sheet
+        visible={editingField !== null}
+        onDismiss={() => {
+          setEditingField(null);
+          setEditError(null);
+        }}
+      >
         {editingField ? (
           <View style={{ gap: space.md }}>
             <Text style={[type("headline"), { color: colors.text1 }]}>
@@ -458,11 +632,17 @@ export default function Profile() {
             </Text>
             <UnitField
               value={draft}
-              onChange={setDraft}
+              onChange={(next) => {
+                setDraft(next);
+                if (editError) setEditError(null);
+              }}
               unit={editingField === "age" ? t("metricYears") : editingField === "height" ? "cm" : "kg"}
               placeholder={draft}
             />
-            <Button title={t("saveChanges")} variant="primary" onPress={saveEdit} />
+            {editError ? (
+              <Text style={[type("footnote", "600"), { color: colors.danger }]}>{editError}</Text>
+            ) : null}
+            <Button title={t("saveChanges")} variant="primary" disabled={!draft.trim()} onPress={saveEdit} />
           </View>
         ) : null}
       </Sheet>

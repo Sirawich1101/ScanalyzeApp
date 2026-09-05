@@ -19,7 +19,6 @@ import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { authErrorMessage } from "@/lib/authErrors";
 import { useLanguage } from "@/lib/i18n";
-import { resolveCurrentDestination } from "@/lib/profile";
 import { getSupabase } from "@/lib/supabase";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { space } from "@/lib/theme/tokens";
@@ -39,6 +38,7 @@ export default function NewPassword() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [backNavigating, setBackNavigating] = useState(false);
 
   useEffect(() => {
     // fromRecovery="1" มาจาก reset-password.tsx เท่านั้น หลัง establishSessionFromDeepLink()
@@ -77,8 +77,13 @@ export default function NewPassword() {
         setError(authErrorMessage(t, updateError));
         return;
       }
+      // ตัดสินใจแล้ว ไม่ใช่ผลที่ตกมาโดยไม่ได้ตั้งใจ: sign out จาก recovery session แล้วให้ล็อกอิน
+      // ใหม่ด้วยรหัสผ่านใหม่ แทนที่จะพา session การกู้คืนนี้เข้าแอปต่อเลย เหตุผล 2 ข้อ — (1) recovery
+      // session มาจาก token ในอีเมลที่ forward/แชร์กันได้ (ไม่ใช่รหัสผ่าน) ให้พิสูจน์รหัสผ่านใหม่จริงๆ
+      // อีกครั้งรัดกุมกว่าเชื่อ session เดิมต่อเฉยๆ (2) ทำให้ขั้นตอนยืนยัน "ตั้งรหัสผ่านใหม่ แล้วลอง
+      // ล็อกอินด้วยรหัสนั้น" ทำได้จริงบนอุปกรณ์ — auto-sign-in แบบเดิมทำให้ไม่มีอะไรให้ล็อกอินทดสอบเลย
+      await getSupabase().auth.signOut();
       setDone(true);
-      router.replace(await resolveCurrentDestination());
     } catch (err) {
       setError(authErrorMessage(t, err));
     } finally {
@@ -90,7 +95,12 @@ export default function NewPassword() {
     return <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]} />;
   }
 
-  if (!hasSession) {
+  // เช็ค !done ไว้ด้วย ไม่ใช่แค่ !hasSession — handleUpdatePassword() ทำ signOut() หลังตั้งรหัสผ่านสำเร็จ
+  // ตั้งใจ (ดูคอมเมนต์ในฟังก์ชันนั้น) แปลว่า getSession() ถ้าถูกเรียกซ้ำหลังจากนั้น (เช่น effect นี้
+  // re-run เพราะ fromRecovery เปลี่ยน หรือ remount) จะเจอ session เป็น null แล้ว — ถ้าเช็คแค่ !hasSession
+  // จอสำเร็จที่ผู้ใช้กำลังอ่านอยู่จะถูกแทนที่ด้วยจอ "เปิดลิงก์รีเซ็ตก่อน" ทันที ทั้งที่เพิ่งตั้งรหัสผ่าน
+  // สำเร็จไปหมาดๆ และปุ่ม Log In ในจอสำเร็จก็หายไปพร้อมกัน
+  if (!hasSession && !done) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
@@ -110,7 +120,10 @@ export default function NewPassword() {
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32, paddingBottom: Math.max(insets.bottom, 34) }}>
           <Icon name="checkmark.circle" size={52} color={colors.brandPrimary} />
           <Text style={[type("title2"), { color: colors.text1, marginTop: 18, marginBottom: 8 }]}>{t("passwordUpdatedTitle")}</Text>
-          <Text style={[type("subhead"), { color: colors.text2 }]}>{t("passwordUpdatedBody")}</Text>
+          <Text style={[type("subhead"), { color: colors.text2, textAlign: "center", marginBottom: space.xl }]}>{t("passwordUpdatedBody")}</Text>
+          <View style={{ alignSelf: "stretch" }}>
+            <Button title={t("logIn")} variant="primary" onPress={() => router.replace("/login")} />
+          </View>
         </View>
       ) : (
         <ScrollView
@@ -147,9 +160,28 @@ export default function NewPassword() {
           </View>
 
           {/* ทางออกเดียวของจอนี้ไม่ควรมีแค่ "ตั้งรหัสผ่านสำเร็จ" เท่านั้น — ขัดกับกฎ "ห้ามมีจอตัน"
-              ของโปรเจกต์ (ดู docs/TEAM_STATUS.md §4) แม้จอนี้จะไปถึงได้ทางเดียวจากลิงก์ในอีเมลก็ตาม */}
+              ของโปรเจกต์ (ดู docs/TEAM_STATUS.md §4) แม้จอนี้จะไปถึงได้ทางเดียวจากลิงก์ในอีเมลก็ตาม
+
+              ต้อง signOut() ก่อนออกจากปุ่มนี้โดยเฉพาะ (ต่างจากปุ่มเดียวกันในสถานะ !hasSession ด้านบน
+              ที่ไม่ต้อง — ตรงนั้นไม่มี recovery session ที่เปิดไว้เลย อาจเป็น session ปกติของคนละเรื่อง
+              ที่บังเอิญเปิดจอนี้ผิด ไม่ควร sign out ให้เขาโดยไม่มีเหตุผล) — ตรงนี้คือ recovery session
+              ที่ establishSessionFromDeepLink() เพิ่งเปิดไว้จริง ยังไม่ถูกใช้ทำอะไรเลย (ยังไม่ได้ตั้ง
+              รหัสผ่านใหม่) ปล่อยไว้แบบนี้ = ใครก็ตามที่ถือลิงก์อีเมลนี้อยู่ (forward ต่อ/เครื่องที่ใช้
+              ร่วมกัน) ล็อกอินสำเร็จตั้งแต่ตอนเปิดแอปครั้งถัดไป ทั้งที่ไม่เคยพิสูจน์รหัสผ่านอะไรเลย */}
           <View style={{ marginTop: space.sm }}>
-            <Button title={t("backToLogin")} variant="text" onPress={() => router.replace("/login")} />
+            <Button
+              title={t("backToLogin")}
+              variant="text"
+              loading={backNavigating}
+              onPress={async () => {
+                setBackNavigating(true);
+                try {
+                  await getSupabase().auth.signOut();
+                } finally {
+                  router.replace("/login");
+                }
+              }}
+            />
           </View>
         </ScrollView>
       )}

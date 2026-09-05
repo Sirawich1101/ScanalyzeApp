@@ -209,12 +209,19 @@ export async function clearProfile(): Promise<void> {
  * ข้อมูลอยู่ใน AsyncStorage อยู่แล้วเสมอไม่ว่า sync จะสำเร็จไหม (ผู้เรียก saveProfile() ไว้ก่อน
  * เรียกตัวนี้เสมอ) ข้อความเตือนจึงบอกได้ตรงๆ ว่า "ปลอดภัยอยู่ในเครื่องนี้" โดยไม่โกหก
  */
-export async function syncOrWarn(t: (key: TranslationKey) => string, sync: () => Promise<void>): Promise<void> {
+/**
+ * คืน boolean บอกว่าสุดท้ายแล้ว sync สำเร็จจริงไหม (true แม้จะสำเร็จตอน retry ไม่ใช่ครั้งแรกก็ตาม,
+ * false ถ้าเลือก "ไปต่อเลย" หรือปิด alert ทิ้ง) — เพิ่มมาเพื่อให้ผู้เรียกที่ต้องรู้ผลจริง (เช่น
+ * profile.tsx's allergen "pending sync" banner) แยกความสำเร็จจากความล้มเหลวได้ ผู้เรียกเดิมที่ไม่
+ * สนใจผลลัพธ์ยังเรียก `await syncOrWarn(...)` เฉยๆ ได้เหมือนเดิมโดยไม่ต้องแก้อะไร
+ */
+export async function syncOrWarn(t: (key: TranslationKey) => string, sync: () => Promise<void>): Promise<boolean> {
   try {
     await sync();
+    return true;
   } catch (err) {
     console.warn("[onboarding] ซิงก์ขึ้น backend ไม่สำเร็จ", err);
-    await new Promise<void>((resolve) => {
+    return await new Promise<boolean>((resolve) => {
       // onDismiss กัน promise ค้าง (ปุ่ม Continue โชว์ shimmer ค้างตลอดไปแล้วไปต่อไม่ได้เลย) กรณี
       // alert ถูกปิดโดยไม่ได้กดปุ่มไหนเลย เช่น VoiceOver escape gesture บน iOS — Promise เองรับ
       // resolve() ซ้ำได้อยู่แล้วโดยไม่มีผลข้างเคียง (ครั้งแรกชนะเสมอ) จึงไม่ต้องกัน race เอง
@@ -223,9 +230,9 @@ export async function syncOrWarn(t: (key: TranslationKey) => string, sync: () =>
         t("onboardingSyncFailedBody"),
         [
           { text: t("retry"), onPress: () => resolve(syncOrWarn(t, sync)) },
-          { text: t("continueAnyway"), style: "cancel", onPress: () => resolve() },
+          { text: t("continueAnyway"), style: "cancel", onPress: () => resolve(false) },
         ],
-        { onDismiss: () => resolve() }
+        { onDismiss: () => resolve(false) }
       );
     });
   }
