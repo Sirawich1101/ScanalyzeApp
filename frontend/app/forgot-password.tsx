@@ -12,8 +12,8 @@
  * screen 19's success state is otherwise trustworthy exactly as the reskin intends.
  */
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
@@ -39,11 +39,18 @@ export default function ForgotPassword() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resendSeconds, setResendSeconds] = useState(30);
 
-  async function handleSendResetLink() {
+  useEffect(() => {
+    if (!submitted || resendSeconds === 0) return;
+    const timer = setTimeout(() => setResendSeconds((seconds) => Math.max(0, seconds - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendSeconds, submitted]);
+
+  async function sendResetLink(): Promise<boolean> {
     if (!isSupabaseConfigured()) {
       setError(t("authNotConfigured"));
-      return;
+      return false;
     }
 
     setError(null);
@@ -57,14 +64,27 @@ export default function ForgotPassword() {
       });
       if (resetError) {
         setError(authErrorMessage(t, resetError));
-        return;
+        return false;
       }
-      setSubmitted(true);
+      return true;
     } catch (err) {
       setError(authErrorMessage(t, err));
+      return false;
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleSendResetLink() {
+    if (await sendResetLink()) {
+      setResendSeconds(30);
+      setSubmitted(true);
+    }
+  }
+
+  async function handleResend() {
+    if (loading || resendSeconds > 0) return;
+    if (await sendResetLink()) setResendSeconds(30);
   }
 
   return (
@@ -79,10 +99,31 @@ export default function ForgotPassword() {
             {t("resetLinkSentPrefix")}
             <Text style={[type("subhead", "600"), { color: colors.text1 }]}>{email}</Text>
           </Text>
-          {/* Reskin: cooldown shown static at 0:30 — muted text-3, not a disabled brand
-              button, since a disabled brand-coloured button reads as broken rather than
-              temporary. No live countdown timer built for the same reason. */}
-          <Text style={[type("subhead", "600"), { color: colors.text3 }]}>{t("resendCooldown")}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: loading || resendSeconds > 0, busy: loading }}
+            disabled={loading || resendSeconds > 0}
+            hitSlop={8}
+            onPress={handleResend}
+          >
+            <Text
+              style={[
+                type("subhead", "600"),
+                { color: loading || resendSeconds > 0 ? colors.text3 : colors.brandPrimary },
+              ]}
+            >
+              {loading
+                ? t("resendingResetLink")
+                : resendSeconds > 0
+                  ? `${t("resendCooldownPrefix")}0:${String(resendSeconds).padStart(2, "0")}`
+                  : t("resendResetLink")}
+            </Text>
+          </Pressable>
+          {error ? (
+            <Text style={[type("footnote", "600"), { color: colors.danger, marginTop: space.sm, textAlign: "center" }]}>
+              {error}
+            </Text>
+          ) : null}
         </View>
       ) : (
         <ScrollView

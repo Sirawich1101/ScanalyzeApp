@@ -32,8 +32,8 @@ export const en = {
   continueWithGoogle: "Continue with Google",
   continueWithFacebook: "Continue with Facebook",
   continueWithApple: "Continue with Apple",
-  // แยกเป็น 3 ท่อนเพราะ reskin ทำ Terms of Service / Privacy Policy เป็นลิงก์ขีดเส้นใต้
-  // แยกจากข้อความรอบข้าง — ต้องคง <Text> ซ้อนกันได้ ตัวเดียวรวมทำแบบนั้นไม่ได้
+  // แยกเป็น 3 ท่อนเพื่อเรียงชื่อเอกสารให้ถูกไวยากรณ์ในแต่ละภาษา แม้ตอนนี้ยังไม่มีหน้าเอกสาร
+  // ให้เปิด จึงแสดงเป็นข้อความธรรมดาแทนการทำให้ดูเหมือนลิงก์ที่กดแล้วไม่ไปไหน
   legalPrefix: "By continuing, you are agreeing to our ",
   termsOfService: "Terms of Service",
   legalAnd: " and ",
@@ -330,13 +330,18 @@ export const en = {
   sendResetLink: "Send Reset Link",
   checkYourEmail: "Check your email",
   resetLinkSentPrefix: "We sent a password reset link to ",
-  resendCooldown: "Didn't get it? Resend in 0:30",
+  resendCooldownPrefix: "Didn't get it? Resend in ",
+  resendResetLink: "Didn't get it? Resend",
+  resendingResetLink: "Sending another link…",
 
   // ข้อความ error จาก Supabase Auth (ตัว SDK คืนเป็นอังกฤษเสมอ — แปลงเป็น key พวกนี้ผ่าน
   // lib/authErrors.ts ก่อนแสดงผล ข้อความที่ไม่เข้าเงื่อนไขไหนเลยจะโชว์ดิบๆ จาก SDK แทน)
   authInvalidCredentials: "Incorrect email or password",
+  authInvalidEmail: "Enter a valid email address",
   authEmailAlreadyRegistered: "This email is already registered",
   authWeakPassword: "Password doesn't meet the requirements",
+  authEmailRateLimited: "Too many emails requested — wait a while and try again",
+  authRequestRateLimited: "Too many requests — wait a while and try again",
   authNetworkError: "Couldn't connect — check your internet connection and try again",
   authNotConfigured: "Supabase isn't configured yet — check your .env file",
   googleAuthNotConfigured: "Google Sign-In isn't configured yet — add the Google client IDs and rebuild the app",
@@ -742,11 +747,16 @@ export const th: Record<TranslationKey, string> = {
   sendResetLink: "ส่งลิงก์รีเซ็ต",
   checkYourEmail: "ตรวจสอบอีเมลของคุณ",
   resetLinkSentPrefix: "เราได้ส่งลิงก์รีเซ็ตรหัสผ่านไปที่ ",
-  resendCooldown: "ยังไม่ได้รับ? ส่งอีกครั้งใน 0:30",
+  resendCooldownPrefix: "ยังไม่ได้รับ? ส่งอีกครั้งใน ",
+  resendResetLink: "ยังไม่ได้รับ? ส่งอีกครั้ง",
+  resendingResetLink: "กำลังส่งลิงก์อีกครั้ง…",
 
   authInvalidCredentials: "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
+  authInvalidEmail: "กรุณากรอกอีเมลให้ถูกต้อง",
   authEmailAlreadyRegistered: "อีเมลนี้ถูกใช้ลงทะเบียนแล้ว",
   authWeakPassword: "รหัสผ่านไม่ตรงตามเงื่อนไขที่กำหนด",
+  authEmailRateLimited: "ขอส่งอีเมลบ่อยเกินไป — กรุณารอสักครู่แล้วลองใหม่",
+  authRequestRateLimited: "ส่งคำขอบ่อยเกินไป — กรุณารอสักครู่แล้วลองใหม่",
   authNetworkError: "เชื่อมต่อไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
   authNotConfigured: "ยังไม่ได้ตั้งค่า Supabase — ตรวจสอบไฟล์ .env",
   googleAuthNotConfigured: "ยังไม่ได้ตั้งค่า Google Sign-In — เพิ่ม Google client ID แล้ว build แอปใหม่",

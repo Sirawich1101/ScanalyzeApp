@@ -171,9 +171,9 @@ export default function SignUp() {
 
           <Text style={[type("footnote"), { color: colors.text2, textAlign: "center", paddingBottom: space.xs }]}>
             {t("legalPrefix")}
-            <Text style={{ color: colors.brandPrimary, textDecorationLine: "underline" }}>{t("termsOfService")}</Text>
+            {t("termsOfService")}
             {t("legalAnd")}
-            <Text style={{ color: colors.brandPrimary, textDecorationLine: "underline" }}>{t("privacyPolicy")}</Text>.
+            {t("privacyPolicy")}.
           </Text>
         </ScrollView>
       )}
