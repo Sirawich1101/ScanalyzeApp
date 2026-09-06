@@ -132,7 +132,11 @@ translation you or Claude Design writes. Apple in particular checks this at revi
 | Meal Type | ประเภทมื้อ | |
 | Breakfast · Lunch · Dinner · Snack | เช้า · กลางวัน · เย็น · ของว่าง | short forms — the tiles are narrow |
 | Portion Size | ปริมาณ | |
-| portions | หน่วยบริโภค | อย. term for a serving |
+| portions (2026-09-04: neutral count, no longer claims a real serving) | หน่วย | retired "หน่วยบริโภค" (อย. term for a serving) — overclaimed precision the data didn't have: the computed number could be a 100g reference *or* a real package amount, not necessarily the official FDA-style serving size the retired term specifically names. See perPackageLabel/per100gLabel below for what actually carries the basis now. |
+| per package | ต่อบรรจุภัณฑ์ | pairs with the package size, e.g. "per package (340 mL)" / "ต่อบรรจุภัณฑ์ (340 มล.)" — never say "ขวด"/"bottle"/"box" etc., the data never says what kind of container it is |
+| per 100 g | ต่อ 100 ก. | fallback when the package size isn't known — retires "1 portion = a 100g reference amount. Real serving sizes aren't available yet." / "1 หน่วยบริโภค = ปริมาณอ้างอิง 100 กรัม ยังไม่มีข้อมูลขนาดหน่วยบริโภคจริง" (portionSizeDisclaimer), which implied *every* entry used a flat 100g reference — no longer true once package-size-aware computation shipped (docs/API_CONTRACT.md §8) |
+| Includes both per-package and per-100 g estimates. | รวมทั้งค่าประมาณต่อบรรจุภัณฑ์และต่อ 100 กรัม | shown under the daily summary only when that day's entries mix both bases (old entries logged before the fix above, next to new ones) |
+| Calculated per package when the size is known, otherwise per 100 g. | คำนวณต่อบรรจุภัณฑ์เมื่อรู้ขนาดจริง หรือต่อ 100 กรัมเมื่อไม่รู้ขนาด | Add to Meal Log's stepper disclaimer — generic on purpose, this screen doesn't know which basis a barcode will resolve to before submitting |
 | Time · Notes (optional) | เวลา · บันทึกเพิ่มเติม (ไม่บังคับ) | |
 | Cancel · Save Changes | ยกเลิก · บันทึก | |
 | Your Daily Targets (screen 08's own title, retired "Adjust Goals" as a title) | เป้าหมายรายวันของคุณ | see call 8 |
@@ -247,7 +251,11 @@ Meal Log: Daily Summary สรุปวันนี้ · Adjust Goals ปรั
   · Breakfast เช้า · Lunch กลางวัน · Dinner เย็น · Snack ของว่าง
 Macros — these are Thai FDA label terms, use them exactly:
   Calories พลังงาน · Protein โปรตีน · Carbs คาร์บ · Fat ไขมัน · Fiber ใยอาหาร
-  · Water น้ำ · Sodium โซเดียม · portions หน่วยบริโภค
+  · Water น้ำ · Sodium โซเดียม
+  portions หน่วย (retired หน่วยบริโภค — that's the actual อย. serving term, which overclaims when
+  the app doesn't know the real serving size; see "Meal Log, goals, macros" table above)
+  per package ต่อบรรจุภัณฑ์ · per 100 g ต่อ 100 ก. — the basis label that travels with every
+  nutrition number now, not a Thai FDA term itself
   "Carbs" is คาร์บ, never คาร์โบไฮเดรต — the full word breaks the 5-metric summary row.
   "Calories" is พลังงาน, never แคลอรี่.
 Ultra-Processed Foods is ALWAYS อาหารแปรรูปขั้นสูง — never อาหารแปรรูปขั้นสุด or อาหารแปรรูปสูง.

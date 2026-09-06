@@ -22,10 +22,15 @@
  *     disabled input — can't be typed into, so nothing the user writes is ever silently
  *     discarded — rather than omitted outright, since the rest of the artboard's layout holds.
  *
- * Portions ≠ real serving size: nutriments are per-100g and there's no serving-weight column
- * anywhere in the schema (documented gap, API_CONTRACT.md §7) — the disclaimer under the
- * stepper says so in both languages rather than letting "1 portion" imply more precision than
- * the data actually has.
+ * Portions ≠ a fixed 100g reference anymore (that was true before docs/API_CONTRACT.md §8's
+ * package-size-aware computation shipped — see the "protein 33 on the bottle vs 9.7 in Meal
+ * Log" fix): the backend now computes per-package when it knows the product's real size
+ * (products.product_quantity), falling back to per-100g only when it doesn't. This screen has
+ * no way to know in advance which basis a given barcode will resolve to (it only carries
+ * barcode/name/brand as params, not product_quantity) — the disclaimer under the stepper stays
+ * generic on purpose ("calculated per package when known, otherwise per 100g") rather than
+ * guessing. The specific basis that actually got used is shown on the saved entry afterward
+ * (meal-log.tsx, via lib/nutritionBasis.ts), where the backend has already decided it.
  */
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -33,6 +38,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiRequestError, postMealLog } from "@/lib/api";
+import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
@@ -69,6 +75,9 @@ export default function AddToMealLog() {
   const [portions, setPortions] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // แยกจาก error ธรรมดา — 401 ไม่มีทางแก้ด้วยการกดปุ่มเดิมซ้ำ (ฟอร์มเดิมยังโชว์อยู่ กด "เพิ่มลงบันทึก"
+  // อีกกี่ครั้งก็ 401 ซ้ำเหมือนเดิม) ต้องพาไปล็อกอินใหม่จริงๆ ไม่ใช่แค่โชว์ข้อความดิบจาก backend
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [loggedAt] = useState(() => new Date());
 
   function dismiss() {
@@ -86,10 +95,28 @@ export default function AddToMealLog() {
       // ไปแล้วอีกรอบ (เหตุผลเดียวกับที่ signup.tsx ใช้ replace ตอนสมัครสำเร็จได้ session ทันที)
       router.replace("/meal-log");
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : String(err));
+      if (err instanceof ApiRequestError && err.code === "unauthorized") {
+        setSessionExpired(true);
+      } else {
+        setError(err instanceof ApiRequestError ? err.message : String(err));
+      }
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (sessionExpired) {
+    // เดิม (ก่อน fix) แค่โชว์ error.message ดิบจาก backend ("กรุณาเข้าสู่ระบบก่อนใช้งาน") เป็นตัวหนังสือ
+    // เล็กๆ ใต้ฟอร์มเดิมที่ยังกดซ้ำได้ — กดซ้ำก็ 401 อีกเหมือนเดิมไม่มีทางไปต่อจริง แทนที่ทั้งฟอร์มด้วย
+    // สถานะที่พาไปล็อกอินใหม่ได้จริง เหมือนเคส !barcode/!name ด้านล่างที่แทนที่ทั้งฟอร์มเหมือนกัน
+    return (
+      <SheetPanel onDismiss={dismiss} insetBottom={insets.bottom}>
+        <SessionExpiredNotice />
+        <View style={{ marginTop: space.sm }}>
+          <Button title={t("cancel")} variant="secondary" onPress={dismiss} />
+        </View>
+      </SheetPanel>
+    );
   }
 
   if (!barcode || !name) {
@@ -155,7 +182,7 @@ export default function AddToMealLog() {
       </Text>
       <Stepper value={portions} min={MIN_PORTIONS} max={MAX_PORTIONS} onChange={setPortions} unit={portionUnit} />
       <Text style={[type("caption"), { color: colors.text3, marginTop: space.xs }]}>
-        {t("portionSizeDisclaimer")}
+        {t("portionBasisExplainer")}
       </Text>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.lg }}>

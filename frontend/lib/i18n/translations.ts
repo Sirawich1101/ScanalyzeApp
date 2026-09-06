@@ -255,6 +255,8 @@ export const en = {
   comingSoon: "Coming soon",
   appVersionLabel: "App Version",
   logOut: "Log Out",
+  logOutConfirmTitle: "Log Out?",
+  logOutConfirmBody: "You'll need to log in again to access your account.",
   deleteAccount: "Delete Account",
   deleteAccountConfirmTitle: "Delete Account?",
   deleteAccountConfirmBody:
@@ -275,9 +277,23 @@ export const en = {
   goalChangeHint: "Not a fixed choice — change it anytime.",
   yourAllergens: "Your Allergens",
   noAllergensSet: "None set",
+  // "Your Allergens" ต้องโชว์สิ่งที่ backend เช็คจริง (resolveAllergenCheck อ่านจาก user_allergens
+  // ตรงๆ) ไม่ใช่ union ของในเครื่อง+เซิร์ฟเวอร์เหมือนเดิม — ที่มาของปัญหา "แสดงว่าป้องกันอยู่ทั้งที่
+  // ยังไม่ถูกเช็คจริง" เพิ่ม 4 คีย์นี้พร้อมกันตอนแก้จุดนั้น
+  allergensCouldNotVerify: "Couldn't check what's currently being scanned for.",
+  allergensPendingPrefix: "Last entered on this device: ",
+  allergensPendingSuffix: " — not yet confirmed saved.",
+  allergensRetrySync: "Save now",
   change: "Change",
   changePassword: "Change Password",
   changeEmail: "Change Email",
+  // Profile's 4 metric tiles (age/height/weight/target weight) — เพิ่มพร้อมต่อ syncOrWarn+
+  // putMyProfile เข้ากับ saveEdit() ที่เดิมเขียนแค่ AsyncStorage เฉยๆ ไม่เคยขึ้น backend เลย
+  ageInvalidRange: "Enter an age between 1 and 120.",
+  heightInvalidRange: "Enter a height between 50 and 250 cm.",
+  weightInvalidRange: "Enter a weight between 20 and 300 kg.",
+  profileSaveFailedLocalTitle: "Couldn't save on this device",
+  profileSaveFailedLocalBody: "Try again — this value wasn't saved.",
 
   // หน้าอัปเกรด / Paywall (17)
   paywallHeadline: "See exactly what's in your food",
@@ -324,6 +340,35 @@ export const en = {
   authNetworkError: "Couldn't connect — check your internet connection and try again",
   authNotConfigured: "Supabase isn't configured yet — check your .env file",
   confirmEmailBody: "We sent a confirmation link to ",
+
+  // ลิงก์ยืนยันอีเมล/รีเซ็ตรหัสผ่านที่เปิดจากอีเมล (confirm-email.tsx, reset-password.tsx,
+  // new-password.tsx) — เพิ่มพร้อมกับตอนแก้ redirect ที่หายไปตั้งแต่ PROMPT J.3
+  //
+  // 4 สถานะที่แยกกันได้จริง (ไม่ใช่ 5 — "หมดอายุ" กับ "ถูกใช้ไปแล้ว" ใช้ error code เดียวกันเป๊ะจาก
+  // Supabase เอง "otp_expired" ไม่มีทางแยกจริงได้ ดูคอมเมนต์ที่ AuthDeepLinkOutcome ใน
+  // lib/authDeepLink.ts) ห้ามใช้ authLinkExpiredTitle/Body เป็น catch-all ของทุกสถานะเหมือนเดิม
+  authLinkNoTokenTitle: "This link doesn't look right",
+  authLinkNoTokenBody: "We couldn't find a confirmation code in it. Try opening it again from your email.",
+  authLinkExpiredTitle: "This link no longer works",
+  authLinkExpiredBody: "It may have expired or already been used. Request a new one from the app.",
+  authLinkNetworkTitle: "Couldn't connect",
+  authLinkNetworkBody: "Check your internet connection, then try opening the link again.",
+  authLinkUnexpectedTitle: "Something went wrong",
+  authLinkUnexpectedBody: "We couldn't complete this. Try opening the link again, or request a new one.",
+  backToLogin: "Back to Log In",
+  authSwitchAccountTitle: "Switch accounts?",
+  authSwitchAccountBodyPrefix: "You're currently signed in as ",
+  authSwitchAccountBodySuffix: ". Opening this link may sign you into a different account.",
+  newPasswordTitle: "Set a new password",
+  newPasswordBody: "Choose a new password for your account.",
+  confirmPassword: "Confirm Password",
+  passwordMismatch: "Passwords don't match",
+  updatePassword: "Update Password",
+  passwordUpdatedTitle: "Password updated",
+  // เดิม "Continuing…" (auto-sign-in ต่อเข้าแอปเลย) — ตัดสินใจแล้วให้ sign out จาก recovery
+  // session แล้วบังคับล็อกอินใหม่ด้วยรหัสผ่านใหม่แทน (ดู new-password.tsx's handleUpdatePassword)
+  passwordUpdatedBody: "Log in with your new password to continue.",
+  authRecoveryLinkRequired: "Open the reset link from your email first.",
 
   // สแกน — สถานะระหว่างเรียก backend จริง (loading/error overlay ทับกล้อง)
   scanAnalyzing: "Analyzing...",
@@ -407,8 +452,13 @@ export const en = {
   portionSizeLabel: "Portion Size",
   portionSingular: "portion",
   portionsPlural: "portions",
-  portionSizeDisclaimer:
-    "1 portion = a 100g reference amount. Real serving sizes aren't available yet.",
+  // ป้ายกำกับฐานที่ติดไปกับตัวเลขจริงต่อเอนทรี (lib/nutritionBasis.ts's formatNutritionBasisLabel)
+  // แทนที่ portionSizeDisclaimer เดิม (retired — ดู thai-copy-glossary.md) ต่างจากตัวนั้นตรงที่บอก
+  // "ฐานที่ใช้จริง" ของแถวนี้โดยเฉพาะ ไม่ใช่คำเตือนกลางๆ ที่ใช้ร่วมกันทุกแถวเหมือนกันหมด
+  perPackageLabel: "per package",
+  per100gLabel: "per 100 g",
+  summaryMixedBasisNote: "Includes both per-package and per-100 g estimates.",
+  portionBasisExplainer: "Calculated per package when the size is known, otherwise per 100 g.",
   timeLabel: "Time",
   notesLabel: "Notes (optional)",
   mealLogNeedsBarcodeTitle: "Can't log this item yet",
@@ -433,6 +483,8 @@ export const en = {
   mealLogNoResultsLine: "No meals match your search.",
   mealLogClearSearchButton: "Clear search",
   mealLogLoginPrompt: "Log in to see your meal log",
+  sessionExpiredTitle: "You've been signed out",
+  sessionExpiredBody: "Log in again to continue.",
 
   // ปุ่มเปลี่ยนภาษา
   languageName: "English",
@@ -616,6 +668,8 @@ export const th: Record<TranslationKey, string> = {
   comingSoon: "เร็วๆ นี้",
   appVersionLabel: "เวอร์ชันแอป",
   logOut: "ออกจากระบบ",
+  logOutConfirmTitle: "ออกจากระบบ?",
+  logOutConfirmBody: "คุณจะต้องเข้าสู่ระบบใหม่เพื่อใช้งานบัญชีของคุณอีกครั้ง",
   deleteAccount: "ลบบัญชี",
   deleteAccountConfirmTitle: "ลบบัญชี?",
   deleteAccountConfirmBody: "การลบบัญชีจะลบข้อมูลทั้งหมดของคุณอย่างถาวรและไม่สามารถกู้คืนได้",
@@ -630,9 +684,18 @@ export const th: Record<TranslationKey, string> = {
   goalChangeHint: "เปลี่ยนได้ทุกเมื่อ ไม่ใช่ตัวเลือกที่ตายตัว",
   yourAllergens: "สารก่อภูมิแพ้ของคุณ",
   noAllergensSet: "ยังไม่มีรายการ",
+  allergensCouldNotVerify: "ตรวจสอบรายการที่กำลังเช็คอยู่ไม่สำเร็จ",
+  allergensPendingPrefix: "ที่กรอกล่าสุดในเครื่องนี้: ",
+  allergensPendingSuffix: " — ยังไม่ยืนยันว่าบันทึกสำเร็จ",
+  allergensRetrySync: "บันทึกตอนนี้",
   change: "เปลี่ยน",
   changePassword: "เปลี่ยนรหัสผ่าน",
   changeEmail: "เปลี่ยนอีเมล",
+  ageInvalidRange: "กรอกอายุระหว่าง 1 ถึง 120 ปี",
+  heightInvalidRange: "กรอกส่วนสูงระหว่าง 50 ถึง 250 ซม.",
+  weightInvalidRange: "กรอกน้ำหนักระหว่าง 20 ถึง 300 กก.",
+  profileSaveFailedLocalTitle: "บันทึกในเครื่องไม่สำเร็จ",
+  profileSaveFailedLocalBody: "ลองใหม่อีกครั้ง — ค่านี้ยังไม่ถูกบันทึก",
 
   paywallHeadline: "รู้ทุกอย่างที่อยู่ในอาหารของคุณ",
   currentPlanLabel: "แผนปัจจุบันของคุณ",
@@ -675,6 +738,27 @@ export const th: Record<TranslationKey, string> = {
   authNetworkError: "เชื่อมต่อไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
   authNotConfigured: "ยังไม่ได้ตั้งค่า Supabase — ตรวจสอบไฟล์ .env",
   confirmEmailBody: "เราได้ส่งลิงก์ยืนยันบัญชีไปที่ ",
+
+  authLinkNoTokenTitle: "ลิงก์นี้ดูไม่ถูกต้อง",
+  authLinkNoTokenBody: "หารหัสยืนยันในลิงก์นี้ไม่เจอ ลองเปิดลิงก์จากอีเมลอีกครั้ง",
+  authLinkExpiredTitle: "ลิงก์นี้ใช้ไม่ได้แล้ว",
+  authLinkExpiredBody: "ลิงก์อาจหมดอายุหรือถูกใช้ไปแล้ว ขอลิงก์ใหม่จากในแอปได้เลย",
+  authLinkNetworkTitle: "เชื่อมต่อไม่ได้",
+  authLinkNetworkBody: "ตรวจสอบอินเทอร์เน็ตแล้วลองเปิดลิงก์อีกครั้ง",
+  authLinkUnexpectedTitle: "เกิดข้อผิดพลาด",
+  authLinkUnexpectedBody: "ทำรายการนี้ไม่สำเร็จ ลองเปิดลิงก์อีกครั้ง หรือขอลิงก์ใหม่",
+  backToLogin: "กลับไปหน้าเข้าสู่ระบบ",
+  authSwitchAccountTitle: "สลับบัญชี?",
+  authSwitchAccountBodyPrefix: "ตอนนี้คุณเข้าสู่ระบบอยู่ในชื่อ ",
+  authSwitchAccountBodySuffix: " การเปิดลิงก์นี้อาจเปลี่ยนไปเป็นอีกบัญชีหนึ่ง",
+  newPasswordTitle: "ตั้งรหัสผ่านใหม่",
+  newPasswordBody: "เลือกรหัสผ่านใหม่สำหรับบัญชีของคุณ",
+  confirmPassword: "ยืนยันรหัสผ่าน",
+  passwordMismatch: "รหัสผ่านไม่ตรงกัน",
+  updatePassword: "เปลี่ยนรหัสผ่าน",
+  passwordUpdatedTitle: "เปลี่ยนรหัสผ่านสำเร็จ",
+  passwordUpdatedBody: "เข้าสู่ระบบด้วยรหัสผ่านใหม่เพื่อไปต่อ",
+  authRecoveryLinkRequired: "เปิดลิงก์รีเซ็ตรหัสผ่านจากอีเมลก่อน",
 
   scanAnalyzing: "กำลังวิเคราะห์...",
   scanErrorTitle: "เกิดข้อผิดพลาด",
@@ -741,9 +825,16 @@ export const th: Record<TranslationKey, string> = {
   mealTypeDinner: "เย็น",
   mealTypeSnack: "ของว่าง",
   portionSizeLabel: "ปริมาณ",
-  portionSingular: "หน่วยบริโภค",
-  portionsPlural: "หน่วยบริโภค",
-  portionSizeDisclaimer: "1 หน่วยบริโภค = ปริมาณอ้างอิง 100 กรัม ยังไม่มีข้อมูลขนาดหน่วยบริโภคจริง",
+  // เปลี่ยนจาก "หน่วยบริโภค" (retired — ดูด้านล่างของไฟล์นี้) เป็นคำกลางๆ แบบเดียวกับ "portion"
+  // ฝั่งอังกฤษ — "หน่วยบริโภค" อ้างว่าเป็นหน่วยบริโภคจริงตามฉลาก ทั้งที่ตัวเลขที่คำนวณได้อาจเป็นแค่
+  // ค่าอ้างอิง 100 กรัมก็ได้ (ไม่รู้ขนาดบรรจุภัณฑ์) ป้าย perPackageLabel/per100gLabel ด้านล่างเป็น
+  // ตัวบอกฐานจริงแทน คำนี้แค่นับจำนวนหน่วยเฉยๆ ไม่อ้างว่าหน่วยนั้นคือ "หนึ่งหน่วยบริโภค" จริง
+  portionSingular: "หน่วย",
+  portionsPlural: "หน่วย",
+  perPackageLabel: "ต่อบรรจุภัณฑ์",
+  per100gLabel: "ต่อ 100 ก.",
+  summaryMixedBasisNote: "รวมทั้งค่าประมาณต่อบรรจุภัณฑ์และต่อ 100 กรัม",
+  portionBasisExplainer: "คำนวณต่อบรรจุภัณฑ์เมื่อรู้ขนาดจริง หรือต่อ 100 กรัมเมื่อไม่รู้ขนาด",
   timeLabel: "เวลา",
   notesLabel: "บันทึกเพิ่มเติม (ไม่บังคับ)",
   mealLogNeedsBarcodeTitle: "ยังบันทึกรายการนี้ไม่ได้",
@@ -768,6 +859,8 @@ export const th: Record<TranslationKey, string> = {
   mealLogNoResultsLine: "ไม่พบมื้ออาหารที่ค้นหา",
   mealLogClearSearchButton: "ล้างการค้นหา",
   mealLogLoginPrompt: "เข้าสู่ระบบเพื่อดูบันทึกการกิน",
+  sessionExpiredTitle: "คุณถูกออกจากระบบแล้ว",
+  sessionExpiredBody: "เข้าสู่ระบบอีกครั้งเพื่อไปต่อ",
 
   languageName: "ไทย",
 };

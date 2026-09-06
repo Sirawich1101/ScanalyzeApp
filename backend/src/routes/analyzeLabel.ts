@@ -38,7 +38,7 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
   }
 
   try {
-    const model = geminiClient().getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = geminiClient().getGenerativeModel({ model: "gemini-3.6-flash" });
     const result = await model.generateContent([
       buildImagePrompt(),
       { inlineData: { data: file.buffer.toString("base64"), mimeType: file.mimetype } },

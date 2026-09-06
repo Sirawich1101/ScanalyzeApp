@@ -39,6 +39,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "rea
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiRequestError, getMealLog } from "@/lib/api";
+import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -52,6 +53,7 @@ import { TabBar } from "@/components/ui/TabBar";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { toNutriGrade } from "@/lib/nutriGrade";
+import { formatNutritionBasisLabel } from "@/lib/nutritionBasis";
 import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { radius, space } from "@/lib/theme/tokens";
@@ -159,18 +161,24 @@ export default function MealLog() {
           <ActivityIndicator color={colors.brandPrimary} />
         </View>
       ) : status === "error" ? (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl, gap: space.md }}>
-          <Icon name="exclamationmark.triangle" size={32} color={colors.warning} />
-          <Text style={[type("headline"), { color: colors.text1, textAlign: "center" }]}>
-            {errorInfo?.code === "unauthorized" ? t("mealLogLoginPrompt") : t("scanErrorTitle")}
-          </Text>
-          {errorInfo && errorInfo.code !== "unauthorized" ? (
-            <>
-              <Text style={[type("body"), { color: colors.text2, textAlign: "center" }]}>{errorInfo.message}</Text>
-              <Button title={t("retry")} variant="primary" onPress={load} />
-            </>
-          ) : null}
-        </View>
+        errorInfo?.code === "unauthorized" ? (
+          // เดิมโชว์แค่ headline เปล่า ไม่มีข้อความ ไม่มีปุ่มเลย — ผู้ใช้ติดอยู่ตรงนี้กดอะไรไม่ได้เลย
+          // จนกว่าจะบังเอิญนึกออกเองว่าต้องไปเปิดจอ Log In เอง ใช้ตัวกลางร่วมกับทุกจอที่รับ 401 ได้
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl }}>
+            <SessionExpiredNotice titleKey="mealLogLoginPrompt" />
+          </View>
+        ) : (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl, gap: space.md }}>
+            <Icon name="exclamationmark.triangle" size={32} color={colors.warning} />
+            <Text style={[type("headline"), { color: colors.text1, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
+            {errorInfo ? (
+              <>
+                <Text style={[type("body"), { color: colors.text2, textAlign: "center" }]}>{errorInfo.message}</Text>
+                <Button title={t("retry")} variant="primary" onPress={load} />
+              </>
+            ) : null}
+          </View>
+        )
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.lg }}>
           {/* ไม่มีเอนทรีเลย (บัญชีใหม่/ยังไม่ได้บันทึกอะไรวันนี้) แปลว่าทุก metric เป็น null หมด —
@@ -275,6 +283,14 @@ function DailySummaryCard({ data, excludedCount }: { data: MealLogResponse; excl
           {t(excludedCount === 1 ? "summaryExcludesItemSingular" : "summaryExcludesItemPlural")}
         </Text>
       ) : null}
+      {/* ยอดรวมด้านบนถูกต้องเสมอไม่ว่า basis จะผสมกันไหม (แต่ละเอนทรีคูณด้วยฐานของตัวเองก่อนรวมแล้ว
+          ที่ backend) แต่ต้องบอกตรงๆ ว่าวันนี้มีทั้งสองฐานปนกัน ไม่ใช่ปล่อยให้ดูเหมือนยอดเดียวกันหมด
+          (ดู docs/API_CONTRACT.md §8's summary.basis) */}
+      {data.summary.basis === "mixed" ? (
+        <Text style={[type("caption"), { color: colors.text3, marginTop: space.sm }]}>
+          {t("summaryMixedBasisNote")}
+        </Text>
+      ) : null}
     </Card>
   );
 }
@@ -299,6 +315,9 @@ function MealLogEntryRow({ entry }: { entry: MealLogEntry }) {
   const nutriGrade = toNutriGrade(entry.nutriScore);
   const timeLabel = new Date(entry.time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const portionUnit = entry.portions === 1 ? t("portionSingular") : t("portionsPlural");
+  // ต้องติดไปกับตัวเลขของ "แถวนี้โดยเฉพาะ" เสมอ — แถวเก่า (ก่อน migration 009) กับแถวใหม่ในวัน
+  // เดียวกันมีฐานคนละอย่างกันได้จริง (ดู lib/nutritionBasis.ts, docs/API_CONTRACT.md §8)
+  const basisLabel = formatNutritionBasisLabel(entry, t, language);
   const anyNutrition = hasAnyNutrition(entry);
   // fallbackName() (backend) ตกไปใช้ brand ตรงๆ เป็น product name ตอนไม่มี name_th/name_en —
   // เลือก alias ที่ตรงภาษาปัจจุบันก่อน (entry.brand ที่ backend ส่งมาเป็นค่าดิบ ไม่ตัดทิ้งเหลือ
@@ -336,7 +355,7 @@ function MealLogEntryRow({ entry }: { entry: MealLogEntry }) {
         }
       />
       <Text style={[type("footnote"), { color: colors.text2, marginTop: space.xs }]}>
-        {timeLabel} · {entry.portions} {portionUnit}
+        {timeLabel} · {entry.portions} {portionUnit} · {basisLabel}
       </Text>
       {anyNutrition ? (
         <Text style={[type("footnote"), { color: colors.text1 }]}>

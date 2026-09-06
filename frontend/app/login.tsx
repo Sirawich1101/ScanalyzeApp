@@ -93,7 +93,11 @@ export default function Login() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
       <View style={{ height: 52, flexDirection: "row", justifyContent: "flex-end", alignItems: "center", paddingHorizontal: 14 }}>
-        <CloseButton onPress={() => router.back()} />
+        {/* router.back() เฉยๆ เป็น no-op เงียบๆ ถ้าสแตกว่าง (เช่นมาจาก deep link ตรงเข้าจอนี้เลย ไม่มี
+            ประวัติให้ย้อน) — canGoBack() แยกสองเคสนี้ออกจากกัน มีประวัติก็ back ตามปกติ ไม่มีก็ replace
+            ไป Welcome ("/") ปลายทางเดียวกับที่ logout ใช้ (settings.tsx) ให้ "พาฉันออกจากที่นี่" แปลว่า
+            ที่เดียวกันทั้งแอปไม่ว่าจะกดจากจอไหน */}
+        <CloseButton onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
       </View>
 
       <ScrollView

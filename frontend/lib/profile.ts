@@ -11,7 +11,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 
-import { getMyProfile } from "./api";
+import { ApiRequestError, getMyProfile } from "./api";
 import type { CanonicalAllergen } from "./allergens";
 import { useLanguage } from "./i18n";
 import type { TranslationKey } from "./i18n/translations";
@@ -34,6 +34,11 @@ const STORAGE_KEY = "scanalyze.profile.v1";
 export interface CurrentUser {
   email: string | null;
   displayName: string | null;
+  /** false จนกว่า displayName จะ resolve จริงครั้งแรก (สำเร็จหรือพัง ก็ถือว่า resolve แล้ว) — แยกจาก
+   * "displayName เป็น null" (ซึ่งแปลว่า resolve แล้วแต่ไม่มีชื่อจริง) เพราะ useDisplayIdentity ด้านล่าง
+   * ต้องรู้ว่าตอนนี้ยัง "ไม่รู้" อยู่ไหม ไม่งั้น 3 จอที่ใช้ (Home/Settings/Profile) จะโชว์
+   * profileNameFallback วาบก่อนชื่อจริงโหลดเสร็จทุกครั้งที่เปิดแอปใหม่ */
+  nameLoaded: boolean;
 }
 
 // 3 จอ (07/15/16) เรียก useCurrentUser() แยกกัน — Home mount ใหม่ทุกครั้งที่กลับมาที่แท็บ ถ้าไม่
@@ -48,6 +53,7 @@ let cachedDisplayName: string | null | undefined;
 export function useCurrentUser(): CurrentUser {
   const [email, setEmail] = useState<string | null>(cachedEmail ?? null);
   const [displayName, setDisplayName] = useState<string | null>(cachedDisplayName ?? null);
+  const [nameLoaded, setNameLoaded] = useState(cachedDisplayName !== undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,11 +79,23 @@ export function useCurrentUser(): CurrentUser {
       getMyProfile()
         .then((profile) => {
           cachedDisplayName = profile?.displayName ?? null;
-          if (!cancelled) setDisplayName(cachedDisplayName);
+          if (!cancelled) {
+            setDisplayName(cachedDisplayName);
+            setNameLoaded(true);
+          }
         })
-        .catch(() => {
+        .catch((err) => {
+          // 401 จริง (session หมดอายุ) ต้องไม่ mark ว่า "resolve แล้ว" — ถ้า set nameLoaded(true)
+          // ตรงนี้ 3 จอที่ใช้ (Home/Settings/Profile) จะโชว์ profileNameFallback เป็นคำตอบที่ยืนยัน
+          // แล้วว่า "ไม่มีชื่อ" ทั้งที่ความจริงคือ "ยังไม่รู้เลยเพราะเช็คไม่ได้" — Skeleton ที่ค้างอยู่
+          // (ยัง false ต่อไป) ตรงกับความจริงมากกว่า ต่างจาก error อื่น (เน็ตหลุด/server พัง) ที่ยังคง
+          // พฤติกรรมเดิม เพราะไม่มีเหตุผลเชื่อว่าลองใหม่จะได้คำตอบต่างไป
+          if (err instanceof ApiRequestError && err.code === "unauthorized") return;
           cachedDisplayName = null;
-          if (!cancelled) setDisplayName(null);
+          if (!cancelled) {
+            setDisplayName(null);
+            setNameLoaded(true);
+          }
         });
     }
 
@@ -86,7 +104,7 @@ export function useCurrentUser(): CurrentUser {
     };
   }, []);
 
-  return { email, displayName };
+  return { email, displayName, nameLoaded };
 }
 
 /**
@@ -102,12 +120,16 @@ export function clearCurrentUserCache(): void {
 }
 
 /** ชื่อที่จะโชว์จริง + อักษรย่อสำหรับวงกลม avatar — ห่อ useCurrentUser ไว้เพราะ 3 จอ (07/15/16)
- * ต้องได้ผลลัพธ์เดียวกันเป๊ะ ไม่ใช่คำนวณ fallback เองแยกกันจนหน้าตาไม่ตรงกัน */
-export function useDisplayIdentity(): { name: string; initial: string; email: string | null } {
+ * ต้องได้ผลลัพธ์เดียวกันเป๊ะ ไม่ใช่คำนวณ fallback เองแยกกันจนหน้าตาไม่ตรงกัน
+ *
+ * ส่ง nameLoaded ต่อออกไปตรงๆ — ผู้เรียกต้องโชว์ Skeleton แทน name/initial ตอนที่ยัง false ไม่ใช่
+ * โชว์ profileNameFallback ("Scanalyze User") ไปก่อนแล้วค่อยสลับเป็นชื่อจริงทีหลัง (เคยเกิดจริงทุก
+ * cold start ของ 3 จอนี้ก่อน fix — เป็นเคสเดียวกับ "no goal set" ที่โชว์ก่อน loading เสร็จ) */
+export function useDisplayIdentity(): { name: string; initial: string; email: string | null; nameLoaded: boolean } {
   const { t } = useLanguage();
-  const { displayName, email } = useCurrentUser();
+  const { displayName, email, nameLoaded } = useCurrentUser();
   const name = displayName || t("profileNameFallback");
-  return { name, initial: name[0]?.toUpperCase() ?? "?", email };
+  return { name, initial: name[0]?.toUpperCase() ?? "?", email, nameLoaded };
 }
 
 export interface UserProfile {
@@ -137,9 +159,44 @@ export interface UserProfile {
   preferences?: string[];
 }
 
+/**
+ * คีย์เดียวเดิม (ไม่มี user id ปน) ทำให้สลับบัญชีบนเครื่องเดียวกันเห็นคำตอบของบัญชีก่อนหน้าทันที
+ * (พบจริงจากการทดสอบ log out/sign-in — Profile โชว์อายุ/ส่วนสูง/น้ำหนัก/เป้าหมายของบัญชีเก่า) แก้ด้วย
+ * การผูกคีย์เข้ากับ user id แทนที่จะ "เคลียร์ตอน sign-in" — ลองแบบหลังแล้วพบปัญหาใหม่: ผู้ใช้เดิม
+ * ที่ล็อกอินกลับเข้าบัญชีตัวเองบนเครื่องเดิม (ไม่ได้สลับบัญชี) จะเห็นข้อมูลของตัวเองหายไปทุกครั้งที่
+ * ล็อกอินใหม่ เพราะ profile.tsx อ่านค่า 4 เมตริก+เป้าหมายจาก loadProfile() (ในเครื่อง) ล้วนๆ ไม่มีการ
+ * ดึงจาก GET /api/me มา rehydrate เลย (ต่างจาก allergens ที่ merge ทั้งสองแหล่ง) — namespace ตาม
+ * user id แก้ทั้งสองปัญหาพร้อมกัน: บัญชีอื่นไม่เห็นข้อมูลกัน แต่บัญชีเดิมเห็นข้อมูลตัวเองต่อเนื่อง
+ * เรียกจากที่เดิมทุกจุด (health-goal.tsx, about-you.tsx, health-concerns.tsx, profile.tsx) โดยไม่ต้อง
+ * แก้ signature ที่ไหนเลย เพราะ resolve user id ไว้ข้างในฟังก์ชันเหล่านี้เอง
+ */
+async function currentProfileStorageKey(): Promise<string> {
+  if (!isSupabaseConfigured()) return `${STORAGE_KEY}.anon`;
+  try {
+    const { data } = await getSupabase().auth.getSession();
+    const userId = data.session?.user.id;
+    return userId ? `${STORAGE_KEY}.${userId}` : `${STORAGE_KEY}.anon`;
+  } catch {
+    return `${STORAGE_KEY}.anon`;
+  }
+}
+
 export async function loadProfile(): Promise<UserProfile> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const key = await currentProfileStorageKey();
+    let raw = await AsyncStorage.getItem(key);
+    if (raw === null) {
+      // เครื่องที่เคยตอบ onboarding ไว้ "ก่อน" รอบนี้ (คีย์ยังไม่มี user id ต่อท้าย) — ย้ายข้อมูลเก่า
+      // มาไว้ใต้คีย์ใหม่ครั้งเดียว ไม่งั้นผู้ใช้เดิมจะเห็นคำตอบตัวเองหายไปทันทีที่อัปเดตแอป (อ่านว่าเป็น
+      // บั๊กใหม่ ทั้งที่จริงคือข้อมูลเก่าถูกทิ้งไว้ใต้คีย์เก่าเฉยๆ) ปลอดภัยแม้เรียกซ้ำพร้อมกันจากหลายจอ
+      // (mount พร้อมกันตอนเปิดแอป) เพราะ copy ไปคีย์ปลายทางเดียวกันซ้ำไม่มีผลเสีย
+      const legacyRaw = await AsyncStorage.getItem(STORAGE_KEY);
+      if (legacyRaw !== null) {
+        await AsyncStorage.setItem(key, legacyRaw);
+        await AsyncStorage.removeItem(STORAGE_KEY);
+        raw = legacyRaw;
+      }
+    }
     return raw ? (JSON.parse(raw) as UserProfile) : {};
   } catch {
     // อ่านไม่ได้/ข้อมูลเสีย — เริ่มใหม่ดีกว่าทำแอปพัง
@@ -150,11 +207,19 @@ export async function loadProfile(): Promise<UserProfile> {
 /** บันทึกทับเฉพาะฟิลด์ที่ส่งมา ฟิลด์อื่นคงเดิม */
 export async function saveProfile(patch: UserProfile): Promise<void> {
   const current = await loadProfile();
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, ...patch }));
+  const key = await currentProfileStorageKey();
+  await AsyncStorage.setItem(key, JSON.stringify({ ...current, ...patch }));
 }
 
+/**
+ * เรียกตอน sign out เพื่อสุขอนามัย (ไม่ใช่เพื่อกันบัญชีอื่นเห็นข้อมูล — namespacing ด้านบนกันเรื่องนั้น
+ * อยู่แล้ว) — ต้องเรียก "ก่อน" auth.signOut() เสมอ ไม่ใช่หลัง เพราะ currentProfileStorageKey() ต้อง
+ * อ่าน session ปัจจุบันมาสร้างคีย์ที่จะลบ ถ้าเรียกหลัง signOut() แล้ว session จะหายไปก่อน กลายเป็นลบ
+ * คีย์ "anon" ที่ไม่ตรงกับของจริงเลย
+ */
 export async function clearProfile(): Promise<void> {
-  await AsyncStorage.removeItem(STORAGE_KEY);
+  const key = await currentProfileStorageKey();
+  await AsyncStorage.removeItem(key);
 }
 
 /**
@@ -166,12 +231,19 @@ export async function clearProfile(): Promise<void> {
  * ข้อมูลอยู่ใน AsyncStorage อยู่แล้วเสมอไม่ว่า sync จะสำเร็จไหม (ผู้เรียก saveProfile() ไว้ก่อน
  * เรียกตัวนี้เสมอ) ข้อความเตือนจึงบอกได้ตรงๆ ว่า "ปลอดภัยอยู่ในเครื่องนี้" โดยไม่โกหก
  */
-export async function syncOrWarn(t: (key: TranslationKey) => string, sync: () => Promise<void>): Promise<void> {
+/**
+ * คืน boolean บอกว่าสุดท้ายแล้ว sync สำเร็จจริงไหม (true แม้จะสำเร็จตอน retry ไม่ใช่ครั้งแรกก็ตาม,
+ * false ถ้าเลือก "ไปต่อเลย" หรือปิด alert ทิ้ง) — เพิ่มมาเพื่อให้ผู้เรียกที่ต้องรู้ผลจริง (เช่น
+ * profile.tsx's allergen "pending sync" banner) แยกความสำเร็จจากความล้มเหลวได้ ผู้เรียกเดิมที่ไม่
+ * สนใจผลลัพธ์ยังเรียก `await syncOrWarn(...)` เฉยๆ ได้เหมือนเดิมโดยไม่ต้องแก้อะไร
+ */
+export async function syncOrWarn(t: (key: TranslationKey) => string, sync: () => Promise<void>): Promise<boolean> {
   try {
     await sync();
+    return true;
   } catch (err) {
     console.warn("[onboarding] ซิงก์ขึ้น backend ไม่สำเร็จ", err);
-    await new Promise<void>((resolve) => {
+    return await new Promise<boolean>((resolve) => {
       // onDismiss กัน promise ค้าง (ปุ่ม Continue โชว์ shimmer ค้างตลอดไปแล้วไปต่อไม่ได้เลย) กรณี
       // alert ถูกปิดโดยไม่ได้กดปุ่มไหนเลย เช่น VoiceOver escape gesture บน iOS — Promise เองรับ
       // resolve() ซ้ำได้อยู่แล้วโดยไม่มีผลข้างเคียง (ครั้งแรกชนะเสมอ) จึงไม่ต้องกัน race เอง
@@ -180,9 +252,9 @@ export async function syncOrWarn(t: (key: TranslationKey) => string, sync: () =>
         t("onboardingSyncFailedBody"),
         [
           { text: t("retry"), onPress: () => resolve(syncOrWarn(t, sync)) },
-          { text: t("continueAnyway"), style: "cancel", onPress: () => resolve() },
+          { text: t("continueAnyway"), style: "cancel", onPress: () => resolve(false) },
         ],
-        { onDismiss: () => resolve() }
+        { onDismiss: () => resolve(false) }
       );
     });
   }
@@ -231,4 +303,19 @@ export function resolveOnboardingDestination(profile: ProfileResponse | null): O
 
   if (!profile.goal) return "/health-goal";
   return "/about-you";
+}
+
+/**
+ * ห่อ getMyProfile()+resolveOnboardingDestination() พร้อม fallback แบบเดียวกับที่ _layout.tsx
+ * ใช้ตอน cold-start เดิม — ดึงมาเป็นฟังก์ชันกลางเพราะตอนนี้มี 3 จุดที่ต้องได้พฤติกรรมเดียวกันเป๊ะ
+ * (confirm-email.tsx, reset-password.tsx ตอนผู้ใช้เลือกไม่สลับบัญชี, new-password.tsx หลังตั้ง
+ * รหัสผ่านใหม่สำเร็จ) ไม่ใช่ก็อปโค้ด try/catch เดิมซ้ำอีก 3 รอบ
+ */
+export async function resolveCurrentDestination(): Promise<OnboardingDestination> {
+  try {
+    return resolveOnboardingDestination(await getMyProfile());
+  } catch (err) {
+    console.warn("[profile] เช็คสถานะ onboarding ไม่สำเร็จ ไปหน้า Home ตามปกติ", err);
+    return "/home";
+  }
 }

@@ -40,7 +40,7 @@ import { ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { ScoreBadge } from "@/components/ui/ScoreBadge";
 import { Segmented } from "@/components/ui/Segmented";
-import { getMyProfile } from "@/lib/api";
+import { ApiRequestError, getMyProfile } from "@/lib/api";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
@@ -100,7 +100,14 @@ export default function ProductAnalysis() {
   // เน็ตหลุด) ที่ต้องอ่านออกว่าไม่ปกติ (ดู PROMPT K.6 ข้อ 4 — ก่อนหน้านี้ทั้งคู่ถูกยุบเป็น "unavailable"
   // เดียวกันหมด ทำให้ GET /api/me พัง 500 จริงในรอบก่อนหน้า (migration 008 ยังไม่ apply) แสดงผลออกมา
   // "เหมือนปกติ" ทุกประการ ซ่อนปัญหาจริงไว้ทั้งรอบทดสอบ)
-  const [profileState, setProfileState] = useState<"loading" | "unavailable" | "error" | ProfileResponse>("loading");
+  // "unauthorized" แยกจาก "error" ธรรมดา — เดิมทั้งคู่ยุบเป็น "error" เดียวกัน ทำให้ session หมดอายุ
+  // จริง (401) โชว์ปุ่ม "ลองใหม่" ที่กดยังไงก็ 401 ซ้ำเดิมวนไปเรื่อยๆ เหมือนบั๊กเดียวกับที่แก้ไปแล้วใน
+  // home.tsx/meal-log.tsx/ฯลฯ (ดู SessionExpiredNotice) — การ์ดนี้เป็นแค่ส่วนเสริม (ดูคอมเมนต์ที่
+  // GoalMatchCard ด้านล่าง) จึงไม่ใช้ SessionExpiredNotice เต็มรูปแบบ แค่สลับปุ่ม "ลองใหม่" เป็นลิงก์
+  // ไปหน้า Log In แทน ยังคงขนาด/โทนเดิมของการ์ด
+  const [profileState, setProfileState] = useState<"loading" | "unavailable" | "error" | "unauthorized" | ProfileResponse>(
+    "loading"
+  );
 
   const result = useMemo<AnalysisResult | null>(() => {
     if (!rawResult) return null;
@@ -124,8 +131,9 @@ export default function ProductAnalysis() {
       .then((profile) => {
         if (mountedRef.current) setProfileState(profile ?? "unavailable");
       })
-      .catch(() => {
-        if (mountedRef.current) setProfileState("error");
+      .catch((err) => {
+        if (!mountedRef.current) return;
+        setProfileState(err instanceof ApiRequestError && err.code === "unauthorized" ? "unauthorized" : "error");
       });
   }, []);
 
@@ -487,7 +495,7 @@ function GoalMatchCard({
   onRetry,
 }: {
   novaGroup: NovaGroup;
-  profileState: "loading" | "unavailable" | "error" | ProfileResponse;
+  profileState: "loading" | "unavailable" | "error" | "unauthorized" | ProfileResponse;
   onRetry: () => void;
 }) {
   const { t } = useLanguage();
@@ -504,6 +512,28 @@ function GoalMatchCard({
   // 008 ยังไม่ apply) ดูเหมือนบัญชีที่แค่ยังไม่เคยตั้งเป้าหมาย — ซ่อนปัญหาจริงไว้ทั้งรอบทดสอบอุปกรณ์
   // (ดู PROMPT K.6 ข้อ 4) ยังตั้งใจให้ไม่ดูตื่นตระหนกเกินไป (การ์ดนี้เป็นแค่ส่วนเสริม) แค่ข้อความ+ปุ่ม
   // ลองใหม่เล็กๆ พอให้สังเกตออกว่าไม่ปกติ ไม่ใช่การ์ด error เต็มรูปแบบ
+  // "unauthorized" (401 จริง — session หมดอายุ) ต้องอ่านต่างจาก "error" ทั่วไปด้วย: ปุ่ม "ลองใหม่"
+  // เดิมเรียก onRetry() ซึ่งก็คือ getMyProfile() ซ้ำด้วย token เดิมที่หมดอายุแล้ว — 401 ซ้ำเดิมทุกครั้ง
+  // ไม่มีทางสำเร็จ ต้องพาไปหน้า Log In จริงๆ แทน ไม่ใช่ปุ่ม retry ที่ตายตั้งแต่ต้น (เหมือนบั๊กเดียวกับที่
+  // home.tsx/meal-log.tsx เพิ่งแก้) — ยังคงขนาด/โทนการ์ดเดิม (ส่วนเสริม ไม่ใช่ error เต็มจอ) ตามคอมเมนต์
+  // ด้านบน แค่สลับข้อความ+ปลายทางของลิงก์
+  if (profileState === "unauthorized") {
+    return (
+      <Card>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <ListRowIconTile icon="target" hue={colors.text3} />
+          <View style={{ flex: 1 }}>
+            <Text style={[type("footnote", "600"), { color: colors.text2 }]}>{t("goalMatchLabel")}</Text>
+            <Text style={[type("body"), { color: colors.text2 }]}>{t("sessionExpiredTitle")}</Text>
+          </View>
+          <Pressable onPress={() => router.push("/login")} hitSlop={8}>
+            <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("logIn")}</Text>
+          </Pressable>
+        </View>
+      </Card>
+    );
+  }
+
   if (profileState === "error") {
     return (
       <Card>

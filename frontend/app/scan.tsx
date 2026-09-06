@@ -24,7 +24,7 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
@@ -187,11 +187,11 @@ export default function Scan() {
   }
 
   async function handleCapture() {
-    // shutter ในโหมด barcode ไม่ทำอะไร — barcode ใช้ auto-detect (onBarcodeScanned) ล้วนๆ
-    // ตาม HANDOFF ไม่มี state ไหนของโหมดนี้ที่กดชัตเตอร์แล้วทำงาน
+    // ScannerChrome เองปิดปุ่มชัตเตอร์ (disabled + ไม่ยิง onPress) ตอนโหมด barcode อยู่แล้ว —
+    // ฟังก์ชันนี้จึงไม่ต้องเช็ค mode ซ้ำอีกชั้น เหลือแค่ guard คำขอซ้อนที่ยังจำเป็นจริง
     // guard ด้วย inFlightRef ไม่ใช่ status === "loading" — สองแตะเร็วๆ ในติ๊กเดียวกันอ่าน status
     // ที่ยังไม่ re-render ได้ทั้งคู่ ต้องใช้ ref ที่ set แบบ synchronous กันคำขอซ้อน
-    if (mode === "barcode" || inFlightRef.current) return;
+    if (inFlightRef.current) return;
     inFlightRef.current = true;
 
     setStatus("loading");
@@ -268,7 +268,12 @@ export default function Scan() {
         onCapture={handleCapture}
         onClose={() => router.back()}
         onFlipCamera={() => setFacing((f) => (f === "back" ? "front" : "back"))}
-        onPickPhoto={() => console.log("[scan] pick photo pressed")}
+        // expo-image-picker ไม่ใช่ dependency ของโปรเจกต์นี้ (เช็คแล้ว: ไม่มีใน package.json/
+        // node_modules — มีแค่ expo-camera) เป็น native module จริง ต่อเข้าตอนนี้เลยไม่ได้ ต้องเพิ่ม
+        // dependency + native rebuild ก่อน (ไม่ใช่แค่ Metro reload) เดิมปุ่มนี้เป็น console.log
+        // เฉยๆ แต่ยัง render press feedback เต็มรูปแบบเหมือนกดแล้วทำงานจริง — เปลี่ยนเป็นข้อความ
+        // ตรงไปตรงมาแทนไปก่อน
+        onPickPhoto={() => Alert.alert(t("notAvailableYet"))}
         status={status === "error" ? "error" : status === "loading" ? "scanning" : "idle"}
       />
 

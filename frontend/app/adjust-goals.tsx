@@ -28,6 +28,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
+import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useLanguage } from "@/lib/i18n";
@@ -42,7 +43,7 @@ export default function AdjustGoals() {
   const type = useType();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { status, result, mealLog, reload } = useDailyTargets();
+  const { status, errorInfo, result, mealLog, reload } = useDailyTargets();
 
   function dismiss() {
     router.back();
@@ -92,12 +93,16 @@ export default function AdjustGoals() {
             <ProgressBar label={t("fiber")} value={0} target={1} unit="g" loading />
           </View>
         ) : status === "error" ? (
-          <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
-            <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
-            <Pressable onPress={reload}>
-              <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
-            </Pressable>
-          </View>
+          errorInfo?.code === "unauthorized" ? (
+            <SessionExpiredNotice />
+          ) : (
+            <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
+              <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
+              <Pressable onPress={reload}>
+                <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
+              </Pressable>
+            </View>
+          )
         ) : result?.status === "ok" ? (
           <View style={{ gap: 18 }}>
             <ProgressBar label={t("calories")} value={mealLog?.summary.cal ?? null} target={result.targets.calories} unit="kcal" />

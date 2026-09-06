@@ -23,6 +23,7 @@ import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
+import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Icon } from "@/components/ui/Icon";
@@ -30,8 +31,9 @@ import { ListRow, ListRowDotPill } from "@/components/ui/ListRow";
 import { Logo } from "@/components/ui/Logo";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { ScanAction } from "@/components/ui/ScanAction";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { TabBar } from "@/components/ui/TabBar";
-import { getScanHistory } from "@/lib/api";
+import { ApiRequestError, getScanHistory } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
 import { useDisplayIdentity } from "@/lib/profile";
@@ -54,20 +56,34 @@ export default function Home() {
   const type = useType();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(0);
-  const { initial } = useDisplayIdentity();
-  const { status: targetsStatus, result: targetsResult, mealLog, reload: reloadTargets } = useDailyTargets();
+  const { initial, nameLoaded } = useDisplayIdentity();
+  const {
+    status: targetsStatus,
+    errorInfo: targetsErrorInfo,
+    result: targetsResult,
+    mealLog,
+    reload: reloadTargets,
+  } = useDailyTargets();
 
   const [scanHistoryStatus, setScanHistoryStatus] = useState<"loading" | "error" | "ready">("loading");
+  // เดิม .catch() ทิ้ง error ไปเลย เหลือแค่ "error" เฉยๆ แยกไม่ออกว่า 401 (session หมดอายุ, มีทางแก้จริง
+  // คือไปล็อกอินใหม่) กับ error อื่น (เน็ตหลุด/server พัง, มีแต่ retry ให้กด) — ต้องรู้ code ถึงจะเลือก
+  // ข้อความ/ปุ่มที่ตรงกับสาเหตุจริงได้ (ดู SessionExpiredNotice)
+  const [scanHistoryErrorCode, setScanHistoryErrorCode] = useState<string | null>(null);
   const [scans, setScans] = useState<ScanHistoryEntry[]>([]);
 
   const loadScanHistory = useCallback(() => {
     setScanHistoryStatus("loading");
+    setScanHistoryErrorCode(null);
     getScanHistory()
       .then((res) => {
         setScans(res.scans);
         setScanHistoryStatus("ready");
       })
-      .catch(() => setScanHistoryStatus("error"));
+      .catch((err) => {
+        setScanHistoryErrorCode(err instanceof ApiRequestError ? err.code : null);
+        setScanHistoryStatus("error");
+      });
   }, []);
 
   // เดียวกับ useDailyTargets — โหลดใหม่ทุกครั้งที่กลับมาที่แท็บนี้ ไม่ใช่แค่ครั้งแรกที่ mount เพราะ
@@ -147,7 +163,14 @@ export default function Home() {
               justifyContent: "center",
             }}
           >
-            <Text style={[type("headline"), { color: colors.onBrand }]}>{initial}</Text>
+            {/* nameLoaded gate — เดิมโชว์อักษรย่อของ profileNameFallback ("S" จาก "Scanalyze
+                User") วาบก่อนชื่อจริงโหลดเสร็จทุก cold start เหมือนบั๊กตระกูลเดียวกับ "no goal
+                set" ที่โผล่ก่อน loading จบ */}
+            {nameLoaded ? (
+              <Text style={[type("headline"), { color: colors.onBrand }]}>{initial}</Text>
+            ) : (
+              <Skeleton width={16} height={16} radius={8} />
+            )}
           </Pressable>
         </View>
       </View>
@@ -176,12 +199,16 @@ export default function Home() {
               <ProgressBar label={t("fiber")} value={0} target={1} unit="g" loading />
             </View>
           ) : targetsStatus === "error" ? (
-            <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
-              <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
-              <Pressable onPress={reloadTargets}>
-                <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
-              </Pressable>
-            </View>
+            targetsErrorInfo?.code === "unauthorized" ? (
+              <SessionExpiredNotice />
+            ) : (
+              <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
+                <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>{t("scanErrorTitle")}</Text>
+                <Pressable onPress={reloadTargets}>
+                  <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
+                </Pressable>
+              </View>
+            )
           ) : targetsResult?.status === "ok" ? (
             <View style={{ gap: 26 }}>
               <ProgressBar label={t("calories")} value={mealLog?.summary.cal ?? null} target={targetsResult.targets.calories} unit="kcal" />
@@ -204,14 +231,22 @@ export default function Home() {
               <RecentScanRow loading />
             </View>
           ) : scanHistoryStatus === "error" ? (
-            <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
+            scanHistoryErrorCode === "unauthorized" ? (
+              // เดิม (targetsStatus 401 พร้อมกัน) การ์ด Daily Targets ด้านบนบอกไปแล้วว่าต้องล็อกอิน
+              // ใหม่ — ที่นี่ยังโชว์ซ้ำด้วยข้อความสั้นๆ แทนแถบเต็ม ไม่ให้จอดูรกด้วยปุ่ม Log In สองจุด
               <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>
-                {t("recentScansErrorLine")}
+                {t("sessionExpiredTitle")}
               </Text>
-              <Pressable onPress={loadScanHistory}>
-                <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
-              </Pressable>
-            </View>
+            ) : (
+              <View style={{ alignItems: "center", gap: space.sm, padding: space.lg }}>
+                <Text style={[type("subhead"), { color: colors.text2, textAlign: "center" }]}>
+                  {t("recentScansErrorLine")}
+                </Text>
+                <Pressable onPress={loadScanHistory}>
+                  <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("retry")}</Text>
+                </Pressable>
+              </View>
+            )
           ) : scans.length > 0 ? (
             <View style={{ gap: space.md }}>
               {scans.map((scan) => (

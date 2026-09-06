@@ -49,7 +49,12 @@ export default function ForgotPassword() {
     setError(null);
     setLoading(true);
     try {
-      const { error: resetError } = await getSupabase().auth.resetPasswordForEmail(email);
+      const { error: resetError } = await getSupabase().auth.resetPasswordForEmail(email, {
+        // ไม่ตั้งไว้แต่ก่อน (PROMPT J.3) — ตกไปที่ Site URL เริ่มต้นของโปรเจกต์ (เว็บ localhost)
+        // ต้องอยู่ใน Redirect URLs allowlist ของ Supabase Dashboard ด้วย ไม่งั้นตกไปที่ Site URL
+        // เงียบๆ เหมือนเดิม (ดู scanalyze://** ใน docs ที่ทีมต้องเพิ่มเอง)
+        redirectTo: "scanalyze://reset-password",
+      });
       if (resetError) {
         setError(authErrorMessage(t, resetError));
         return;

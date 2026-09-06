@@ -61,6 +61,13 @@ export interface MealLogEntryResponse {
    * (เหมือน cal/protein/carbs/fat ด้านบน) ใยอาหารที่กินไปวันนี้ต้องเป็นค่าจริงถึงจะโชว์ Fiber
    * ProgressBar บน Home ได้ — ก่อนหน้านี้ไม่มีใครอ่านคีย์นี้เลยทั้งที่ข้อมูลมีอยู่แล้วจริง */
   fiber: number | null;
+  /** เพิ่มพร้อมการแก้ "โปรตีน 33 บนขวดแต่ Meal Log บอก 9.7" — frontend ต้องรู้ฐานของ "แถวนี้
+   * โดยเฉพาะ" เพื่อขึ้นป้ายที่ตรงกับตัวเลขจริง ("ต่อบรรจุภัณฑ์ (340 มล.)" หรือ "ต่อ 100 ก.") ไม่ใช่
+   * เดาจากฐาน default เดียวกันทุกแถว เพราะแถวเก่า (ก่อน migration 009) กับแถวใหม่ในวันเดียวกัน
+   * อาจมีฐานคนละอย่างกันจริงๆ */
+  nutritionBasis: "per_100g" | "package";
+  basisQuantity: number | null;
+  basisQuantityUnit: string | null;
 }
 
 export interface MealLogResponse {
@@ -81,6 +88,14 @@ export interface MealLogResponse {
     fiber: number | null;
     /** เช่นเดียวกับข้างบน — null เมื่อไม่มีเอนทรีเลยในวันนั้น (0/0 หา % ไม่ได้จริง ไม่ใช่ 0%) */
     upfPercent: number | null;
+    /**
+     * ผลรวมด้านบนถูกต้องเสมอไม่ว่าฐานจะผสมกันไหม (แต่ละเอนทรีคูณด้วยฐานของตัวเองก่อนรวมอยู่แล้ว —
+     * ดู entryMultiplier) แต่ตัวข้อความ disclaimer ใต้ยอดรวม (frontend) ต้องรู้ว่าจะพูดอะไร:
+     * "per_100g"/"package" = ทุกเอนทรีวันนั้นใช้ฐานเดียวกัน พูดฐานนั้นตรงๆ ได้, "mixed" = มีทั้งสอง
+     * แบบปนกัน (เช่นแถวเก่าก่อน migration 009 อยู่วันเดียวกับแถวใหม่) ต้องบอกว่าผสมกัน ไม่ใช่เลือก
+     * พูดฐานใดฐานหนึ่งเฉยๆ ซึ่งจะเป็นการโกหกอีกครึ่งของยอดรวม — null เมื่อไม่มีเอนทรีเลยในวันนั้น
+     */
+    basis: "per_100g" | "package" | "mixed" | null;
   };
 }
 
@@ -112,6 +127,13 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
     const product = row.products;
     const nutriments = product?.nutriments;
     const portions = Number(row.portions) || 0;
+    // ตัวคูณจากฐานที่ "เก็บไว้ที่แถวเอง" (migration 009) ไม่ใช่คำนวณจาก products.product_quantity
+    // สดๆ ตรงนี้ — แถวนี้บันทึกไว้แล้วว่าตอนนั้นรู้ขนาดบรรจุภัณฑ์ไหม เปลี่ยนไม่ได้ย้อนหลังแม้ products
+    // จะถูก sync ทับด้วยขนาดใหม่ทีหลัง (ดูเหตุผลยาวในไฟล์ migration) — per_100g ตัวคูณเป็น 1 เสมอ
+    // (พฤติกรรมเดิมก่อนรอบนี้), package คือ basis_quantity/100 (เช่น 340/100 = 3.4)
+    const basisMultiplier =
+      row.nutrition_basis === "package" && row.basis_quantity ? row.basis_quantity / 100 : 1;
+    const entryMultiplier = portions * basisMultiplier;
     // brand ที่ส่งกลับไปเป็นค่าดิบ (อาจมีหลายชื่อคั่นด้วยจุลภาค) ไม่ตัดเหลือชื่อเดียวที่นี่ —
     // frontend เลือกชื่อที่ตรงภาษาปัจจุบันเอง ณ เวลา render (lib/productDisplay.ts's
     // pickBrandAlias) ถ้าตัดทิ้งไปก่อนตรงนี้ สลับภาษาที่จอจะไม่มีอีกชื่อให้เลือกใหม่เลย ต้อง
@@ -127,23 +149,23 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
     const per100Fiber = nutrimentPer100g(nutriments, "fiber_100g");
 
     if (per100Cal !== null) {
-      totalCal += per100Cal * portions;
+      totalCal += per100Cal * entryMultiplier;
       calCount += 1;
     }
     if (per100Protein !== null) {
-      totalProtein += per100Protein * portions;
+      totalProtein += per100Protein * entryMultiplier;
       proteinCount += 1;
     }
     if (per100Carbs !== null) {
-      totalCarbs += per100Carbs * portions;
+      totalCarbs += per100Carbs * entryMultiplier;
       carbsCount += 1;
     }
     if (per100Fat !== null) {
-      totalFat += per100Fat * portions;
+      totalFat += per100Fat * entryMultiplier;
       fatCount += 1;
     }
     if (per100Fiber !== null) {
-      totalFiber += per100Fiber * portions;
+      totalFiber += per100Fiber * entryMultiplier;
       fiberCount += 1;
     }
 
@@ -166,17 +188,26 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
       mealType: row.meal_type,
       nova: novaGroup,
       nutriScore: product?.nutriscore_grade ?? null,
-      cal: per100Cal !== null ? per100Cal * portions : null,
-      protein: per100Protein !== null ? per100Protein * portions : null,
-      carbs: per100Carbs !== null ? per100Carbs * portions : null,
-      fat: per100Fat !== null ? per100Fat * portions : null,
-      fiber: per100Fiber !== null ? per100Fiber * portions : null,
+      cal: per100Cal !== null ? per100Cal * entryMultiplier : null,
+      protein: per100Protein !== null ? per100Protein * entryMultiplier : null,
+      carbs: per100Carbs !== null ? per100Carbs * entryMultiplier : null,
+      fat: per100Fat !== null ? per100Fat * entryMultiplier : null,
+      fiber: per100Fiber !== null ? per100Fiber * entryMultiplier : null,
+      nutritionBasis: row.nutrition_basis,
+      basisQuantity: row.basis_quantity,
+      basisQuantityUnit: row.basis_quantity_unit,
     };
   });
 
   // เปอร์เซ็นต์ของเอนทรีที่เป็น NOVA 4 (อาหารแปรรูปขั้นสูง) — ไม่มีเอนทรีเลย หา % ไม่ได้จริง (0/0)
   // ต่างจาก "มีเอนทรีแล้วไม่มีสักอันเป็น NOVA 4" ซึ่งเป็น 0% ที่วัดได้จริง
   const upfPercent = entries.length > 0 ? Math.round((novaFourCount / entries.length) * 100) : null;
+
+  // นับจากฐาน "ทุกเอนทรีของวันนั้น" ไม่ใช่แค่เอนทรีที่มี nutriments จริง — ฐานเป็นคุณสมบัติของ
+  // การบันทึก ไม่ใช่ของตัวเลขที่คำนวณได้ ต่อให้เอนทรีไม่มี nutriments เลยก็ยังมีฐานที่บันทึกไว้จริง
+  const distinctBases = new Set(rows.map((row) => row.nutrition_basis));
+  const basis: "per_100g" | "package" | "mixed" | null =
+    distinctBases.size === 0 ? null : distinctBases.size > 1 ? "mixed" : [...distinctBases][0];
 
   return {
     date,
@@ -188,6 +219,7 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
       fat: fatCount > 0 ? Math.round(totalFat * 10) / 10 : null,
       fiber: fiberCount > 0 ? Math.round(totalFiber * 10) / 10 : null,
       upfPercent,
+      basis,
     },
   };
 }
