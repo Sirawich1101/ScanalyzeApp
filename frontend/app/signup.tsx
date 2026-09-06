@@ -16,9 +16,8 @@
  * user but no session (confirmation ON) shows an explicit "check your email" state
  * instead — there's no session yet to attach onboarding to, so it must not proceed.
  *
- * The 2 provider buttons are NOT wired to real OAuth (native redirect-URI/credential
- * config is out of scope here) — per the "no dead buttons, no silent mocks" rule, they
- * show an explicit "not available yet" alert instead of pretending to sign the user up.
+ * Google uses native Google Sign-In; its first successful sign-in is the signup and enters the
+ * existing onboarding resolver. Apple remains an explicit "not available yet" action.
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -31,6 +30,7 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { authErrorMessage } from "@/lib/authErrors";
+import { googleAuthErrorMessage, signInWithGoogle } from "@/lib/googleAuth";
 import { useLanguage } from "@/lib/i18n";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
@@ -45,6 +45,7 @@ export default function SignUp() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmationPending, setConfirmationPending] = useState(false);
 
@@ -85,6 +86,19 @@ export default function SignUp() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    setError(null);
+    setGoogleLoading(true);
+    try {
+      const destination = await signInWithGoogle();
+      if (destination) router.replace(destination);
+    } catch (err) {
+      setError(googleAuthErrorMessage(t, err));
+    } finally {
+      setGoogleLoading(false);
+    }
+  }
+
   function providerNotAvailable() {
     Alert.alert(t("notAvailableYet"));
   }
@@ -116,7 +130,12 @@ export default function SignUp() {
           </Text>
 
           <View style={{ gap: space.sm }}>
-            <ProviderButton provider="google" label={t("continueWithGoogle")} onPress={providerNotAvailable} />
+            <ProviderButton
+              provider="google"
+              label={t("continueWithGoogle")}
+              onPress={handleGoogleSignIn}
+              disabled={loading || googleLoading}
+            />
             <ProviderButton provider="apple" label={t("continueWithApple")} onPress={providerNotAvailable} />
           </View>
 
@@ -142,7 +161,7 @@ export default function SignUp() {
             <Button
               title={t("signUp")}
               variant="primary"
-              disabled={!email || !password}
+              disabled={!email || !password || googleLoading}
               loading={loading}
               onPress={handleSignUp}
             />

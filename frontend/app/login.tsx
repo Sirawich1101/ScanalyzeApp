@@ -18,10 +18,8 @@
  * gap once GET /api/me existed to check against, since a user who started onboarding and
  * got interrupted (app closed, tab switched) had no way back in.
  *
- * The 3 provider buttons are NOT wired to real OAuth (needs native redirect-URI/Apple-
- * Google credential config, out of scope here) — per the "no dead buttons, no silent
- * mocks" rule, they show an explicit "not available yet" alert instead of pretending to
- * log the user in, same pattern as Settings' Units row / Delete Account.
+ * Google uses native Google Sign-In and exchanges its ID token for the same persisted Supabase
+ * session as email/password. Facebook and Apple remain explicit "not available yet" actions.
  *
  * The newer export's screen 02 artboard adds a "Forgot Password?" link right-aligned
  * below the Email field. Wired to /forgot-password, prefilling whatever email is already
@@ -38,6 +36,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { getMyProfile } from "@/lib/api";
 import { authErrorMessage } from "@/lib/authErrors";
+import { googleAuthErrorMessage, signInWithGoogle } from "@/lib/googleAuth";
 import { useLanguage } from "@/lib/i18n";
 import { resolveOnboardingDestination } from "@/lib/profile";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
@@ -53,6 +52,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleLogIn() {
@@ -83,6 +83,19 @@ export default function Login() {
       setError(authErrorMessage(t, err));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setError(null);
+    setGoogleLoading(true);
+    try {
+      const destination = await signInWithGoogle();
+      if (destination) router.replace(destination);
+    } catch (err) {
+      setError(googleAuthErrorMessage(t, err));
+    } finally {
+      setGoogleLoading(false);
     }
   }
 
@@ -132,7 +145,7 @@ export default function Login() {
           <Button
             title={t("logIn")}
             variant="primary"
-            disabled={!email || !password}
+            disabled={!email || !password || googleLoading}
             loading={loading}
             onPress={handleLogIn}
           />
@@ -145,7 +158,12 @@ export default function Login() {
         </View>
 
         <View style={{ gap: space.sm }}>
-          <ProviderButton provider="google" label={t("continueWithGoogle")} onPress={providerNotAvailable} />
+          <ProviderButton
+            provider="google"
+            label={t("continueWithGoogle")}
+            onPress={handleGoogleSignIn}
+            disabled={loading || googleLoading}
+          />
           <ProviderButton provider="facebook" label={t("continueWithFacebook")} onPress={providerNotAvailable} />
           <ProviderButton provider="apple" label={t("continueWithApple")} onPress={providerNotAvailable} />
         </View>

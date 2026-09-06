@@ -339,6 +339,18 @@ export const en = {
   authWeakPassword: "Password doesn't meet the requirements",
   authNetworkError: "Couldn't connect — check your internet connection and try again",
   authNotConfigured: "Supabase isn't configured yet — check your .env file",
+  googleAuthNotConfigured: "Google Sign-In isn't configured yet — add the Google client IDs and rebuild the app",
+  googleNativeAppRequired: "Google Sign-In is available in the iOS and Android app",
+  googleProviderNotEnabled: "Google Sign-In hasn't been enabled for this Scanalyze project yet",
+  googleIdTokenMissing: "Google didn't return an ID token — check the Web client ID for this app",
+  googleSignInInProgress: "Google Sign-In is already in progress",
+  googlePlayServicesUnavailable: "Google Play Services is unavailable or needs to be updated",
+  googleNativeRebuildRequired: "This app build doesn't include Google Sign-In yet — rebuild the native app",
+  googleClientConfigurationInvalid:
+    "Google rejected this app's client configuration — check the package name, bundle ID, and signing SHA-1",
+  googleEmailLinkFailed:
+    "A Scanalyze account already uses this email, but Google couldn't link it — log in with email and password instead",
+  googleIdentityAlreadyLinked: "This Google account is already linked to a different Scanalyze account",
   confirmEmailBody: "We sent a confirmation link to ",
 
   // ลิงก์ยืนยันอีเมล/รีเซ็ตรหัสผ่านที่เปิดจากอีเมล (confirm-email.tsx, reset-password.tsx,
@@ -737,6 +749,18 @@ export const th: Record<TranslationKey, string> = {
   authWeakPassword: "รหัสผ่านไม่ตรงตามเงื่อนไขที่กำหนด",
   authNetworkError: "เชื่อมต่อไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
   authNotConfigured: "ยังไม่ได้ตั้งค่า Supabase — ตรวจสอบไฟล์ .env",
+  googleAuthNotConfigured: "ยังไม่ได้ตั้งค่า Google Sign-In — เพิ่ม Google client ID แล้ว build แอปใหม่",
+  googleNativeAppRequired: "Google Sign-In ใช้งานได้ในแอป iOS และ Android",
+  googleProviderNotEnabled: "โปรเจกต์ Scanalyze นี้ยังไม่ได้เปิด Google Sign-In",
+  googleIdTokenMissing: "Google ไม่ได้ส่ง ID token กลับมา — ตรวจสอบ Web client ID ของแอป",
+  googleSignInInProgress: "กำลังลงชื่อเข้าใช้ด้วย Google อยู่แล้ว",
+  googlePlayServicesUnavailable: "Google Play Services ใช้งานไม่ได้หรือต้องอัปเดต",
+  googleNativeRebuildRequired: "แอป build นี้ยังไม่มี Google Sign-In — กรุณา build native app ใหม่",
+  googleClientConfigurationInvalid:
+    "Google ปฏิเสธการตั้งค่า client ของแอป — ตรวจสอบ package name, bundle ID และ SHA-1 ที่ใช้เซ็น",
+  googleEmailLinkFailed:
+    "มีบัญชี Scanalyze ที่ใช้อีเมลนี้อยู่แล้ว แต่ Google เชื่อมบัญชีให้ไม่ได้ — กรุณาเข้าใช้ด้วยอีเมลและรหัสผ่าน",
+  googleIdentityAlreadyLinked: "บัญชี Google นี้เชื่อมกับบัญชี Scanalyze อื่นอยู่แล้ว",
   confirmEmailBody: "เราได้ส่งลิงก์ยืนยันบัญชีไปที่ ",
 
   authLinkNoTokenTitle: "ลิงก์นี้ดูไม่ถูกต้อง",
