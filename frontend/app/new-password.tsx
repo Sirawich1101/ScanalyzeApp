@@ -46,10 +46,7 @@ export default function NewPassword() {
     // getSession() คืนค่า truthy ให้ session "ใดๆ" ที่มีอยู่ก่อนแล้วด้วย แยกไม่ออกว่าเป็น
     // recovery session ที่เพิ่งสำเร็จจริง หรือ session เก่าที่ค้างอยู่จากตอนอื่น (เช่นมาจอนี้ตรงๆ
     // โดยไม่ผ่านลิงก์เลย) — ต้องผ่านทั้งสองเงื่อนไขถึงจะให้ตั้งรหัสผ่านใหม่ได้
-    if (fromRecovery !== "1") {
-      setHasSession(false);
-      return;
-    }
+    if (fromRecovery !== "1") return;
     let cancelled = false;
     getSupabase()
       .auth.getSession()
@@ -91,7 +88,7 @@ export default function NewPassword() {
     }
   }
 
-  if (hasSession === null) {
+  if (fromRecovery === "1" && hasSession === null) {
     return <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]} />;
   }
 
@@ -100,7 +97,7 @@ export default function NewPassword() {
   // re-run เพราะ fromRecovery เปลี่ยน หรือ remount) จะเจอ session เป็น null แล้ว — ถ้าเช็คแค่ !hasSession
   // จอสำเร็จที่ผู้ใช้กำลังอ่านอยู่จะถูกแทนที่ด้วยจอ "เปิดลิงก์รีเซ็ตก่อน" ทันที ทั้งที่เพิ่งตั้งรหัสผ่าน
   // สำเร็จไปหมาดๆ และปุ่ม Log In ในจอสำเร็จก็หายไปพร้อมกัน
-  if (!hasSession && !done) {
+  if ((fromRecovery !== "1" || !hasSession) && !done) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
