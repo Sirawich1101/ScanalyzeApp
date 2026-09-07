@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Privacy Policy for the Scanalyze mobile app." />
+    <title>Privacy Policy · Scanalyze</title>
+    <style>
+      :root { color-scheme:light; --ink:#17211b; --muted:#5c685f; --paper:#f7f8f3; --card:#fff; --line:#dce3da; --green:#176b47; --green-soft:#e4f2e9; --blue-soft:#e9f2f7; }
+      * { box-sizing:border-box; } body { margin:0; background:var(--paper); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Thai",sans-serif; line-height:1.7; }
+      a { color:var(--green); text-underline-offset:3px; } .wrap { width:min(100% - 32px,960px); margin:auto; }
+      header { background:var(--card); border-bottom:1px solid var(--line); } .topbar { min-height:72px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+      .brand { color:var(--ink); font-size:1.18rem; font-weight:800; text-decoration:none; letter-spacing:-.02em; } nav { display:flex; flex-wrap:wrap; gap:16px; font-size:.92rem; }
+      nav a[aria-current="page"] { color:var(--ink); font-weight:700; text-decoration:none; } .language { display:flex; justify-content:flex-end; gap:8px; padding-top:22px; }
+      .language button { border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--ink); padding:8px 14px; font:inherit; cursor:pointer; }
+      .language button[aria-pressed="true"] { border-color:var(--green); background:var(--green); color:#fff; }
+      main { padding:42px 0 72px; } .eyebrow { color:var(--green); font-size:.84rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+      h1 { margin:8px 0 10px; font-size:clamp(2.2rem,6vw,4rem); line-height:1.1; letter-spacing:-.04em; } h2 { margin:42px 0 10px; font-size:1.5rem; line-height:1.35; }
+      h3 { margin:25px 0 7px; font-size:1.08rem; } p,li { max-width:820px; } .summary { margin:28px 0; padding:22px; background:var(--green-soft); border:1px solid #c5ddce; border-radius:16px; }
+      .photo { margin:28px 0; padding:22px; background:var(--blue-soft); border:1px solid #c7dce8; border-radius:16px; }
+      ul { padding-left:1.3rem; } li + li { margin-top:8px; } .table-wrap { overflow-x:auto; margin:18px 0; border:1px solid var(--line); border-radius:14px; background:var(--card); }
+      table { width:100%; border-collapse:collapse; min-width:700px; font-size:.94rem; } th,td { padding:14px 16px; text-align:left; vertical-align:top; border-bottom:1px solid var(--line); } th { background:#eef2ec; } tr:last-child td { border-bottom:0; }
+      code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.88em; } footer { border-top:1px solid var(--line); padding:28px 0 42px; color:var(--muted); font-size:.9rem; }
+      [hidden] { display:none !important; } @media(max-width:700px){ .topbar{align-items:flex-start;flex-direction:column;padding:18px 0} nav{gap:10px 14px} main{padding-top:30px} }
+    </style>
+  </head>
+  <body>
+    <header><div class="wrap topbar"><a class="brand" href="./">Scanalyze</a><nav aria-label="Legal pages"><a href="./">Home / หน้าแรก</a><a href="privacy.html" aria-current="page">Privacy / ความเป็นส่วนตัว</a><a href="terms.html">Terms / ข้อกำหนด</a></nav></div></header>
+    <div class="wrap language" aria-label="Language selection"><button type="button" data-set-language="th" aria-pressed="false">ไทย</button><button type="button" data-set-language="en" aria-pressed="true">English</button></div>
+
+    <main class="wrap" data-language="en">
+      <div class="eyebrow">Scanalyze legal</div><h1>Privacy Policy</h1><p>Last updated: 7 September 2026</p>
+      <div class="summary"><strong>The short version:</strong> Scanalyze uses account and profile information to provide personalized nutrition and allergen checks. Barcode numbers may be sent to Open Food Facts. A label photo used for AI Meal Scan is sent through the Scanalyze backend to Google Gemini for analysis. The image is held in server memory for that request and is not saved by Scanalyze to disk, its database, or Supabase Storage. This policy explains the resulting text records that may be saved.</div>
+
+      <h2>1. Who operates Scanalyze</h2>
+      <p>Scanalyze is a university student project and academic prototype operated by its developer. It is in development and is not a commercial service. Questions and data-deletion requests can be sent to <a href="mailto:sirawich.ing@gmail.com">sirawich.ing@gmail.com</a>.</p>
+
+      <h2>2. Information Scanalyze handles</h2>
+      <h3>Account and sign-in data</h3>
+      <ul>
+        <li><strong>Email/password sign-in:</strong> your email address and password credential are sent directly to Supabase Auth. Supabase manages the credential, account identifier, authentication records, and persistent session tokens. Scanalyze application code does not store your plain-text password.</li>
+        <li><strong>Google sign-in:</strong> Google supplies an ID token and identity information including your Google account ID, email address, name, and profile-photo URL when available. The ID token is sent to Supabase Auth to create or sign in to the account. Supabase keeps the linked provider identity and user metadata. Scanalyze copies the Google name into <code>display_name</code> only when the profile has no name. The app derives the visible avatar initial from that name; current app code does not download or save the Google profile image into <code>user_profiles</code>.</li>
+        <li><strong>Sessions:</strong> Supabase access and refresh session data are kept in the app's device storage so sign-in can persist across relaunches.</li>
+      </ul>
+      <h3>Profile and health-related data</h3>
+      <p>You may provide age, height, current weight, target weight, gender, activity level, and health or nutrition goal. <strong>This is health-related information.</strong> Scanalyze uses it to calculate calorie and macronutrient targets. The database also contains a <code>concerns</code> field, but the current app screens do not populate it.</p>
+      <h3>Allergens</h3>
+      <p>Scanalyze stores the allergens you declare and the time you confirmed that choice, including when you confirm that you have none. The backend compares that list with allergens identified for a scanned product. Your declared allergen list is read from Supabase and matched inside the Scanalyze backend; it is not added to the photo or prompt sent to Gemini.</p>
+      <h3>Scans, products, and meal logs</h3>
+      <ul>
+        <li>For a signed-in barcode scan that finds a product, Scanalyze stores the barcode, scan time, and a snapshot of the result shown at that time. The snapshot can contain product names, brand, ingredients, NOVA result and explanation, available nutrition notes, allergen-check status, and matches. Anonymous scans are not added to a user's scan history.</li>
+        <li>Meal-log records contain the product barcode, number of portions, optional meal type, logged time, and whether nutrition was calculated per 100 g or from a known package quantity and unit.</li>
+        <li>The shared product catalog is not tied to a user account. It may contain a barcode, English and Thai names, brand, package text and normalized quantity/unit, Nutri-Score, NOVA and Eco-Score values, an Open Food Facts image URL, ingredient text, allergen/category/additive tags, nutrition data, source, and sync/create/update times.</li>
+      </ul>
+      <h3>Information kept on your device</h3>
+      <p>The app uses AsyncStorage for the Supabase session, language and appearance preferences, and a profile/onboarding cache tied to the current user ID. That cache can include age, gender, height, weights, activity level, goals, allergen selections, custom allergen text, and app preferences. It helps the app work while synchronization is pending. Sign out clears the current user's profile cache and Supabase session; language and appearance preferences remain on the device.</p>
+
+      <h2>3. Database inventory</h2>
+      <p>The current migrations define these tables and columns. This technical inventory is included to state exactly what the app can store.</p>
+      <div class="table-wrap"><table><thead><tr><th>Table</th><th>Columns</th><th>What it contains</th></tr></thead><tbody>
+        <tr><td><code>user_profiles</code></td><td><code>user_id</code>, <code>display_name</code>, <code>age</code>, <code>height_cm</code>, <code>weight_kg</code>, <code>target_weight_kg</code>, <code>goal</code>, <code>activity_level</code>, <code>concerns</code>, <code>created_at</code>, <code>updated_at</code>, <code>allergens_confirmed_at</code>, <code>gender</code></td><td>Account-linked profile and target inputs. <code>concerns</code> exists but is not populated by the current UI.</td></tr>
+        <tr><td><code>user_allergens</code></td><td><code>id</code>, <code>user_id</code>, <code>allergen_name</code>, <code>created_at</code></td><td>The account's declared allergens.</td></tr>
+        <tr><td><code>scan_history</code></td><td><code>id</code>, <code>user_id</code>, <code>barcode</code>, <code>scanned_at</code>, <code>result</code></td><td>A per-user barcode history and JSON snapshot of each saved result.</td></tr>
+        <tr><td><code>meal_log_entries</code></td><td><code>id</code>, <code>user_id</code>, <code>barcode</code>, <code>portions</code>, <code>meal_type</code>, <code>logged_at</code>, <code>created_at</code>, <code>nutrition_basis</code>, <code>basis_quantity</code>, <code>basis_quantity_unit</code></td><td>Per-user meal entries and the calculation basis used at logging time.</td></tr>
+        <tr><td><code>products</code></td><td><code>barcode</code>, <code>name_en</code>, <code>name_th</code>, <code>brand</code>, <code>quantity</code>, <code>nutriscore_grade</code>, <code>nova_group</code>, <code>ecoscore_grade</code>, <code>image_url</code>, <code>ingredients_text_en</code>, <code>ingredients_text_th</code>, <code>allergens_tags</code>, <code>allergens_verified</code>, <code>categories_tags</code>, <code>additives_tags</code>, <code>nutriments</code>, <code>source</code>, <code>off_last_synced_at</code>, <code>created_at</code>, <code>updated_at</code>, <code>product_quantity</code>, <code>product_quantity_unit</code></td><td>A shared product cache without a user ID. It can contain Open Food Facts data or parsed label text, but never the uploaded label-photo file.</td></tr>
+      </tbody></table></div>
+      <p>Supabase Auth separately holds the authentication account and identity data described above. The four user-linked tables use a Supabase Auth user ID. Their foreign keys are configured to cascade when that Auth user is deleted.</p>
+
+      <h2>4. Label photos and Google Gemini</h2>
+      <div class="photo"><strong>Is an AI Meal Scan photo stored?</strong> Scanalyze receives the uploaded image into temporary request memory and sends its bytes, MIME type, and an analysis prompt to Google Gemini. Scanalyze does not write that image to a file, database row, product image field, or Supabase Storage. After the request completes, Scanalyze does not retain the image. Google processes the image under Google's applicable terms and privacy practices.</div>
+      <p>Gemini returns parsed ingredients, NOVA classification and reasons, detected allergens, confidence, and recognized text. In the current photo flow the app sends no barcode, so the result is returned to the device without creating a product-cache row or scan-history row. The backend supports an optional barcode: if a future/requesting client supplies one, the parsed text result may be cached in <code>products</code> and a signed-in user's result snapshot may be added to <code>scan_history</code>. The image itself is still not saved.</p>
+
+      <h2>5. Where information goes</h2>
+      <ul>
+        <li><strong>Supabase:</strong> provides authentication, hosted PostgreSQL database services, row-level access controls, and storage for the app's account and database records.</li>
+        <li><strong>Google Sign-In:</strong> authenticates Google accounts and supplies the ID token and identity fields described above. Google learns that you used Google to sign in to Scanalyze.</li>
+        <li><strong>Open Food Facts:</strong> when a barcode is not already in the Scanalyze product cache, the backend sends that barcode to the Open Food Facts product API. It does not send your Scanalyze user ID, profile, health data, or allergen list in that lookup.</li>
+        <li><strong>Google Gemini:</strong> receives the label image and Scanalyze's extraction prompt for AI analysis. The request does not include your Scanalyze user ID, profile fields, or declared allergen list.</li>
+        <li><strong>GitHub Pages:</strong> hosts this public informational site. These pages contain no account form, analytics script, advertising tracker, or external font.</li>
+      </ul>
+      <p>Scanalyze does not sell personal information and the source contains no advertising or analytics SDK.</p>
+
+      <h2>6. How information is used</h2>
+      <ul><li>To authenticate you and keep your session active.</li><li>To resume onboarding and show your profile.</li><li>To calculate personalized nutrition targets from the profile inputs you choose to provide.</li><li>To compare declared allergens with detected product allergens.</li><li>To return product and AI label analyses, preserve signed-in barcode scan history, and build your meal log.</li><li>To cache shared product facts so later barcode scans can be answered.</li></ul>
+
+      <h2>7. Retention and deletion</h2>
+      <p>The project currently has no automated retention schedule. Account-linked data remains until the developer handles a deletion request or the project is shut down. The in-app <strong>Delete Account</strong> control is currently a “Not available yet” placeholder and does not delete anything.</p>
+      <p>To delete your account and account-linked data, email <a href="mailto:sirawich.ing@gmail.com">sirawich.ing@gmail.com</a>, preferably from the address used for your Scanalyze account. The developer will handle deletion of the Supabase Auth account and its linked profile, allergen, scan-history, and meal-log rows. Shared product-catalog facts are not linked to an account. Label-photo files do not need deletion from Scanalyze storage because Scanalyze does not store them.</p>
+
+      <h2>8. Accuracy, security, and changes</h2>
+      <p>Supabase row-level security policies restrict users to their own profile, allergens, scan history, and meal-log records; the backend uses its server credential for necessary writes. No system can promise absolute security. Because this is an academic prototype, do not treat it as a medical record or the sole basis for an allergy or nutrition decision.</p>
+      <p>If the app's real data practices change, this page will be updated and the date above will change. Contact <a href="mailto:sirawich.ing@gmail.com">sirawich.ing@gmail.com</a> with privacy questions.</p>
+    </main>
+
+    <main class="wrap" data-language="th" hidden>
+      <div class="eyebrow">ข้อมูลทางกฎหมายของ Scanalyze</div><h1>นโยบายความเป็นส่วนตัว</h1><p>อัปเดตล่าสุด: 7 กันยายน 2569 (2026)</p>
+      <div class="summary"><strong>สรุปสั้น ๆ:</strong> Scanalyze ใช้ข้อมูลบัญชีและโปรไฟล์เพื่อคำนวณโภชนาการและตรวจสารก่อภูมิแพ้ให้เหมาะกับผู้ใช้แต่ละคน แอปอาจส่งเลขบาร์โค้ดไปยัง Open Food Facts ส่วนรูปฉลากที่ใช้กับ AI Meal Scan จะถูกส่งผ่าน backend ของ Scanalyze ไปให้ Google Gemini วิเคราะห์ รูปจะอยู่ในหน่วยความจำของเซิร์ฟเวอร์เฉพาะระหว่างคำขอนั้น และ Scanalyze ไม่บันทึกรูปลงดิสก์ ฐานข้อมูล หรือ Supabase Storage นโยบายนี้อธิบายด้วยว่าข้อมูลข้อความที่ได้จากการวิเคราะห์ส่วนใดอาจถูกบันทึก</div>
+
+      <h2>1. ผู้ดูแล Scanalyze</h2>
+      <p>Scanalyze เป็นโครงงานของนักศึกษามหาวิทยาลัยและเป็นต้นแบบเพื่อการศึกษา ดูแลโดยนักพัฒนา แอปยังอยู่ระหว่างพัฒนาและไม่ใช่บริการเชิงพาณิชย์ หากมีคำถามหรือต้องการลบข้อมูล โปรดอีเมลถึง <a href="mailto:sirawich.ing@gmail.com">sirawich.ing@gmail.com</a></p>
+
+      <h2>2. ข้อมูลที่ Scanalyze จัดการ</h2>
+      <h3>ข้อมูลบัญชีและการเข้าสู่ระบบ</h3>
+      <ul>
+        <li><strong>เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน:</strong> อีเมลและข้อมูลยืนยันรหัสผ่านจะถูกส่งตรงไปยัง Supabase Auth ซึ่งเป็นผู้จัดการข้อมูลรับรอง ตัวระบุบัญชี ประวัติการยืนยันตัวตน และโทเค็นของ session โค้ดแอป Scanalyze ไม่เก็บรหัสผ่านแบบข้อความธรรมดา</li>
+        <li><strong>เข้าสู่ระบบด้วย Google:</strong> Google ส่ง ID token และข้อมูลตัวตนที่มีรหัสบัญชี Google อีเมล ชื่อ และ URL รูปโปรไฟล์เมื่อมีข้อมูลดังกล่าว ID token จะถูกส่งให้ Supabase Auth เพื่อสร้างบัญชีหรือเข้าสู่ระบบ และ Supabase เก็บข้อมูลผู้ให้บริการที่เชื่อมโยงกับบัญชีรวมถึง metadata ของผู้ใช้ Scanalyze คัดลอกชื่อจาก Google ไปยัง <code>display_name</code> เฉพาะเมื่อโปรไฟล์ยังไม่มีชื่อ แอปใช้ชื่อดังกล่าวสร้างอักษรย่อในรูป avatar; โค้ดปัจจุบันไม่ได้ดาวน์โหลดหรือบันทึกรูปโปรไฟล์ Google ลงใน <code>user_profiles</code></li>
+        <li><strong>Session:</strong> ข้อมูล access token และ refresh token ของ Supabase ถูกเก็บในพื้นที่จัดเก็บของแอปบนอุปกรณ์ เพื่อให้ยังเข้าสู่ระบบอยู่เมื่อปิดแล้วเปิดแอปใหม่</li>
+      </ul>
+      <h3>ข้อมูลโปรไฟล์และข้อมูลเกี่ยวกับสุขภาพ</h3>
+      <p>คุณอาจระบุอายุ ส่วนสูง น้ำหนักปัจจุบัน น้ำหนักเป้าหมาย เพศ ระดับกิจกรรม และเป้าหมายสุขภาพหรือโภชนาการ <strong>ข้อมูลเหล่านี้เป็นข้อมูลเกี่ยวกับสุขภาพ</strong> Scanalyze ใช้เพื่อคำนวณเป้าหมายพลังงานและสารอาหารหลัก ฐานข้อมูลยังมีช่อง <code>concerns</code> แต่หน้าจอของแอปในปัจจุบันยังไม่ได้เขียนข้อมูลลงช่องนี้</p>
+      <h3>สารก่อภูมิแพ้</h3>
+      <p>Scanalyze เก็บรายการสารก่อภูมิแพ้ที่คุณระบุและเวลาที่คุณยืนยันคำตอบ รวมถึงกรณีที่ยืนยันว่าไม่มีสารก่อภูมิแพ้ Backend จะนำรายการนั้นไปเทียบกับสารก่อภูมิแพ้ที่ตรวจพบในสินค้า รายการสารก่อภูมิแพ้ของคุณถูกอ่านจาก Supabase และจับคู่ภายใน backend ของ Scanalyze โดยไม่ถูกแนบไปกับรูปหรือ prompt ที่ส่งให้ Gemini</p>
+      <h3>การสแกน สินค้า และบันทึกมื้ออาหาร</h3>
+      <ul>
+        <li>เมื่อผู้ใช้ที่เข้าสู่ระบบสแกนบาร์โค้ดและพบสินค้า Scanalyze จะเก็บบาร์โค้ด เวลาที่สแกน และสำเนาผลลัพธ์ที่แสดงในขณะนั้น สำเนาอาจมีชื่อสินค้า ยี่ห้อ ส่วนประกอบ ผลและคำอธิบาย NOVA หมายเหตุโภชนาการที่มี สถานะการตรวจสารก่อภูมิแพ้ และรายการที่ตรงกัน การสแกนแบบไม่เข้าสู่ระบบจะไม่ถูกเพิ่มในประวัติของผู้ใช้</li>
+        <li>บันทึกมื้ออาหารประกอบด้วยบาร์โค้ดสินค้า จำนวนหน่วยบริโภค ประเภทมื้ออาหาร (ถ้าระบุ) เวลาที่บันทึก และฐานการคำนวณโภชนาการว่าใช้ค่าต่อ 100 กรัมหรือใช้ปริมาณและหน่วยของบรรจุภัณฑ์ที่ทราบ</li>
+        <li>แคตตาล็อกสินค้าเป็นข้อมูลส่วนกลางและไม่ผูกกับบัญชีผู้ใช้ อาจมีบาร์โค้ด ชื่อภาษาอังกฤษและไทย ยี่ห้อ ข้อความปริมาณและปริมาณ/หน่วยที่แปลงเป็นรูปแบบมาตรฐาน ค่า Nutri-Score, NOVA และ Eco-Score, URL รูปจาก Open Food Facts, ข้อความส่วนประกอบ แท็กสารก่อภูมิแพ้/หมวดหมู่/วัตถุเจือปน ข้อมูลโภชนาการ แหล่งข้อมูล และเวลาที่ซิงก์/สร้าง/แก้ไข</li>
+      </ul>
+      <h3>ข้อมูลที่เก็บไว้บนอุปกรณ์</h3>
+      <p>แอปใช้ AsyncStorage เก็บ session ของ Supabase ภาษาที่เลือก รูปแบบสว่าง/มืด และ cache ของโปรไฟล์กับคำตอบ onboarding ที่ผูกกับรหัสผู้ใช้ Cache นี้อาจมีอายุ เพศ ส่วนสูง น้ำหนัก ระดับกิจกรรม เป้าหมาย รายการสารก่อภูมิแพ้ ข้อความสารก่อภูมิแพ้ที่ผู้ใช้เพิ่มเอง และการตั้งค่าในแอป เพื่อให้แอปทำงานต่อได้ระหว่างรอซิงก์ เมื่อออกจากระบบ แอปจะลบ profile cache ของผู้ใช้ปัจจุบันและ session ของ Supabase ส่วนค่าภาษาและรูปแบบการแสดงผลยังคงอยู่ในอุปกรณ์</p>
+
+      <h2>3. รายการข้อมูลในฐานข้อมูล</h2>
+      <p>Migration ปัจจุบันกำหนดตารางและคอลัมน์ดังต่อไปนี้ รายการเชิงเทคนิคนี้มีไว้เพื่อบอกให้ชัดว่าแอปสามารถเก็บอะไรได้บ้าง</p>
+      <div class="table-wrap"><table><thead><tr><th>ตาราง</th><th>คอลัมน์</th><th>ข้อมูลที่เก็บ</th></tr></thead><tbody>
+        <tr><td><code>user_profiles</code></td><td><code>user_id</code>, <code>display_name</code>, <code>age</code>, <code>height_cm</code>, <code>weight_kg</code>, <code>target_weight_kg</code>, <code>goal</code>, <code>activity_level</code>, <code>concerns</code>, <code>created_at</code>, <code>updated_at</code>, <code>allergens_confirmed_at</code>, <code>gender</code></td><td>โปรไฟล์และข้อมูลตั้งต้นสำหรับคำนวณเป้าหมายที่ผูกกับบัญชี โดย <code>concerns</code> มีอยู่ใน schema แต่ UI ปัจจุบันยังไม่เขียนข้อมูลลงช่องนี้</td></tr>
+        <tr><td><code>user_allergens</code></td><td><code>id</code>, <code>user_id</code>, <code>allergen_name</code>, <code>created_at</code></td><td>สารก่อภูมิแพ้ที่บัญชีระบุ</td></tr>
+        <tr><td><code>scan_history</code></td><td><code>id</code>, <code>user_id</code>, <code>barcode</code>, <code>scanned_at</code>, <code>result</code></td><td>ประวัติบาร์โค้ดของผู้ใช้และสำเนาผลลัพธ์แบบ JSON ของแต่ละครั้งที่บันทึก</td></tr>
+        <tr><td><code>meal_log_entries</code></td><td><code>id</code>, <code>user_id</code>, <code>barcode</code>, <code>portions</code>, <code>meal_type</code>, <code>logged_at</code>, <code>created_at</code>, <code>nutrition_basis</code>, <code>basis_quantity</code>, <code>basis_quantity_unit</code></td><td>มื้ออาหารของผู้ใช้และฐานที่ใช้คำนวณ ณ เวลาบันทึก</td></tr>
+        <tr><td><code>products</code></td><td><code>barcode</code>, <code>name_en</code>, <code>name_th</code>, <code>brand</code>, <code>quantity</code>, <code>nutriscore_grade</code>, <code>nova_group</code>, <code>ecoscore_grade</code>, <code>image_url</code>, <code>ingredients_text_en</code>, <code>ingredients_text_th</code>, <code>allergens_tags</code>, <code>allergens_verified</code>, <code>categories_tags</code>, <code>additives_tags</code>, <code>nutriments</code>, <code>source</code>, <code>off_last_synced_at</code>, <code>created_at</code>, <code>updated_at</code>, <code>product_quantity</code>, <code>product_quantity_unit</code></td><td>แคตตาล็อกสินค้าส่วนกลางที่ไม่มีรหัสผู้ใช้ อาจมีข้อมูลจาก Open Food Facts หรือข้อความที่อ่านจากฉลาก แต่ไม่มีไฟล์รูปฉลากที่ผู้ใช้อัปโหลด</td></tr>
+      </tbody></table></div>
+      <p>Supabase Auth เก็บบัญชีและข้อมูลตัวตนสำหรับการยืนยันผู้ใช้แยกจากตารางข้างต้น ตารางที่ผูกกับผู้ใช้ทั้งสี่ตารางอ้างอิงรหัสผู้ใช้ของ Supabase Auth และกำหนดให้ลบข้อมูลที่เชื่อมโยงตามเมื่อบัญชี Auth ถูกลบ</p>
+
+      <h2>4. รูปฉลากและ Google Gemini</h2>
+      <div class="photo"><strong>Scanalyze เก็บรูปจาก AI Meal Scan หรือไม่?</strong> Scanalyze รับรูปไว้ในหน่วยความจำชั่วคราวของคำขอ แล้วส่งข้อมูลรูป ชนิดไฟล์ และ prompt สำหรับวิเคราะห์ไปยัง Google Gemini แอปไม่เขียนรูปลงไฟล์ แถวฐานข้อมูล ช่องรูปสินค้า หรือ Supabase Storage หลังคำขอจบ Scanalyze จะไม่เก็บรูปไว้ ส่วน Google ประมวลผลรูปตามข้อกำหนดและแนวปฏิบัติด้านความเป็นส่วนตัวของ Google ที่ใช้กับบริการนั้น</div>
+      <p>Gemini ส่งกลับข้อความส่วนประกอบ ระดับและเหตุผล NOVA สารก่อภูมิแพ้ที่ตรวจพบ ค่าความมั่นใจ และข้อความที่อ่านได้ ในเส้นทางถ่ายรูปของแอปปัจจุบัน แอปไม่ได้ส่งบาร์โค้ด ผลจึงถูกส่งกลับไปยังอุปกรณ์โดยไม่สร้างแถวใน product cache หรือ scan history แต่ backend รองรับบาร์โค้ดแบบไม่บังคับ หาก client ส่งบาร์โค้ดในอนาคต ข้อมูลข้อความที่วิเคราะห์แล้วอาจถูก cache ใน <code>products</code> และอาจเพิ่มสำเนาผลลัพธ์ใน <code>scan_history</code> ของผู้ใช้ที่เข้าสู่ระบบ ถึงอย่างนั้นไฟล์รูปก็ยังไม่ถูกบันทึก</p>
+
+      <h2>5. ข้อมูลถูกส่งไปที่ใดบ้าง</h2>
+      <ul>
+        <li><strong>Supabase:</strong> ให้บริการยืนยันตัวตน ฐานข้อมูล PostgreSQL ที่โฮสต์ให้ ระบบควบคุมสิทธิ์ระดับแถว และพื้นที่เก็บข้อมูลบัญชีกับข้อมูลฐานข้อมูลของแอป</li>
+        <li><strong>Google Sign-In:</strong> ยืนยันบัญชี Google และส่ง ID token กับข้อมูลตัวตนตามที่อธิบายข้างต้น Google จึงทราบว่าคุณใช้บัญชี Google เข้าสู่ Scanalyze</li>
+        <li><strong>Open Food Facts:</strong> เมื่อบาร์โค้ดยังไม่มีใน product cache ของ Scanalyze backend จะส่งเลขบาร์โค้ดนั้นไปยัง API ของ Open Food Facts โดยไม่ส่งรหัสผู้ใช้ Scanalyze โปรไฟล์ ข้อมูลสุขภาพ หรือรายการสารก่อภูมิแพ้ไปด้วย</li>
+        <li><strong>Google Gemini:</strong> รับรูปฉลากและ prompt ของ Scanalyze เพื่อวิเคราะห์ด้วย AI คำขอไม่แนบรหัสผู้ใช้ Scanalyze ข้อมูลโปรไฟล์ หรือรายการสารก่อภูมิแพ้ที่ผู้ใช้ระบุ</li>
+        <li><strong>GitHub Pages:</strong> โฮสต์เว็บไซต์ข้อมูลสาธารณะนี้ หน้าเว็บไม่มีแบบฟอร์มบัญชี สคริปต์วิเคราะห์พฤติกรรม ตัวติดตามโฆษณา หรือฟอนต์จากภายนอก</li>
+      </ul>
+      <p>Scanalyze ไม่ขายข้อมูลส่วนบุคคล และใน source code ไม่มี SDK สำหรับโฆษณาหรือวิเคราะห์พฤติกรรมผู้ใช้</p>
+
+      <h2>6. Scanalyze ใช้ข้อมูลอย่างไร</h2>
+      <ul><li>ยืนยันตัวตนและรักษา session ให้ใช้งานต่อเนื่อง</li><li>กลับไปทำ onboarding ต่อและแสดงโปรไฟล์</li><li>คำนวณเป้าหมายโภชนาการเฉพาะบุคคลจากข้อมูลโปรไฟล์ที่คุณเลือกให้</li><li>เทียบสารก่อภูมิแพ้ที่คุณระบุกับสารก่อภูมิแพ้ที่ตรวจพบในสินค้า</li><li>ส่งผลค้นหาสินค้าและผลวิเคราะห์ฉลากด้วย AI เก็บประวัติการสแกนบาร์โค้ดสำหรับบัญชีที่เข้าสู่ระบบ และสร้างบันทึกมื้ออาหาร</li><li>เก็บข้อเท็จจริงของสินค้าใน cache ส่วนกลางเพื่อให้ตอบการสแกนครั้งต่อไปได้</li></ul>
+
+      <h2>7. ระยะเวลาเก็บและการลบข้อมูล</h2>
+      <p>ขณะนี้โครงการยังไม่มีระบบกำหนดอายุข้อมูลและลบอัตโนมัติ ข้อมูลที่ผูกกับบัญชีจะอยู่จนกว่านักพัฒนาจะดำเนินการตามคำขอลบ หรือจนกว่าโครงการจะยุติ ปุ่ม <strong>ลบบัญชี</strong> ในแอปยังเป็นข้อความ “ยังไม่เปิดให้ใช้งาน” และไม่ได้ลบข้อมูลจริง</p>
+      <p>หากต้องการลบบัญชีและข้อมูลที่ผูกกับบัญชี โปรดอีเมลถึง <a href="mailto:sirawich.ing@gmail.com">sirawich.ing@gmail.com</a> โดยควรส่งจากอีเมลที่ใช้กับบัญชี Scanalyze นักพัฒนาจะดำเนินการลบบัญชี Supabase Auth และข้อมูลโปรไฟล์ สารก่อภูมิแพ้ ประวัติการสแกน และบันทึกมื้ออาหารที่เชื่อมโยงกัน ข้อมูลแคตตาล็อกสินค้าส่วนกลางไม่ได้ผูกกับบัญชี ส่วนไฟล์รูปฉลากไม่ต้องลบจากพื้นที่เก็บของ Scanalyze เพราะ Scanalyze ไม่ได้เก็บไฟล์ดังกล่าวไว้</p>
+
+      <h2>8. ความถูกต้อง ความปลอดภัย และการเปลี่ยนแปลง</h2>
+      <p>นโยบาย Row Level Security ของ Supabase จำกัดให้ผู้ใช้เข้าถึงเฉพาะโปรไฟล์ สารก่อภูมิแพ้ ประวัติการสแกน และบันทึกมื้ออาหารของตัวเอง ส่วน backend ใช้ credential ฝั่งเซิร์ฟเวอร์สำหรับการเขียนที่จำเป็น ไม่มีระบบใดรับประกันความปลอดภัยได้ทั้งหมด เนื่องจาก Scanalyze เป็นต้นแบบเพื่อการศึกษา จึงไม่ควรใช้แทนเวชระเบียนหรือใช้เป็นข้อมูลเดียวในการตัดสินใจเรื่องการแพ้อาหารและโภชนาการ</p>
+      <p>หากวิธีจัดการข้อมูลจริงของแอปเปลี่ยนไป หน้านี้จะได้รับการแก้ไขและวันที่ด้านบนจะเปลี่ยนตาม หากมีคำถามด้านความเป็นส่วนตัว โปรดติดต่อ <a href="mailto:sirawich.ing@gmail.com">sirawich.ing@gmail.com</a></p>
+    </main>
+
+    <footer><div class="wrap">Last updated: 7 September 2026 · อัปเดตล่าสุด: 7 กันยายน 2569 · <a href="mailto:sirawich.ing@gmail.com">sirawich.ing@gmail.com</a></div></footer>
+    <script>
+      (() => { const buttons=document.querySelectorAll("[data-set-language]"); const sections=document.querySelectorAll("[data-language]"); function setLanguage(language){document.documentElement.lang=language;sections.forEach((section)=>{section.hidden=section.dataset.language!==language;});buttons.forEach((button)=>{button.setAttribute("aria-pressed",String(button.dataset.setLanguage===language));});} buttons.forEach((button)=>button.addEventListener("click",()=>setLanguage(button.dataset.setLanguage))); setLanguage(navigator.language.toLowerCase().startsWith("th")?"th":"en"); })();
+    </script>
+  </body>
+</html>
