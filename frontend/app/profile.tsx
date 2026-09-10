@@ -629,26 +629,37 @@ export default function Profile() {
             marginTop: space.xl,
           }}
         >
-          <ListRow
-            title={t("settingsTitle")}
-            onPress={() => router.push("/settings")}
-            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
-            leading={<Icon name="gearshape" size={20} color={colors.text2} />}
-          />
+          {/* ListRow เองไม่มี horizontal padding ในตัว (แต่ละจอที่เรียกใช้มี container คนละแบบ
+              คนละระยะขอบกันไป — ดูหมายเหตุที่ ListRow.tsx) การ์ดนี้มี overflow: "hidden" +
+              borderRadius แต่ลืมใส่ padding ให้ตัวแถวเอง เหลือแค่เส้นคั่นที่มี marginHorizontal:
+              space.xl ทำให้ทั้งข้อความและ chevron ชิดขอบการ์ดจนโดนมุมโค้งตัดพอดี (แจ้งบั๊กจริง
+              จาก build บนอุปกรณ์) — ห่อแต่ละแถวด้วย padding เท่าที่เส้นคั่นใช้อยู่แล้ว */}
+          <View style={{ paddingHorizontal: space.xl }}>
+            <ListRow
+              title={t("settingsTitle")}
+              onPress={() => router.push("/settings")}
+              trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+              leading={<Icon name="gearshape" size={20} color={colors.text2} />}
+            />
+          </View>
           <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
-          <ListRow
-            title={t("changePassword")}
-            onPress={() => Alert.alert(t("notAvailableYet"))}
-            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
-            leading={<Icon name="lock" size={20} color={colors.text2} />}
-          />
+          <View style={{ paddingHorizontal: space.xl }}>
+            <ListRow
+              title={t("changePassword")}
+              onPress={() => Alert.alert(t("notAvailableYet"))}
+              trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+              leading={<Icon name="lock" size={20} color={colors.text2} />}
+            />
+          </View>
           <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
-          <ListRow
-            title={t("changeEmail")}
-            onPress={() => Alert.alert(t("notAvailableYet"))}
-            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
-            leading={<Icon name="envelope" size={20} color={colors.text2} />}
-          />
+          <View style={{ paddingHorizontal: space.xl }}>
+            <ListRow
+              title={t("changeEmail")}
+              onPress={() => Alert.alert(t("notAvailableYet"))}
+              trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+              leading={<Icon name="envelope" size={20} color={colors.text2} />}
+            />
+          </View>
         </View>
       </ScrollView>
 

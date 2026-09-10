@@ -117,28 +117,34 @@ export default function Settings() {
           {/* loading={!nameLoaded} — ก่อน fix นี้แถวนี้โชว์ profileNameFallback ("Scanalyze User")
               วาบทุก cold start ก่อนชื่อจริงโหลดเสร็จ เหมือนกับที่ goal-overview.tsx เคยโชว์
               "ยังไม่ตั้งเป้าหมาย" ก่อน loading จบ — ListRow มี skeleton state ของตัวเองอยู่แล้ว ใช้
-              อันนี้แทนที่จะคิดใหม่ */}
-          <ListRow
-            title={name}
-            subtitle={email ?? undefined}
-            onPress={() => router.push("/profile")}
-            loading={!nameLoaded}
-            leading={
-              <View
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
-                  backgroundColor: colors.brandPrimary,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={[type("headline"), { color: colors.onBrand }]}>{initial}</Text>
-              </View>
-            }
-            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
-          />
+              อันนี้แทนที่จะคิดใหม่
+              SettingsCard เองไม่มี horizontal padding เหมือนกัน (SettingsRow ด้านล่างเป็นคนใส่
+              paddingHorizontal: space.xl ให้ตัวเอง) — ListRow ตัวนี้ไม่ได้ผ่าน SettingsRow เลยลืม
+              inset เหมือนกับบั๊กเดียวกันที่พบใน profile.tsx's Settings/Change Password/Change Email
+              — เนื้อแถวกับ chevron ชิดขอบการ์ดจนโดน overflow: "hidden" ตัดมุมโค้ง */}
+          <View style={{ paddingHorizontal: space.xl }}>
+            <ListRow
+              title={name}
+              subtitle={email ?? undefined}
+              onPress={() => router.push("/profile")}
+              loading={!nameLoaded}
+              leading={
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: colors.brandPrimary,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={[type("headline"), { color: colors.onBrand }]}>{initial}</Text>
+                </View>
+              }
+              trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+            />
+          </View>
         </SettingsCard>
 
         <SettingsCard style={{ marginTop: space.lg }}>
