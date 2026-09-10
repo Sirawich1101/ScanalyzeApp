@@ -19,7 +19,7 @@
  */
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
@@ -94,16 +94,16 @@ export default function Home() {
     }, [loadScanHistory])
   );
 
-  // Meal Log (screen 13) now exists — wiring this tab is the one part of "no dead buttons"
-  // this screen was still missing. Overview has no screen yet (Group C+), same "not available
-  // yet" treatment as every other unbuilt destination in this app rather than a silent no-op.
+  // Meal Log (screen 13) and Overview both exist now — "no dead buttons" is complete for this
+  // TabBar. Overview used to show t("notAvailableYet") here (see overview.tsx's own docstring
+  // for why it didn't exist until now).
   function handleTabChange(index: number) {
     if (index === 2) {
       router.push("/meal-log");
       return;
     }
     if (index === 1) {
-      Alert.alert(t("notAvailableYet"));
+      router.push("/overview");
       return;
     }
     setActiveTab(index);

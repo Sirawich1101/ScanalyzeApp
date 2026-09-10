@@ -262,14 +262,20 @@ export async function putMyAllergens(allergens: string[]): Promise<string[]> {
  * ไม่ต้องคำนวณ Bangkok time ฝั่งนี้ซ้ำ) ต้องล็อกอินเสมอ (ต่างจาก getMyProfile ที่ยอมให้ไม่ล็อกอิน
  * แล้วคืน null) — ไม่ล็อกอินคือ 401 จริง ให้ throw ออกไปให้ผู้เรียกจัดการเป็น error state ตรงๆ
  * เพราะ "บันทึกการกินของฉัน" ไม่มีความหมายเป็น fallback เงียบๆ แบบ Goal Match การ์ด
+ *
+ * @param date รูปแบบ YYYY-MM-DD — optional ตาม docs/API_CONTRACT.md หัวข้อ 7 ("ไม่ส่งมา default
+ * เป็นวันนี้") ไม่เคยถูกใช้จริงจนกระทั่ง Overview tab (lib/useOverviewStats.ts) ต้องดึงหลายวันมารวม
+ * เองฝั่ง frontend เพราะยังไม่มี endpoint สรุปรวมช่วงวันที่ — ดูหมายเหตุยาวที่ translations.ts's
+ * overviewPeriodWeekly key
  */
-export async function getMealLog(): Promise<MealLogResponse> {
+export async function getMealLog(date?: string): Promise<MealLogResponse> {
   const baseUrl = requireApiUrl();
   const headers = await authHeaders();
+  const query = date ? `?date=${encodeURIComponent(date)}` : "";
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/meal-log`, { headers });
+    response = await fetch(`${baseUrl}/api/meal-log${query}`, { headers });
   } catch (err) {
     toNetworkError(err);
   }

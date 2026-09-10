@@ -168,6 +168,29 @@ export const en = {
   dailyTargetsSourceNoteGoalOverview:
     "Calories, protein, carbs and fat are calculated from your profile — fiber and water follow general nutrition guidelines.",
 
+  // หน้า Overview (แท็บที่ 2 ของ TabBar — Home / Overview / Meal Log ตาม decision 16 ส.ค. 2569 ที่
+  // บันทึกไว้ใน components/ui/TabBar.tsx) ไม่มีอยู่ใน HANDOFF/reskin เดิม (19 จอที่ระบุไว้ไม่มีจอนี้) —
+  // ตำแหน่งแท็บถูกจองไว้แล้วในโค้ดจริง (home.tsx/meal-log.tsx's TABS) แต่กดแล้วเจอ "ยังไม่เปิดให้
+  // ใช้งาน" มาตลอดเพราะไม่เคยมีจอปลายทาง จอนี้เติมจุดนั้น ใช้ระบบดีไซน์/โทเค็นเดียวกับจออื่นทั้งหมด
+  //
+  // ⚠️ ข้อจำกัดจริงของ backend ที่กำหนดขอบเขตจอนี้: GET /api/meal-log รับ ?date= ได้ทีละวันเท่านั้น
+  // ไม่มี endpoint สรุปรวมช่วงวันที่ และ GET /api/scan-history คืนได้สูงสุด 2 แถวเสมอ (ไม่ใช่ยอดรวม
+  // ทั้งบัญชี) — Weekly/Monthly ตรงนี้จึงคือเรียก getMealLog(date) 7/30 ครั้งแล้วรวมฝั่ง frontend เอง
+  // (lib/useOverviewStats.ts) ไม่ใช่ยอดที่ backend คำนวณมาให้ ส่วน "All time" ไม่ใส่เข้ามาเลยเพราะไม่มี
+  // ทางรู้ขอบเขตข้อมูลทั้งหมดของบัญชีได้อย่างซื่อสัตย์ด้วย endpoint ที่มีอยู่ตอนนี้ — เพิ่ม endpoint
+  // สรุปรวมช่วงวันที่จริงฝั่ง backend คือทางแก้ระยะยาว ต้องคุยกับ Sirawich ก่อน (ดู engineering-notes.md's
+  // "team boundary discipline")
+  overviewPeriodDaily: "Daily",
+  overviewPeriodWeekly: "Weekly",
+  overviewPeriodMonthly: "Monthly",
+  overviewNutritionTitle: "Nutrition",
+  // หัวข้อการ์ด ไม่ใช่ประโยคนับจำนวน — เลี่ยงบั๊กพหูพจน์แบบ defect 5 ("1 meals today") ไปเลยด้วยการ
+  // ไม่ผูกคำนี้กับตัวเลขในประโยคเดียวกัน ตัวเลขแยกโชว์เป็นค่าของ metric ต่างหาก
+  mealsLoggedLabel: "Meals Logged",
+  // ใช้ปุ่ม/คำเดียวกับ Home's recentScansEmptyAction ตรงๆ ปลายทางเดียวกัน (ไปหน้าสแกน) ไม่ต้องคิด
+  // คำใหม่ให้เสี่ยงสื่อความหมายไม่ตรงกัน
+  overviewEmptyLine: "No meals logged in this period yet.",
+
   // หน้า Adjust Goals (08) — เปลี่ยนจากฟอร์มแก้ไขเป็นหน้าสรุปอ่านอย่างเดียว (K.6): เดิมแก้ "current"
   // (ยอดกินจริง) ได้ตรงๆ ซึ่งไม่ซื่อสัตย์ (เป็นข้อมูลที่วัดจริง ไม่ใช่ค่าที่ผู้ใช้กำหนดเอง) ส่วน "target"
   // แก้ได้แต่ไม่เคยถูกบันทึกที่ไหนเลย (save() เดิมแค่ console.log แล้วปิดหน้าต่าง) — คำถามเดิม (title
@@ -603,6 +626,13 @@ export const th: Record<TranslationKey, string> = {
   dailyTargetsUnsupportedSexLine: "ยังแสดงเป้าหมายรายวันไม่ได้ — ตอนนี้สูตรที่ใช้รองรับแค่หญิง/ชายเท่านั้น",
   dailyTargetsSourceNoteFourMetrics: "พลังงาน โปรตีน และคาร์บคำนวณจากโปรไฟล์ของคุณ — ใยอาหารใช้ค่าแนะนำทั่วไป",
   dailyTargetsSourceNoteGoalOverview: "พลังงาน โปรตีน คาร์บ และไขมันคำนวณจากโปรไฟล์ของคุณ — ใยอาหารและน้ำใช้ค่าแนะนำทั่วไป",
+
+  overviewPeriodDaily: "รายวัน",
+  overviewPeriodWeekly: "รายสัปดาห์",
+  overviewPeriodMonthly: "รายเดือน",
+  overviewNutritionTitle: "โภชนาการ",
+  mealsLoggedLabel: "บันทึกมื้ออาหาร",
+  overviewEmptyLine: "ยังไม่มีบันทึกการกินในช่วงนี้",
 
   adjustGoalsTitle: "เป้าหมายรายวันของคุณ",
   adjustGoalsSubtitle: "คำนวณจากข้อมูลโปรไฟล์ของคุณ — เปลี่ยนเป้าหมายหรือข้อมูลส่วนตัวที่หน้าโปรไฟล์เพื่ออัปเดตตัวเลขนี้",

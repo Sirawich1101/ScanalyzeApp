@@ -128,7 +128,7 @@ export default function MealLog() {
 
   function handleTabChange(index: number) {
     if (index === 0) router.push("/home");
-    else if (index === 1) notAvailableYet();
+    else if (index === 1) router.push("/overview");
     // index 2 (Meal Log) — already here, no-op
   }
 
