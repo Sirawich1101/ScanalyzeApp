@@ -52,7 +52,8 @@ export function Button({ title, onPress, variant = "primary", disabled, loading,
       style={({ pressed }) => [
         styles.base,
         {
-          height: height ?? HEIGHT[variant],
+          minHeight: height ?? HEIGHT[variant],
+          paddingVertical: 10,
           backgroundColor: bg,
           borderRadius: radius.button,
           borderWidth: variant === "secondary" ? 1 : 0,
@@ -73,7 +74,7 @@ export function Button({ title, onPress, variant = "primary", disabled, loading,
       ) : (
         <View style={styles.content}>
           {icon ? <Icon name={icon} size={18} color={fg} /> : null}
-          <Text style={[type("headline"), { color: fg }]} numberOfLines={2}>
+          <Text style={[type("headline"), { color: fg, flexShrink: 1, textAlign: "center" }]}>
             {title}
           </Text>
         </View>
@@ -109,6 +110,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   content: {
+    maxWidth: "100%",
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,

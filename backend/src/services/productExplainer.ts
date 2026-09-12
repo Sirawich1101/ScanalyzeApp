@@ -52,12 +52,13 @@ function formatAdditiveCodes(tags?: string[] | null): string | null {
 }
 
 export function buildUpfExplainer(input: {
-  novaGroup: NovaGroup;
+  novaGroup: NovaGroup | null;
   /** ต้องมีทั้งสองภาษาถึงจะใช้ — ถ้า Gemini เผลอให้มาแค่ภาษาเดียว (ว่างอีกภาษา) ตกไปใช้ template
    * ทั้งคู่แทนที่จะผสมภาษาจริงกับ template อีกภาษาในคำตอบเดียวกัน */
   novaReason?: BilingualText | null;
   additivesTags?: string[] | null;
 }): BilingualText {
+  if (input.novaGroup === null) return { en: "NOVA classification is unavailable.", th: "ยังไม่มีข้อมูลระดับการแปรรูป NOVA" };
   if (input.novaReason && input.novaReason.en && input.novaReason.th) {
     return input.novaReason;
   }

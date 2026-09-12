@@ -8,6 +8,9 @@
  * 2. `found: false` ไม่ใช่ error — เป็น response 200 ปกติ ให้เอา message ไปแสดงแล้วพาไปหน้าถ่ายรูป
  */
 import { getSupabase, isSupabaseConfigured } from "./supabase";
+import { File } from "expo-file-system";
+import { fetch as expoFetch } from "expo/fetch";
+import { Platform } from "react-native";
 import type {
   AnalyzeLabelResponse,
   ApiError,
@@ -112,7 +115,7 @@ export interface LabelImage {
 
 /**
  * `POST /api/analyze-label` — ส่งรูปฉลากให้ AI อ่าน
- * @param barcode ใส่ถ้ามี — backend จะบันทึกผลกลับเข้า Supabase ผูกกับบาร์โค้ดนี้
+ * @param barcode ใส่ถ้ามี — ผูกประวัติการสแกน โดยไม่เขียนทับฐานข้อมูลสินค้าร่วม
  */
 export async function analyzeLabel(
   image: LabelImage,
@@ -120,26 +123,27 @@ export async function analyzeLabel(
 ): Promise<AnalyzeLabelResponse> {
   const baseUrl = requireApiUrl();
 
-  const form = new FormData();
-  // ชื่อฟิลด์ต้องเป็น "image" เป๊ะๆ เพราะ backend ใช้ multer.single("image")
-  form.append("image", {
-    uri: image.uri,
-    name: image.name ?? "label.jpg",
-    type: image.type ?? "image/jpeg",
-  } as unknown as Blob);
-
-  if (barcode) form.append("barcode", barcode);
-
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/analyze-label`, {
+    const form = new FormData();
+    // Expo fetch expects a Blob/File, not React Native's legacy { uri } object.
+    const file = Platform.OS === "web"
+      ? await (await fetch(image.uri)).blob()
+      : new File(image.uri);
+    form.append("image", file, image.name ?? "label.jpg");
+    if (barcode) form.append("barcode", barcode);
+    response = await expoFetch(`${baseUrl}/api/analyze-label`, {
       method: "POST",
       // ห้ามตั้ง Content-Type เอง ต้องปล่อยให้ fetch ใส่ boundary ของ multipart ให้
       headers: await authHeaders(),
       body: form,
+      signal: AbortSignal.timeout(60000),
     });
   } catch (err) {
-    toNetworkError(err);
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      throw new ApiRequestError("ai_timeout", "ส่งภาพหรือวิเคราะห์นานเกินไป กรุณาลองใหม่");
+    }
+    throw new ApiRequestError("image_upload_failed", "ส่งภาพไม่สำเร็จ กรุณาลองถ่ายใหม่และตรวจการเชื่อมต่ออินเทอร์เน็ต");
   }
 
   if (!response.ok) await readError(response);
@@ -263,13 +267,13 @@ export async function putMyAllergens(allergens: string[]): Promise<string[]> {
  * แล้วคืน null) — ไม่ล็อกอินคือ 401 จริง ให้ throw ออกไปให้ผู้เรียกจัดการเป็น error state ตรงๆ
  * เพราะ "บันทึกการกินของฉัน" ไม่มีความหมายเป็น fallback เงียบๆ แบบ Goal Match การ์ด
  */
-export async function getMealLog(): Promise<MealLogResponse> {
+export async function getMealLog(date?: string): Promise<MealLogResponse> {
   const baseUrl = requireApiUrl();
   const headers = await authHeaders();
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/meal-log`, { headers });
+    response = await fetch(`${baseUrl}/api/meal-log${date ? `?date=${encodeURIComponent(date)}` : ""}`, { headers });
   } catch (err) {
     toNetworkError(err);
   }
@@ -283,6 +287,9 @@ export async function postMealLog(input: {
   barcode: string;
   portions: number;
   mealType: MealType | null;
+  servingMode?: "serving" | "package";
+  packageQuantity?: number;
+  servingVersion?: string;
 }): Promise<void> {
   const baseUrl = requireApiUrl();
 
@@ -298,6 +305,21 @@ export async function postMealLog(input: {
   }
 
   if (!response.ok) await readError(response);
+}
+
+export interface ServingOptions {
+  servingQuantity: number | null;
+  unit: "g" | "ml" | null;
+  packageQuantity: number | null;
+  nutrients: Record<string, number | null>;
+  source: "open_food_facts" | "catalog";
+  version: string;
+}
+
+export async function getServingOptions(barcode: string): Promise<ServingOptions> {
+  const response = await fetch(`${requireApiUrl()}/api/meal-log/serving-options/${encodeURIComponent(barcode)}`);
+  if (!response.ok) await readError(response);
+  return response.json();
 }
 
 /**

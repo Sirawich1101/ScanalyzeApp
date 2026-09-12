@@ -27,8 +27,8 @@ export interface Product {
   name: string;
   imageUrl: string | null;
   ingredients: string[];
-  novaGroup: NovaGroup;
-  trafficLight: TrafficLight;
+  novaGroup: NovaGroup | null;
+  trafficLight: TrafficLight | null;
   /** สารก่อภูมิแพ้ "ทั้งหมด" ที่สินค้านี้มี — ไม่ได้แปลว่าผู้ใช้แพ้ */
   allergensInProduct: string[];
   /**
@@ -43,7 +43,8 @@ export interface Product {
   source: "supabase" | "openfoodfacts" | "gemini";
 }
 
-export function novaGroupToTrafficLight(nova: NovaGroup): TrafficLight {
+export function novaGroupToTrafficLight(nova: NovaGroup | null): TrafficLight | null {
+  if (nova === null) return null;
   if (nova <= 1) return "green";
   if (nova <= 2) return "yellow";
   return "red";

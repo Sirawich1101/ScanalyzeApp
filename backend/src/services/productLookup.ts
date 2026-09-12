@@ -141,7 +141,7 @@ export async function searchSupabase(
   // nova_group เป็น nullable ใน schema ใหม่ (ของเดิม not null) แต่โค้ดที่เขียนแถวนี้จริง
   // (searchOpenFoodFacts, seed-from-dump.ts) ไม่เคยเขียนค่า null ลงไปเลย — default เป็น 4
   // ที่นี่ไว้เผื่อแถวที่มาจากที่อื่นในอนาคตเท่านั้น ไม่ใช่ path ที่คาดว่าจะเกิดขึ้นจริงตอนนี้
-  const novaGroup = (data.nova_group ?? 4) as NovaGroup;
+  const novaGroup = [1, 2, 3, 4].includes(data.nova_group) ? data.nova_group as NovaGroup : null;
   const ingredientsText: string = data.ingredients_text_th || data.ingredients_text_en || "";
   const allergenTags: string[] = data.allergens_tags ?? [];
   // ⚠️ ingredients_text_th ของ OFF บางแถวมีภาษาอังกฤษปนอยู่ในตัวข้อความเองจริงๆ (ผู้กรอกข้อมูลใส่
@@ -214,7 +214,7 @@ export async function searchOpenFoodFacts(
   if (json.status !== 1 || !json.product) return null;
 
   const p = json.product;
-  const novaGroup = (p.nova_group ?? 4) as NovaGroup;
+  const novaGroup = [1, 2, 3, 4].includes(p.nova_group) ? p.nova_group as NovaGroup : null;
   const allergenTags: string[] = p.allergens_tags ?? [];
 
   // Open Food Facts ไม่ได้แยกสารก่อภูมิแพ้จากฉลากไทยให้เกือบทุกครั้ง
@@ -292,10 +292,10 @@ export async function saveToSupabase(product: Product & Partial<OffCatalogFields
 
   // allergens_verified ตั้งใจให้ "ตัวเขียน" เป็นคนบอกมาตรงๆ ไม่ใช่คำนวณจากความยาว array ตอนอ่าน
   // (เคยทำแบบนั้นแล้วผิด — ดูรายละเอียดในคอมเมนต์ของคอลัมน์นี้ที่ migration 004):
-  //   gemini            -> true เสมอ (ตรวจฉลากจริงแล้ว ว่างก็เชื่อถือได้ว่า "ไม่มีจริง")
+  //   gemini            -> preserve explicit verification; AI is not proof of absence
   //   off_bulk/off_live -> ต้องมี allergens_tags อย่างน้อย 1 ตัวถึงจะเรียกว่าตรวจแล้ว (เกณฑ์เดิมของ 001)
   const allergensVerified =
-    product.source === "gemini" ? true : (allergensTagsToWrite ?? []).length > 0;
+    product.source === "gemini" ? product.allergensVerified === true : (allergensTagsToWrite ?? []).length > 0;
 
   const { error } = await supabase.from("products").upsert({
     barcode: product.barcode,

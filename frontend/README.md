@@ -18,10 +18,10 @@ cp .env.example .env
 
 ```bash
 cd frontend
-npx expo start
+npx expo start --dev-client
 ```
 
-สแกน QR ด้วยแอป **Expo Go** บน iPhone เพื่อทดสอบสด
+แอปนี้มี native modules จึงต้องเปิดผ่าน **custom development build** ไม่ใช่ Expo Go. หลังเพิ่มหรือแก้ native dependency/config plugin ให้ rebuild development build ก่อน แล้วจึงเชื่อมผ่านคำสั่งข้างต้น.
 
 ## เชื่อมกับ Backend
 

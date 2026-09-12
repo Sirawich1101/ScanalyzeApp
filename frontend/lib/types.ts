@@ -6,7 +6,7 @@
  * (ดูกติกาการแก้ contract ในท้ายไฟล์ `docs/API_CONTRACT.md`)
  */
 
-export type NovaGroup = 1 | 2 | 3 | 4;
+export type NovaGroup = 1 | 2 | 3 | 4 | null;
 export type TrafficLight = "green" | "yellow" | "red";
 
 /**
@@ -32,7 +32,7 @@ export interface Product {
    * (เหมือน AnalyzeLabelResponse.novaReasonEn/Th ที่ยังอยู่ใน contract แต่ไม่มีจอไหนอ่านตรงๆ แล้ว) */
   ingredients: string[];
   novaGroup: NovaGroup;
-  trafficLight: TrafficLight;
+  trafficLight: TrafficLight | null;
   /** สารก่อภูมิแพ้ที่ "สินค้า" มี — ไม่ใช่สารที่ผู้ใช้แพ้ */
   allergensInProduct: string[];
   /** false = แหล่งข้อมูลไม่ได้ระบุ → ว่างไม่ได้แปลว่าไม่มี */
@@ -92,7 +92,7 @@ export interface ScanResponse {
 export interface AnalyzeLabelResponse {
   ingredients: string[];
   novaGroup: NovaGroup;
-  trafficLight: TrafficLight;
+  trafficLight: TrafficLight | null;
   /** เดิมเป็นฟิลด์เดียว (novaReason) — Gemini ตอบเป็นไทยเสมอเพราะทั้ง prompt เป็นไทย แยกสองภาษา
    * ให้ Gemini ตอบทั้งคู่มาในคำตอบ JSON เดียวกัน (ดู backend's geminiPrompt.ts) */
   novaReasonEn: string;
@@ -139,7 +139,7 @@ export interface AnalysisResult {
   ingredientsEn: string[];
   ingredientsTh: string[];
   novaGroup: NovaGroup;
-  trafficLight: TrafficLight;
+  trafficLight: TrafficLight | null;
   /** ดูหมายเหตุที่ Product.nutriscoreGrade — undefined/null ไม่ได้แปลว่า "แย่ที่สุด" */
   nutriscoreGrade: string | null;
   allergensInProduct: string[];
@@ -196,7 +196,7 @@ export interface MealLogEntry {
    * ต้องอ่านค่านี้ "ต่อเอนทรี" ก่อนเลือกข้อความป้ายกำกับ ("ต่อบรรจุภัณฑ์ (340 มล.)" vs "ต่อ 100 ก.")
    * — เอนทรีเก่ากับใหม่ในวันเดียวกันมีฐานคนละอย่างกันได้จริง (ดู MealLogResponse.summary.basis)
    */
-  nutritionBasis: "per_100g" | "package";
+  nutritionBasis: "per_100g" | "package" | "serving";
   basisQuantity: number | null;
   basisQuantityUnit: string | null;
 }
@@ -225,7 +225,7 @@ export interface MealLogResponse {
      * เดียวกับเอนทรีใหม่) — ยอดรวมด้านบนถูกต้องเสมอไม่ว่าจะ mixed ไหม (แต่ละเอนทรีคูณด้วยฐานของ
      * ตัวเองก่อนรวม) แต่ข้อความ disclaimer ใต้ยอดรวมต้องอ่านค่านี้ก่อนพูด ห้ามเลือกพูดฐานใดฐานหนึ่ง
      * เฉยๆ ตอน mixed — null เมื่อไม่มีเอนทรีเลยในวันนั้น */
-    basis: "per_100g" | "package" | "mixed" | null;
+    basis: "per_100g" | "package" | "serving" | "mixed" | null;
   };
 }
 

@@ -57,6 +57,9 @@ export async function signInWithGoogle(): Promise<OnboardingDestination | null> 
   if (!isSupabaseConfigured()) throw new GoogleAuthError("authNotConfigured");
   const configureOptions = googleConfigureOptions();
   const googleModule = await getGoogleModule();
+  // A development client built before this native package can expose a partial JS module rather
+  // than throw while importing it. Do not leak "configure of undefined" to the user in that case.
+  if (!googleModule.GoogleSignin) throw new GoogleAuthError("googleNativeRebuildRequired");
   if (!googleSignInConfigured) {
     googleModule.GoogleSignin.configure(configureOptions);
     googleSignInConfigured = true;

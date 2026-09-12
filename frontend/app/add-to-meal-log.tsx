@@ -22,22 +22,17 @@
  *     disabled input — can't be typed into, so nothing the user writes is ever silently
  *     discarded — rather than omitted outright, since the rest of the artboard's layout holds.
  *
- * Portions ≠ a fixed 100g reference anymore (that was true before docs/API_CONTRACT.md §8's
- * package-size-aware computation shipped — see the "protein 33 on the bottle vs 9.7 in Meal
- * Log" fix): the backend now computes per-package when it knows the product's real size
- * (products.product_quantity), falling back to per-100g only when it doesn't. This screen has
- * no way to know in advance which basis a given barcode will resolve to (it only carries
- * barcode/name/brand as params, not product_quantity) — the disclaimer under the stepper stays
- * generic on purpose ("calculated per package when known, otherwise per 100g") rather than
- * guessing. The specific basis that actually got used is shown on the saved entry afterward
- * (meal-log.tsx, via lib/nutritionBasis.ts), where the backend has already decided it.
+ * Serving rollout: fetch explicit serving metadata before saving. Default to one serving;
+ * whole-package mode requires a label-confirmed quantity in the same unit. No silent
+ * per-100 fallback. The backend checks the reviewed version and freezes nutrient values.
+ * See docs/SERVING_ROLLOUT.md and migration 010.
  */
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ApiRequestError, postMealLog } from "@/lib/api";
+import { ApiRequestError, getServingOptions, postMealLog, type ServingOptions } from "@/lib/api";
 import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -59,7 +54,7 @@ const MEAL_TYPES: { id: MealType; labelKey: TranslationKey; icon: Parameters<typ
   { id: "snack", labelKey: "mealTypeSnack", icon: "i-apple" },
 ];
 
-const MIN_PORTIONS = 1;
+const MIN_PORTIONS = 0.5;
 // ไม่มีสเปกกำหนดขอบเขตบนไว้ — เลข 20 กันค่าที่ไม่สมเหตุสมผลจากการกดพลาด ไม่ใช่ค่าจริงจากที่ไหน
 const MAX_PORTIONS = 20;
 
@@ -73,24 +68,51 @@ export default function AddToMealLog() {
 
   const [mealType, setMealType] = useState<MealType | null>(null);
   const [portions, setPortions] = useState(1);
-  const [submitting, setSubmitting] = useState(false);
+  const [servingMode, setServingMode] = useState<"serving" | "package">("serving");
+  const [options, setOptions] = useState<ServingOptions | null>(null);
+  const [loadedBarcode, setLoadedBarcode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [packageSize, setPackageSize] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [loadingOptions, setLoadingOptions] = useState(true);
+  const [reload, setReload] = useState(0);
+  const th = language === "th";
+  useEffect(() => {
+    let active = true;
+    getServingOptions(barcode).then(value => {
+      if (!active) return;
+      setLoadedBarcode(barcode);
+      setConfirmed(false);
+      setOptions(value);
+      setPackageSize(value.packageQuantity?.toString() ?? "");
+    }).catch(() => {
+      if (active) setError(th ? "โหลดหน่วยบริโภคไม่ได้ กรุณาลองใหม่" : "Unable to load serving information. Please retry.");
+    }).finally(() => { if (active) setLoadingOptions(false); });
+    return () => { active = false; };
+  }, [barcode, reload, th]);
+  const packageQuantity = Number(packageSize.replace(",", "."));
+  const servingReady = loadedBarcode === barcode && !!options?.servingQuantity && !!options.unit && Object.values(options.nutrients).some(v => v !== null);
+  const quantityReady = servingMode === "serving" || (Number.isFinite(packageQuantity) &&
+    packageQuantity >= (options?.servingQuantity ?? Infinity) && packageQuantity <= 100000);
+  const [submitting, setSubmitting] = useState(false);
   // แยกจาก error ธรรมดา — 401 ไม่มีทางแก้ด้วยการกดปุ่มเดิมซ้ำ (ฟอร์มเดิมยังโชว์อยู่ กด "เพิ่มลงบันทึก"
   // อีกกี่ครั้งก็ 401 ซ้ำเหมือนเดิม) ต้องพาไปล็อกอินใหม่จริงๆ ไม่ใช่แค่โชว์ข้อความดิบจาก backend
   const [sessionExpired, setSessionExpired] = useState(false);
   const [loggedAt] = useState(() => new Date());
 
   function dismiss() {
-    router.back();
+    if (!submitting) router.back();
   }
 
   async function handleSubmit() {
     // ปุ่มถูก disable ไว้แล้วตอน mealType เป็น null (ดู Button ด้านล่าง) — กันซ้ำเฉยๆ
-    if (!barcode || !mealType) return;
+    if (!barcode || !mealType || !options || !servingReady || !quantityReady || !confirmed || submitting) return;
     setSubmitting(true);
     setError(null);
     try {
-      await postMealLog({ barcode, portions, mealType });
+      await postMealLog({ barcode, portions, mealType, servingMode,
+        packageQuantity: servingMode === "package" ? packageQuantity : undefined,
+        servingVersion: options.version });
       // replace ไม่ใช่ push — กด back จากหน้า Meal Log ไม่ควรย้อนกลับมาเจอ sheet ที่บันทึกสำเร็จ
       // ไปแล้วอีกรอบ (เหตุผลเดียวกับที่ signup.tsx ใช้ replace ตอนสมัครสำเร็จได้ session ทันที)
       router.replace("/meal-log");
@@ -131,7 +153,14 @@ export default function AddToMealLog() {
     );
   }
 
-  const portionUnit = portions === 1 ? t("portionSingular") : t("portionsPlural");
+  const portionUnit = servingMode === "package" ? (th ? "บรรจุภัณฑ์" : "packages") : (th ? "หน่วยบริโภค" : "servings");
+  const unitLabel = options?.unit === "ml" ? (th ? "มล." : "mL") : (th ? "กรัม" : "g");
+  const totalServings = options?.servingQuantity && quantityReady
+    ? portions * (servingMode === "package" ? packageQuantity / options.servingQuantity : 1) : null;
+  const preview = (key: string) => {
+    const value = options?.nutrients[key];
+    return value != null && totalServings != null ? (value * totalServings).toLocaleString(th ? "th-TH" : "en-US", { maximumFractionDigits: 1 }) : "—";
+  };
   // brand ที่มาจาก router param เป็นค่าดิบเสมอ (อาจมีหลายชื่อคั่นด้วยจุลภาค) — product-analysis.tsx
   // ไม่ตัดทิ้งก่อนส่งมาแล้ว ต้องเลือก alias ตามภาษาปัจจุบัน "และ" เช็คว่าซ้ำกับ name ไหมตรงนี้ทั้งคู่
   // ณ เวลา render เพราะทั้งสองอย่างขึ้นกับภาษาที่เปลี่ยนได้หลังหน้านี้เปิดแล้ว (ดู isBrandDerivedName)
@@ -180,10 +209,35 @@ export default function AddToMealLog() {
       >
         {t("portionSizeLabel")}
       </Text>
-      <Stepper value={portions} min={MIN_PORTIONS} max={MAX_PORTIONS} onChange={setPortions} unit={portionUnit} />
-      <Text style={[type("caption"), { color: colors.text3, marginTop: space.xs }]}>
-        {t("portionBasisExplainer")}
-      </Text>
+      {loadingOptions ? <Text style={{ color: colors.text2 }}>{th ? "กำลังโหลดหน่วยบริโภค…" : "Loading serving information…"}</Text> : null}
+      {!loadingOptions && !servingReady ? <View style={{ gap: space.sm }}>
+        <Text style={[type("body"), { color: colors.text2 }]}>{th
+          ? "ยังไม่มีขนาดหน่วยบริโภคและโภชนาการที่ตรวจสอบได้ จึงยังบันทึกแบบหน่วยบริโภคไม่ได้ ระบบจะไม่เดาว่า 1 หน่วยเท่ากับทั้งขวด"
+          : "Verified serving information is unavailable. We will not assume one serving means one package."}</Text>
+        <Button title={th ? "โหลดข้อมูลอีกครั้ง" : "Retry"} variant="secondary" onPress={() => { setOptions(null); setError(null); setLoadingOptions(true); setConfirmed(false); setReload(v => v + 1); }} />
+      </View> : null}
+      {servingReady && options ? <View style={{ gap: space.md }}>
+        <Text style={[type("body"), { color: colors.text1 }]}>{th ? "1 หน่วยบริโภค = " : "1 serving = "}{options.servingQuantity} {unitLabel}</Text>
+        <Card selected={servingMode === "serving"} onPress={() => { if (!submitting) { setServingMode("serving"); setPortions(1); setConfirmed(false); } }}>
+          <Text style={[type("headline"), { color: colors.text1 }]}>{th ? "เลือกจำนวนหน่วยบริโภค" : "Choose servings"}</Text>
+        </Card>
+        <Card selected={servingMode === "package"} onPress={() => { if (!submitting) { setServingMode("package"); setPortions(1); setConfirmed(false); } }}>
+          <Text style={[type("headline"), { color: colors.text1 }]}>{th ? "กินทั้งบรรจุภัณฑ์" : "Eat the whole package"}</Text>
+          <Text style={{ color: colors.text2 }}>{th ? "ทั้งขวด / ทั้งซอง อาจมีมากกว่า 1 หน่วยบริโภค" : "A bottle or bag may contain more than one serving."}</Text>
+        </Card>
+        {servingMode === "package" ? <View style={{ gap: space.sm }}>
+          <Text style={[type("body"), { color: colors.text2 }]}>{th ? `ขนาดทั้งบรรจุภัณฑ์ตามฉลาก (${unitLabel})` : `Package size from the label (${unitLabel})`}</Text>
+          <Input value={packageSize} onChangeText={value => { setPackageSize(value); setConfirmed(false); }} disabled={submitting} placeholder={th ? "กรอกปริมาณสุทธิ ไม่ใช่กรัมโปรตีน" : "Net quantity, not grams of protein"} />
+          {!options.packageQuantity ? <Text style={{ color: colors.danger }}>{th ? "ขนาดบรรจุภัณฑ์จากฐานข้อมูลไม่มีหรือขัดแย้งกัน กรุณากรอกจากฉลาก" : "Package size is missing or inconsistent. Enter it from the label."}</Text> : null}
+        </View> : null}
+        <Stepper value={portions} min={MIN_PORTIONS} max={MAX_PORTIONS} step={0.5} onChange={value => { if (!submitting) { setPortions(value); setConfirmed(false); } }} unit={portionUnit} />
+        <Text style={[type("body"), { color: colors.text1 }]}>{th ? "ที่จะบันทึก: " : "To be logged: "}{preview("energy-kcal_100g")} kcal · {th ? "โปรตีน " : "Protein "}{preview("proteins_100g")} g</Text>
+        {totalServings != null ? <Text style={{ color: colors.text2 }}>{th ? "รวม " : "Total: "}{Number(totalServings.toFixed(2))} {th ? "หน่วยบริโภค" : "servings"}</Text> : null}
+        <Text style={[type("caption"), { color: colors.text2 }]}>{th ? "ข้อมูลจาก Open Food Facts อาจคลาดเคลื่อน โปรดเทียบหน่วยบริโภคและโภชนาการกับฉลากก่อนยืนยัน — หมายถึงไม่มีข้อมูล ไม่ใช่ศูนย์" : "Open Food Facts data may be inaccurate. Check serving size and nutrition against the label. — means unknown, not zero."}</Text>
+        <Card selected={confirmed} onPress={() => { if (!submitting) setConfirmed(v => !v); }}>
+          <Text style={[type("body"), { color: colors.text1 }]}>{confirmed ? "✓ " : "○ "}{th ? "ตรวจแล้ว ขนาดและโภชนาการตรงกับฉลาก" : "I checked: size and nutrition match the label"}</Text>
+        </Card>
+      </View> : null}
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.lg }}>
         <Icon name="clock" size={16} color={colors.text2} />
@@ -217,7 +271,7 @@ export default function AddToMealLog() {
           variant="primary"
           onPress={handleSubmit}
           loading={submitting}
-          disabled={mealType === null}
+          disabled={mealType === null || !servingReady || !quantityReady || !confirmed || loadingOptions}
         />
         <Button title={t("cancel")} variant="secondary" onPress={dismiss} disabled={submitting} />
       </View>
@@ -238,7 +292,7 @@ function SheetPanel({
   const { colors } = useAppearance();
 
   return (
-    <View style={{ flex: 1 }}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <Pressable
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
         onPress={onDismiss}
@@ -258,7 +312,7 @@ function SheetPanel({
           {children}
         </ScrollView>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

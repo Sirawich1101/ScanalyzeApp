@@ -19,7 +19,8 @@ export interface MealLogRow {
   /** ฐานการคำนวณ "ตอนบันทึกแถวนี้จริง" — เก็บที่แถวเอง ไม่ใช่อิงจาก products.product_quantity
    * สดๆ ตอนอ่าน (ดูเหตุผลยาวใน migration 009) mealLogSummary.ts อ่าน 3 ฟิลด์นี้ตรงๆ ไม่ต้อง
    * join อะไรเพิ่ม */
-  nutrition_basis: "per_100g" | "package";
+  nutrition_basis: "per_100g" | "package" | "serving";
+  nutrition_snapshot?: Record<string, unknown> | null;
   basis_quantity: number | null;
   basis_quantity_unit: string | null;
   products: MealLogProductJoin | null;
@@ -42,7 +43,8 @@ export async function findProductByBarcode(barcode: string): Promise<ProductForM
 }
 
 export interface NutritionBasisFields {
-  nutritionBasis: "per_100g" | "package";
+  nutritionBasis: "per_100g" | "package" | "serving";
+  nutritionSnapshot?: Record<string, unknown>;
   basisQuantity: number | null;
   basisQuantityUnit: string | null;
 }
@@ -91,15 +93,19 @@ export async function getMealLogEntriesForRange(
   startUTC: Date,
   endUTC: Date
 ): Promise<MealLogRow[]> {
-  const { data, error } = await supabase
-    .from("meal_log_entries")
-    .select(
-      "id, barcode, portions, meal_type, logged_at, nutrition_basis, basis_quantity, basis_quantity_unit, products(name_en, name_th, brand, quantity, nova_group, nutriscore_grade, nutriments)"
+  const query = (snapshot: boolean) => supabase.from("meal_log_entries").select(
+      `id, barcode, portions, meal_type, logged_at, nutrition_basis, basis_quantity, basis_quantity_unit, ${snapshot ? "nutrition_snapshot," : ""} products(name_en, name_th, brand, quantity, nova_group, nutriscore_grade, nutriments)`
     )
     .eq("user_id", userId)
     .gte("logged_at", startUTC.toISOString())
     .lt("logged_at", endUTC.toISOString())
     .order("logged_at", { ascending: false });
+
+  let { data, error } = await query(true);
+  // During rollout keep existing history readable until migration 010 is applied.
+  if (error?.code === "42703" && error.message.includes("nutrition_snapshot")) {
+    ({ data, error } = await query(false));
+  }
 
   if (error) throw error;
 
@@ -134,6 +140,7 @@ export async function insertMealLogEntry(
       nutrition_basis: basis.nutritionBasis,
       basis_quantity: basis.basisQuantity,
       basis_quantity_unit: basis.basisQuantityUnit,
+      ...(basis.nutritionSnapshot ? { nutrition_snapshot: basis.nutritionSnapshot } : {}),
     })
     .select("id, barcode, portions, meal_type, logged_at")
     .single();

@@ -85,7 +85,7 @@ const UPF_LEVEL_LABEL_KEY: Record<keyof typeof scoreColors.upf, TranslationKey> 
  * plainly here rather than pretending Nutri-Score has more influence than it actually does.
  */
 function computeGoalMatch(novaGroup: NovaGroup): boolean {
-  return novaGroup <= 2;
+  return novaGroup !== null && novaGroup <= 2;
 }
 
 export default function ProductAnalysis() {
@@ -308,7 +308,7 @@ function ProductHeader({ result }: { result: AnalysisResult }) {
 
       <View style={{ flexDirection: "row", gap: space.xl, marginTop: space.md }}>
         <View style={{ alignItems: "center", gap: 4 }}>
-          <ScoreBadge kind="nova" value={result.novaGroup} />
+          {result.novaGroup !== null ? <ScoreBadge kind="nova" value={result.novaGroup} /> : <Text style={[type("title2"), { color: colors.text2 }]}>—</Text>}
           <Text style={[type("caption", "600"), { color: colors.text2 }]}>NOVA</Text>
         </View>
         <View style={{ alignItems: "center", gap: 4 }}>
@@ -354,10 +354,11 @@ function ProductHeader({ result }: { result: AnalysisResult }) {
   );
 }
 
-function UpfLevelCard({ trafficLight }: { trafficLight: TrafficLight }) {
+function UpfLevelCard({ trafficLight }: { trafficLight: TrafficLight | null }) {
   const { t } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
+  if (trafficLight == null) return <Card><Text style={[type("body"), { color: colors.text2 }]}>{t("upfLevelLabel")}: —</Text></Card>;
   const level = UPF_LEVEL_BY_TRAFFIC[trafficLight];
   const color = colors[scoreColors.upf[level]];
 
@@ -506,6 +507,7 @@ function GoalMatchCard({
   if (profileState === "loading") {
     return <Card loading>{null}</Card>;
   }
+  if (novaGroup === null) return <Card><Text style={[type("body"), { color: colors.text2 }]}>{t("keyNotesUnavailable")}</Text></Card>;
 
   // "error" (เช็คไม่สำเร็จเลย) ต้องอ่านต่างจาก "ไม่มี goal ตั้งไว้" ให้เห็น — ก่อนหน้านี้ทั้งสองเคส
   // ยุบเป็นข้อความเดียวกัน ("ยังไม่มีข้อมูลเป้าหมาย") ทำให้ GET /api/me ที่พังจริง (500 เพราะ migration

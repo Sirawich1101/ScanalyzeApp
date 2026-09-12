@@ -17,11 +17,12 @@ export interface StepperProps {
   max: number;
   onChange: (next: number) => void;
   unit?: string;
+  step?: number;
 }
 
 const BUTTON_SIZE = 44;
 
-export function Stepper({ value, min, max, onChange, unit }: StepperProps) {
+export function Stepper({ value, min, max, onChange, unit, step = 1 }: StepperProps) {
   const { colors } = useAppearance();
   const type = useType();
 
@@ -30,12 +31,12 @@ export function Stepper({ value, min, max, onChange, unit }: StepperProps) {
 
   return (
     <View style={styles.row}>
-      <StepButton icon="minus" disabled={atMin} onPress={() => onChange(Math.max(min, value - 1))} />
+      <StepButton icon="minus" disabled={atMin} onPress={() => onChange(Math.max(min, value - step))} />
       <Text style={[type("headline"), { color: colors.text1, minWidth: 40, textAlign: "center" }]}>
         {value}
         {unit ? <Text style={[type("footnote"), { color: colors.text2 }]}> {unit}</Text> : null}
       </Text>
-      <StepButton icon="plus" disabled={atMax} onPress={() => onChange(Math.min(max, value + 1))} />
+      <StepButton icon="plus" disabled={atMax} onPress={() => onChange(Math.min(max, value + step))} />
     </View>
   );
 }

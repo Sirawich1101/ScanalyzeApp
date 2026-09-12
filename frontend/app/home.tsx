@@ -19,7 +19,7 @@
  */
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
@@ -103,7 +103,7 @@ export default function Home() {
       return;
     }
     if (index === 1) {
-      Alert.alert(t("notAvailableYet"));
+      router.push("/overview");
       return;
     }
     setActiveTab(index);
@@ -309,14 +309,14 @@ function RecentScanRow({ scan, loading }: { scan?: ScanHistoryEntry; loading?: b
   const brandLabel = pickedBrand && !isBrandDerivedName(scan.name, pickedBrand) ? pickedBrand : null;
   const time = formatRelativeTime(scan.scannedAt, t);
   const subtitle = brandLabel ? `${brandLabel} · ${time}` : time;
-  const dotColor = scoreColors.nova[scan.novaGroup].fill;
+  const dotColor = scan.novaGroup == null ? colors.text3 : scoreColors.nova[scan.novaGroup].fill;
 
   return (
     <View style={containerStyle}>
       <ListRow
         title={scan.name}
         subtitle={subtitle}
-        trailing={<ListRowDotPill dotColor={dotColor} label={`NOVA ${scan.novaGroup}`} />}
+        trailing={<ListRowDotPill dotColor={dotColor} label={scan.novaGroup == null ? "NOVA —" : `NOVA ${scan.novaGroup}`} />}
       />
     </View>
   );

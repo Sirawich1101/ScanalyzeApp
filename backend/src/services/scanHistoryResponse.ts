@@ -10,7 +10,7 @@ export interface ScanHistoryEntryResponse {
    * เลย — ดู analyzeLabel.ts) frontend ใช้ตัดสินใจว่าจะโชว์บรรทัดยี่ห้อแยกจาก name ไหม (เดียวกับที่
    * meal-log.tsx's isBrandDerivedName ทำกับ /api/meal-log's brand อยู่แล้ว) */
   brand: string | null;
-  novaGroup: NovaGroup;
+  novaGroup: NovaGroup | null;
 }
 
 function isNovaGroup(value: unknown): value is NovaGroup {
@@ -23,13 +23,13 @@ function isNovaGroup(value: unknown): value is NovaGroup {
  * เปลี่ยนไปในอนาคต หรือ jsonb ที่เขียนผิดรูปแบบไปแล้วจริงๆ — คืน null แล้วข้ามแถวนั้นไปเงียบๆ ดีกว่า
  * throw จนทำให้ /api/scan-history พังทั้งเส้นเพราะแถวเดียวที่เสีย
  */
-function extractProduct(result: unknown): { name: string; brand: string | null; novaGroup: NovaGroup } | null {
+function extractProduct(result: unknown): { name: string; brand: string | null; novaGroup: NovaGroup | null } | null {
   if (typeof result !== "object" || result === null) return null;
   const product = (result as Record<string, unknown>).product;
   if (typeof product !== "object" || product === null) return null;
 
   const { name, brand, novaGroup } = product as Record<string, unknown>;
-  if (typeof name !== "string" || !isNovaGroup(novaGroup)) return null;
+  if (typeof name !== "string" || (novaGroup !== null && !isNovaGroup(novaGroup))) return null;
 
   return { name, brand: typeof brand === "string" ? brand : null, novaGroup };
 }
