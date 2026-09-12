@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { createHash } from "node:crypto";
+import { getServingOptions, selectServing } from "../services/servingOptions";
 
 import { getUserIdFromRequest } from "../lib/auth";
 import {
@@ -10,6 +12,18 @@ import {
 import { buildMealLogResponse, parseDateParam, todayInBangkok } from "../services/mealLogSummary";
 
 export const mealLogRouter = Router();
+const versionOf = (options: unknown) => createHash("sha256").update(JSON.stringify(options)).digest("hex");
+
+mealLogRouter.get("/meal-log/serving-options/:barcode", async (req, res) => {
+  try {
+    const product = await findProductByBarcode(req.params.barcode);
+    if (!product) return res.status(404).json({ error: "product_not_found", message: "ไม่พบสินค้า" });
+    const options = await getServingOptions(product);
+    return res.json({ ...options, version: versionOf(options) });
+  } catch {
+    return res.status(503).json({ error: "serving_unavailable", message: "โหลดหน่วยบริโภคไม่ได้ กรุณาลองใหม่" });
+  }
+});
 
 mealLogRouter.get("/meal-log", async (req, res) => {
   const userId = await getUserIdFromRequest(req.headers.authorization);
@@ -38,7 +52,10 @@ mealLogRouter.post("/meal-log", async (req, res) => {
     return res.status(401).json({ error: "unauthorized", message: "กรุณาเข้าสู่ระบบก่อนใช้งาน" });
   }
 
-  const { barcode, portions, mealType } = req.body ?? {};
+  const { barcode, portions, mealType, servingMode, packageQuantity, servingVersion } = req.body ?? {};
+  if (portions !== undefined && (typeof portions !== "number" || !Number.isFinite(portions) || portions <= 0 || portions > 20)) {
+    return res.status(400).json({ error: "invalid_portions", message: "จำนวนที่กินต้องมากกว่า 0 และไม่เกิน 20" });
+  }
 
   if (!barcode || typeof barcode !== "string") {
     return res.status(400).json({ error: "invalid_barcode", message: "รูปแบบบาร์โค้ดไม่ถูกต้อง" });
@@ -59,7 +76,17 @@ mealLogRouter.post("/meal-log", async (req, res) => {
 
     // ตัดสินใจฐานการคำนวณ "ตอนนี้เลย" จาก product ที่เพิ่ง query มา ไม่ใช่ปล่อยให้อ่านย้อนหลังทีหลัง
     // ต้องเดาว่าตอนบันทึกจริงรู้ขนาดบรรจุภัณฑ์ไหม (ดูเหตุผลยาวใน migration 009)
-    const basis = computeNutritionBasis(product);
+    let basis = computeNutritionBasis(product);
+    if (servingMode !== undefined) {
+      const options = await getServingOptions(product);
+      if (servingVersion !== versionOf(options)) {
+        return res.status(409).json({ error: "serving_changed", message: "ข้อมูลหน่วยบริโภคเปลี่ยน กรุณาปิดแล้วเปิดหน้าบันทึกใหม่" });
+      }
+      try { basis = selectServing(options, servingMode, packageQuantity); }
+      catch (err) {
+        return res.status(400).json({ error: "invalid_serving", message: (err as Error).message });
+      }
+    }
     const entry = await insertMealLogEntry(userId, barcode, portions ?? 1, mealType ?? null, basis);
 
     return res.status(201).json({
@@ -71,6 +98,9 @@ mealLogRouter.post("/meal-log", async (req, res) => {
     });
   } catch (err) {
     console.error("[meal-log] เพิ่มบันทึกการกินไม่สำเร็จ", err);
+    if ((err as { code?: string }).code === "PGRST204" || (err as { code?: string }).code === "23514") {
+      return res.status(503).json({ error: "migration_required", message: "ระบบหน่วยบริโภคยังไม่พร้อม กรุณาให้ผู้ดูแลรัน migration 010 ก่อนบันทึก" });
+    }
     return res.status(500).json({ error: "server_error", message: "เกิดข้อผิดพลาดในระบบ" });
   }
 });

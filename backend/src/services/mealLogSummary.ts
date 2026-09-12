@@ -39,6 +39,7 @@ export function parseDateParam(dateStr: string): { startUTC: Date; endUTC: Date 
 function nutrimentPer100g(nutriments: Record<string, unknown> | null | undefined, key: string): number | null {
   if (!nutriments) return null;
   const raw = nutriments[key];
+  if (raw === null || raw === undefined || raw === "") return null;
   const value = typeof raw === "number" ? raw : Number(raw);
   return Number.isFinite(value) ? value : null;
 }
@@ -65,7 +66,7 @@ export interface MealLogEntryResponse {
    * โดยเฉพาะ" เพื่อขึ้นป้ายที่ตรงกับตัวเลขจริง ("ต่อบรรจุภัณฑ์ (340 มล.)" หรือ "ต่อ 100 ก.") ไม่ใช่
    * เดาจากฐาน default เดียวกันทุกแถว เพราะแถวเก่า (ก่อน migration 009) กับแถวใหม่ในวันเดียวกัน
    * อาจมีฐานคนละอย่างกันจริงๆ */
-  nutritionBasis: "per_100g" | "package";
+  nutritionBasis: "per_100g" | "package" | "serving";
   basisQuantity: number | null;
   basisQuantityUnit: string | null;
 }
@@ -95,7 +96,7 @@ export interface MealLogResponse {
      * แบบปนกัน (เช่นแถวเก่าก่อน migration 009 อยู่วันเดียวกับแถวใหม่) ต้องบอกว่าผสมกัน ไม่ใช่เลือก
      * พูดฐานใดฐานหนึ่งเฉยๆ ซึ่งจะเป็นการโกหกอีกครึ่งของยอดรวม — null เมื่อไม่มีเอนทรีเลยในวันนั้น
      */
-    basis: "per_100g" | "package" | "mixed" | null;
+    basis: "per_100g" | "package" | "serving" | "mixed" | null;
   };
 }
 
@@ -125,14 +126,14 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
 
   const entries = rows.map((row) => {
     const product = row.products;
-    const nutriments = product?.nutriments;
+    const nutriments = row.nutrition_snapshot ?? product?.nutriments;
     const portions = Number(row.portions) || 0;
     // ตัวคูณจากฐานที่ "เก็บไว้ที่แถวเอง" (migration 009) ไม่ใช่คำนวณจาก products.product_quantity
     // สดๆ ตรงนี้ — แถวนี้บันทึกไว้แล้วว่าตอนนั้นรู้ขนาดบรรจุภัณฑ์ไหม เปลี่ยนไม่ได้ย้อนหลังแม้ products
     // จะถูก sync ทับด้วยขนาดใหม่ทีหลัง (ดูเหตุผลยาวในไฟล์ migration) — per_100g ตัวคูณเป็น 1 เสมอ
     // (พฤติกรรมเดิมก่อนรอบนี้), package คือ basis_quantity/100 (เช่น 340/100 = 3.4)
     const basisMultiplier =
-      row.nutrition_basis === "package" && row.basis_quantity ? row.basis_quantity / 100 : 1;
+      row.nutrition_basis !== "per_100g" && row.basis_quantity ? row.basis_quantity / 100 : 1;
     const entryMultiplier = portions * basisMultiplier;
     // brand ที่ส่งกลับไปเป็นค่าดิบ (อาจมีหลายชื่อคั่นด้วยจุลภาค) ไม่ตัดเหลือชื่อเดียวที่นี่ —
     // frontend เลือกชื่อที่ตรงภาษาปัจจุบันเอง ณ เวลา render (lib/productDisplay.ts's
@@ -201,12 +202,13 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
 
   // เปอร์เซ็นต์ของเอนทรีที่เป็น NOVA 4 (อาหารแปรรูปขั้นสูง) — ไม่มีเอนทรีเลย หา % ไม่ได้จริง (0/0)
   // ต่างจาก "มีเอนทรีแล้วไม่มีสักอันเป็น NOVA 4" ซึ่งเป็น 0% ที่วัดได้จริง
-  const upfPercent = entries.length > 0 ? Math.round((novaFourCount / entries.length) * 100) : null;
+  const knownNovaCount = entries.filter(entry => entry.nova != null && [1, 2, 3, 4].includes(entry.nova)).length;
+  const upfPercent = knownNovaCount > 0 ? Math.round((novaFourCount / knownNovaCount) * 100) : null;
 
   // นับจากฐาน "ทุกเอนทรีของวันนั้น" ไม่ใช่แค่เอนทรีที่มี nutriments จริง — ฐานเป็นคุณสมบัติของ
   // การบันทึก ไม่ใช่ของตัวเลขที่คำนวณได้ ต่อให้เอนทรีไม่มี nutriments เลยก็ยังมีฐานที่บันทึกไว้จริง
   const distinctBases = new Set(rows.map((row) => row.nutrition_basis));
-  const basis: "per_100g" | "package" | "mixed" | null =
+  const basis: "per_100g" | "package" | "serving" | "mixed" | null =
     distinctBases.size === 0 ? null : distinctBases.size > 1 ? "mixed" : [...distinctBases][0];
 
   return {

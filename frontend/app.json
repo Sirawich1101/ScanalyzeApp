@@ -55,7 +55,13 @@
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.604995494463-612b8k48eu0ba4vgmronn5qtj0pm6q8e"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

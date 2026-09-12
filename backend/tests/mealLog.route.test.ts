@@ -6,6 +6,33 @@ import { mealLogRouter } from "../src/routes/mealLog";
 import * as authLib from "../src/lib/auth";
 import * as mealLogStore from "../src/services/mealLogStore";
 import { todayInBangkok } from "../src/services/mealLogSummary";
+import * as serving from "../src/services/servingOptions";
+
+test("serving options -> whole package save freezes reviewed nutrients; stale versions rejected", async (t) => {
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(mealLogStore, "findProductByBarcode", async () => ({ barcode: "8859015707532", product_quantity: 33, product_quantity_unit: "g" }));
+  const options = serving.buildServingOptions({ serving_size: "240 ml", serving_quantity: 240,
+    product_quantity: 33, product_quantity_unit: "g", nutriments: { proteins_serving: 17, "energy-kcal_serving": 70 } }, "open_food_facts");
+  t.mock.method(serving, "getServingOptions", async () => options);
+  const insert = t.mock.method(mealLogStore, "insertMealLogEntry", async (...args: any[]) => {
+    assert.equal(args[4].nutritionBasis, "package");
+    assert.equal(args[4].basisQuantity, 480);
+    assert.equal(args[4].nutritionSnapshot.proteins_100g * 4.8, 34);
+    return { id: "test", barcode: args[1], portions: args[2], meal_type: "snack", logged_at: "2026-09-09T00:00:00Z" };
+  });
+  await withServer(async base => {
+    const response = await fetch(`${base}/api/meal-log/serving-options/8859015707532`);
+    const body = await response.json();
+    assert.equal(body.packageQuantity, null);
+    const send = (extra: object) => fetch(`${base}/api/meal-log`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ barcode: "8859015707532", portions: 1, servingMode: "package", packageQuantity: 480, servingVersion: body.version, ...extra }) });
+    assert.equal((await send({ servingVersion: "stale" })).status, 409);
+    assert.equal((await send({ portions: -1 })).status, 400);
+    assert.equal(insert.mock.callCount(), 0);
+    assert.equal((await send({})).status, 201);
+    assert.equal(insert.mock.callCount(), 1);
+  });
+});
 
 function makeApp() {
   const app = express();

@@ -6,6 +6,7 @@
  * state ที่ต้องกดจริงถึงจะเห็น (pressed, focused) ไม่ได้จำลองไว้แบบนิ่งๆ ในนี้
  * เพราะบนเครื่องจริงกด/โฟกัสของจริงได้อยู่แล้ว เชื่อถือได้กว่าการเลียนแบบ
  */
+import { Redirect } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -35,6 +36,11 @@ import { useType } from "@/lib/theme/useType";
 import { useLanguage } from "@/lib/i18n";
 
 export default function Showcase() {
+  if (!__DEV__) return <Redirect href="/" />;
+  return <DevShowcase />;
+}
+
+function DevShowcase() {
   const { colors, mode, setMode } = useAppearance();
   const { language, toggleLanguage } = useLanguage();
   const type = useType();

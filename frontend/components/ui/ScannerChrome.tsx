@@ -107,7 +107,7 @@ export function ScannerChrome({
           <Segmented
             items={[{ label: t("scanBarcodeMode") }, { label: t("scanAiMealMode") }]}
             index={mode === "barcode" ? 0 : 1}
-            onChange={(i) => onModeChange(i === 0 ? "barcode" : "aiMeal")}
+            onChange={(i) => { if (status !== "scanning") onModeChange(i === 0 ? "barcode" : "aiMeal"); }}
             fitContent
             glass
           />
@@ -118,14 +118,14 @@ export function ScannerChrome({
           glass circle, the shutter is a plain solid-white circle. A single rectangular
           GlassSurface behind all three (the previous shape) is a materially different glass
           treatment, not just a styling nit. */}
-      <View style={styles.controlRow}>
-        <ControlButton size={52} onPress={onPickPhoto} icon="photo" />
+      <View style={[styles.controlRow, { paddingBottom: Math.max(16, insets.bottom) }]}>
+        {onPickPhoto ? <ControlButton size={52} onPress={status === "scanning" ? undefined : onPickPhoto} icon="photo" /> : <View style={{ width: 52 }} />}
         {/* Barcode mode scans by auto-detect (onBarcodeScanned in scan.tsx) — the shutter has no
             job there. HANDOFF §4/09 shows one static 3-button cluster with no per-mode variant
             called out, so it stays visible (not hidden) but is disabled here: dimmed, no press
             feedback, no onPress firing. Silent no-op-but-looks-pressable was the audited defect. */}
-        <ShutterButton onPress={onCapture} ringColor={shutterRing} disabled={mode === "barcode"} />
-        <ControlButton size={52} onPress={onFlipCamera} icon="arrow.triangle.2.circlepath" />
+        <ShutterButton onPress={onCapture} ringColor={shutterRing} disabled={mode === "barcode" || status === "scanning"} />
+        <ControlButton size={52} onPress={status === "scanning" ? undefined : onFlipCamera} icon="arrow.triangle.2.circlepath" />
       </View>
     </View>
   );
@@ -171,7 +171,7 @@ function GradientScrim({
               left: 0,
               right: 0,
               // +1 covers the sub-pixel rounding gap between adjacent bands
-              height: bandHeight + 1,
+              height: bandHeight,
               backgroundColor: `rgba(11,15,14,${alpha.toFixed(3)})`,
             }}
           />
@@ -258,6 +258,7 @@ const styles = StyleSheet.create({
     // เอง (alignSelf:"center") ก็หดตามเนื้อหาเหมือนกัน ถ้าไม่ให้ minWidth ไว้จะไม่มีที่ให้ยืด
     // เจอจริง: ป้าย "Barcode" ถูกตัดเหลือ "Barco…" เพราะพื้นที่ทั้งก้อนแคบแค่ ~118px
     minWidth: 260,
+    maxWidth: "94%",
     // No padding here — Segmented's own `glass` track supplies it (see JSX comment above).
     borderRadius: radius.pill,
     overflow: "hidden",

@@ -125,7 +125,7 @@ export function Segmented({ items, index, onChange, disabled, fitContent, glass 
             ) : null}
             {item.label ? (
               <Text
-                style={[type("subhead"), { color: selected ? colors.brandPrimary : colors.text3, fontWeight: selected ? "600" : "400" }]}
+                style={[type("subhead", selected ? "600" : "400"), { color: glass ? (selected ? "#1C4A43" : "#FFFFFF") : selected ? colors.brandPrimary : colors.text3 }]}
                 numberOfLines={1}
               >
                 {item.label}

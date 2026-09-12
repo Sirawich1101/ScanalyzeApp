@@ -18,7 +18,7 @@ function formatUnit(unit: string, language: Language): string {
 }
 
 export interface NutritionBasisFields {
-  nutritionBasis: "per_100g" | "package";
+  nutritionBasis: "per_100g" | "package" | "serving";
   basisQuantity: number | null;
   basisQuantityUnit: string | null;
 }
@@ -34,6 +34,9 @@ export function formatNutritionBasisLabel(
   t: (key: TranslationKey) => string,
   language: Language
 ): string {
+  if (entry.nutritionBasis === "serving" && entry.basisQuantity != null && entry.basisQuantityUnit) {
+    return `${language === "th" ? "ต่อหน่วยบริโภค" : "per serving"} (${entry.basisQuantity} ${formatUnit(entry.basisQuantityUnit, language)})`;
+  }
   if (entry.nutritionBasis === "package" && entry.basisQuantity != null && entry.basisQuantityUnit) {
     const unit = formatUnit(entry.basisQuantityUnit, language);
     return `${t("perPackageLabel")} (${entry.basisQuantity} ${unit})`;

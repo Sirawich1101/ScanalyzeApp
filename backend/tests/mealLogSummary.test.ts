@@ -119,8 +119,8 @@ test("buildMealLogResponse: ไม่มี nutriments (products เป็น nu
   // ไม่มีเอนทรีไหนมี nutriments เลยสักตัว (qualifying count เป็น 0) → null ไม่ใช่ 0 ที่แปลว่า
   // "รวมแล้วได้ศูนย์จริง" — ต่างจาก upfPercent ด้านล่างที่นับจาก nova_group ซึ่ง e1 มีอยู่จริง
   assert.equal(result.summary.cal, null);
-  // e1 เป็น NOVA 4, e2 ไม่มีสินค้าเลยจึง nova เป็น null (ไม่นับเป็น NOVA 4) → 1 ใน 2 = 50%
-  assert.equal(result.summary.upfPercent, 50);
+  // Unknown classifications do not enter the denominator: one known NOVA, one NOVA 4.
+  assert.equal(result.summary.upfPercent, 100);
 });
 
 test("buildMealLogResponse: ชื่อสินค้าใช้ name_th ก่อน name_en เสมอ (ตาม pattern เดียวกับ productLookup.ts)", () => {

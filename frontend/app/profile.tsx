@@ -110,6 +110,19 @@ function summarizeAllergenIds(ids: string[], language: Language): string {
  * "loaded" คือค่าจริงที่ backend กำลังใช้อยู่ตอนนี้ */
 type ServerAllergenState = { status: "loading" } | { status: "loaded"; ids: string[] } | { status: "error" };
 
+async function fetchServerAllergenState(): Promise<ServerAllergenState> {
+  try {
+    const ids = await getMyAllergens();
+    // null ที่นี่หมายถึง "ไม่ล็อกอิน" ตามที่ getMyAllergens's comment ระบุ — จอนี้เข้าถึงได้เฉพาะ
+    // ตอนล็อกอินอยู่แล้วเท่านั้น เกิดขึ้นจริงไม่ได้ แต่ถ้าเกิดขึ้นก็ต้องถือเป็น "ไม่รู้ค่า" เหมือน error
+    // ไม่ใช่ "server มีรายการว่างเปล่า" (สองเคสนี้ต้องไม่ปนกันเป็นค่าเดียว — ต้นเหตุของปัญหานี้)
+    return ids !== null ? { status: "loaded", ids: fromCanonicalAllergens(ids) } : { status: "error" };
+  } catch (err) {
+    console.warn("[profile] ดึงสารก่อภูมิแพ้จากเซิร์ฟเวอร์ไม่สำเร็จ", err);
+    return { status: "error" };
+  }
+}
+
 export default function Profile() {
   const { t, language } = useLanguage();
   const { colors } = useAppearance();
@@ -144,17 +157,8 @@ export default function Profile() {
   const [allergenRetrying, setAllergenRetrying] = useState(false);
   const { name, initial, email, nameLoaded } = useDisplayIdentity();
 
-  async function loadServerAllergens() {
-    try {
-      const ids = await getMyAllergens();
-      // null ที่นี่หมายถึง "ไม่ล็อกอิน" ตามที่ getMyAllergens's comment ระบุ — จอนี้เข้าถึงได้เฉพาะ
-      // ตอนล็อกอินอยู่แล้วเท่านั้น เกิดขึ้นจริงไม่ได้ แต่ถ้าเกิดขึ้นก็ต้องถือเป็น "ไม่รู้ค่า" เหมือน error
-      // ไม่ใช่ "server มีรายการว่างเปล่า" (สองเคสนี้ต้องไม่ปนกันเป็นค่าเดียว — ต้นเหตุของปัญหานี้)
-      setServerAllergenState(ids !== null ? { status: "loaded", ids: fromCanonicalAllergens(ids) } : { status: "error" });
-    } catch (err) {
-      console.warn("[profile] ดึงสารก่อภูมิแพ้จากเซิร์ฟเวอร์ไม่สำเร็จ", err);
-      setServerAllergenState({ status: "error" });
-    }
+  function loadServerAllergens() {
+    void fetchServerAllergenState().then(setServerAllergenState);
   }
 
   useEffect(() => {
@@ -168,7 +172,9 @@ export default function Profile() {
       setLocalAllergenIds(localIds);
       setSelectedAllergens(localIds);
     });
-    loadServerAllergens();
+    void fetchServerAllergenState().then((state) => {
+      if (!cancelled) setServerAllergenState(state);
+    });
 
     return () => {
       cancelled = true;

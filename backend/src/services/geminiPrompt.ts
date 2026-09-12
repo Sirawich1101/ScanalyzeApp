@@ -117,6 +117,18 @@ export function parseGeminiResponse(text: string): GeminiLabelResult {
     .trim();
 
   const parsed = JSON.parse(cleaned);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid AI response");
+  for (const field of ["ingredients", "allergensInProduct"]) {
+    if (!Array.isArray(parsed[field]) || parsed[field].some((item: unknown) => typeof item !== "string" || !item.trim())) {
+      throw new Error(`Invalid AI field: ${field}`);
+    }
+  }
+  if (typeof parsed.rawText !== "string" || !parsed.rawText.trim() || !parsed.ingredients.length) {
+    throw new Error("Label text is incomplete");
+  }
+  for (const field of ["novaReasonTh", "novaReasonEn"]) {
+    if (parsed[field] != null && typeof parsed[field] !== "string") throw new Error(`Invalid AI field: ${field}`);
+  }
 
   const nova = Number(parsed.novaGroup);
   if (![1, 2, 3, 4].includes(nova)) {

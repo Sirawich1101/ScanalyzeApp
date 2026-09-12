@@ -1,7 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { saveToSupabase } from "../services/productLookup";
 import { getUserIdFromRequest, resolveAllergenCheck } from "../lib/auth";
 import { recordScan } from "../services/scanHistoryStore";
 import { novaGroupToTrafficLight } from "../types";
@@ -9,12 +8,13 @@ import { buildImagePrompt, parseGeminiResponse } from "../services/geminiPrompt"
 import { buildUpfExplainer, buildKeyNotes } from "../services/productExplainer";
 import { requireEnv } from "../config/env";
 
-// ชื่อเดียวกับที่ saveToSupabase() เขียนลง products.name_th จริงตอนไม่มีบาร์โค้ดให้ดูจากที่อื่น —
-// ใช้ค่าเดียวกันตรงนี้เพื่อให้ scan_history's snapshot สอดคล้องกับสิ่งที่ products table เก็บจริง
+// Display name for image-only scan history; image results never overwrite the catalog.
 const UNKNOWN_PRODUCT_NAME_TH = "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)";
 
 export const analyzeLabelRouter = Router();
-const upload = multer({ storage: multer.memoryStorage() });
+const imageRequests = new Map<string, { count: number; until: number }>();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 2 },
+  fileFilter: (_req, file, cb) => cb(null, ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) });
 
 // สร้างตอนเรียกครั้งแรก ไม่ใช่ตอน import
 // เพราะ requireEnv จะ throw ถ้าไม่มี key ซึ่งไม่ควรเกิดตอนโหลดโมดูล
@@ -29,7 +29,24 @@ function geminiClient(): GoogleGenerativeAI {
   return genAI;
 }
 
-analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, res) => {
+analyzeLabelRouter.post("/analyze-label", async (req, res, next) => {
+  try {
+    const userId = await getUserIdFromRequest(req.headers.authorization);
+    if (!userId) { res.status(401).json({ error: "unauthorized", message: "กรุณาเข้าสู่ระบบก่อนอ่านฉลากด้วย AI" }); return; }
+    const now = Date.now();
+    for (const [key, entry] of imageRequests) if (entry.until <= now) imageRequests.delete(key);
+    const entry = imageRequests.get(userId) ?? { count: 0, until: now + 60000 };
+    if (entry.count >= 5) { res.status(429).json({ error: "rate_limit", message: "วิเคราะห์หลายครั้งเกินไป กรุณารอ 1 นาที" }); return; }
+    entry.count += 1;
+    imageRequests.set(userId, entry);
+    next();
+  } catch { res.status(503).json({ error: "auth_unavailable", message: "ตรวจสอบบัญชีไม่ได้ กรุณาลองใหม่" }); }
+}, (req, res, next) => {
+  upload.single("image")(req, res, err => {
+    if (err) { res.status(413).json({ error: "image_upload_invalid", message: "กรุณาใช้ภาพ JPEG/PNG/WebP ขนาดไม่เกิน 8 MB" }); return; }
+    next();
+  });
+}, async (req, res) => {
   const file = req.file;
   const { barcode } = req.body ?? {};
 
@@ -38,18 +55,18 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
   }
 
   try {
-    const model = geminiClient().getGenerativeModel({ model: "gemini-3.6-flash" });
+    const model = geminiClient().getGenerativeModel({ model: process.env.GEMINI_MODEL || "gemini-3.6-flash" });
     const result = await model.generateContent([
       buildImagePrompt(),
       { inlineData: { data: file.buffer.toString("base64"), mimeType: file.mimetype } },
-    ]);
+    ], { timeout: 45000 });
 
     const parsed = parseGeminiResponse(result.response.text());
     const novaGroup = parsed.novaGroup;
     const allergensInProduct = parsed.allergensInProduct;
 
-    // Gemini อ่านจากฉลากจริง จึงถือว่าเชื่อถือได้ ต่างจาก tags ของ Open Food Facts
-    const allergensVerified = true;
+    // AI is not proof that an allergen is absent, especially with an incomplete label.
+    const allergensVerified = parsed.confidence === "high" && allergensInProduct.length > 0;
     const allergenCheck = await resolveAllergenCheck(
       req.headers.authorization,
       allergensInProduct,
@@ -90,17 +107,8 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
     };
 
     if (barcode) {
-      await saveToSupabase({
-        barcode,
-        name: UNKNOWN_PRODUCT_NAME_TH,
-        imageUrl: null,
-        ingredients: response.ingredients,
-        novaGroup: response.novaGroup,
-        trafficLight: response.trafficLight,
-        allergensInProduct,
-        allergensVerified: true,
-        source: "gemini",
-      });
+      // Never overwrite a shared catalog entry with an unverified image result.
+      // Image analysis is returned to the caller without mutating product nutrition.
 
       // บันทึกประวัติการสแกน (K.6) เฉพาะตอนมี barcode เท่านั้น — scan_history.barcode เป็น not null
       // (003) และ endpoint นี้ไม่บังคับให้ส่ง barcode มาด้วยเสมอไป (โหมด AI Meal Scan ถ่ายรูปมื้ออาหาร
@@ -129,6 +137,9 @@ analyzeLabelRouter.post("/analyze-label", upload.single("image"), async (req, re
     return res.status(200).json(response);
   } catch (err) {
     console.error("[analyze-label]", err);
-    return res.status(500).json({ error: "image_unreadable", message: "อ่านภาพไม่ออก กรุณาถ่ายใหม่ให้ชัดขึ้น" });
+    const status = (err as { status?: number }).status;
+    if (status === 429) return res.status(503).json({ error: "ai_quota", message: "บริการ AI ถึงขีดจำกัดชั่วคราว กรุณาลองภายหลัง" });
+    if (status === 401 || status === 403 || status === 404) return res.status(503).json({ error: "ai_configuration", message: "บริการ AI ยังไม่พร้อม ผู้ดูแลต้องตรวจการตั้งค่า" });
+    return res.status(502).json({ error: "ai_analysis_failed", message: "วิเคราะห์ฉลากไม่สำเร็จ อาจเป็นภาพไม่ชัดหรือบริการ AI ขัดข้อง กรุณาลองใหม่" });
   }
 });

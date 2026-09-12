@@ -55,7 +55,7 @@ const palette = {
     progressFillStandalone: '#4FA394', // 4.92:1 on surface-2
     text1: '#F2EFE9',
     text2: '#A9B3AF',
-    text3: '#77817D',
+    text3: '#9AA6A1',
     success: '#35B06E',
     warning: '#E0A24A',
     danger: '#FF6B57',

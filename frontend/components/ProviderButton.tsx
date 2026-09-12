@@ -19,16 +19,19 @@ export interface ProviderButtonProps {
   provider: Provider;
   label: string;
   onPress?: () => void;
+  disabled?: boolean;
 }
 
-export function ProviderButton({ provider, label, onPress }: ProviderButtonProps) {
+export function ProviderButton({ provider, label, onPress, disabled = false }: ProviderButtonProps) {
   const { colors } = useAppearance();
   const type = useType();
 
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       style={({ pressed }) => ({
         width: "100%",
         height: 52,
@@ -40,8 +43,8 @@ export function ProviderButton({ provider, label, onPress }: ProviderButtonProps
         alignItems: "center",
         justifyContent: "center",
         gap: space.sm,
-        opacity: pressed ? 0.92 : 1,
-        transform: [{ scale: pressed ? 0.97 : 1 }],
+        opacity: disabled ? 0.5 : pressed ? 0.92 : 1,
+        transform: [{ scale: pressed && !disabled ? 0.97 : 1 }],
       })}
     >
       <View style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center" }}>

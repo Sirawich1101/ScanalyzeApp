@@ -23,8 +23,8 @@
  */
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Image, Linking, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
@@ -35,7 +35,6 @@ import { useLanguage } from "@/lib/i18n";
 import { radius, space } from "@/lib/theme/tokens";
 import type { AnalysisResult, AnalyzeLabelResponse, ScanResponse } from "@/lib/types";
 
-const VIEWFINDER = { top: 333, left: 46, width: 301, height: 186 };
 
 type ScanUiStatus = "idle" | "loading" | "error";
 
@@ -104,7 +103,11 @@ function errorMessageOf(err: unknown): string {
 }
 
 export default function Scan() {
-  const { t } = useLanguage();
+  const { width, height } = useWindowDimensions();
+  const frameWidth = Math.min(340, width - 64);
+  const VIEWFINDER = { top: Math.max(200, height * 0.39), left: (width - frameWidth) / 2, width: frameWidth, height: Math.min(186, height * 0.22) };
+  const { t, language } = useLanguage();
+  const th = language === "th";
   const router = useRouter();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
@@ -113,6 +116,16 @@ export default function Scan() {
   const [facing, setFacing] = useState<"back" | "front">("back");
   const [status, setStatus] = useState<ScanUiStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const generation = useRef(0);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (status !== "loading") return;
+    const start = Date.now();
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [status]);
   const cameraRef = useRef<CameraView>(null);
   // guard ด้วย ref ไม่ใช่ state เพราะ setState ไม่ sync — กดชัตเตอร์รัวๆ สองครั้งในติ๊กเดียวกัน
   // จะอ่าน status เดิม (ยังเป็น "idle") ได้ทั้งคู่ ยิง analyzeLabel() ซ้อนกันสองคำขอ
@@ -123,10 +136,13 @@ export default function Scan() {
   // จะปิด onBarcodeScanned ตลอดไป เพราะ Stack navigator ไม่ remount component เดิมตอน back()
   useFocusEffect(
     useCallback(() => {
+      setFocused(true);
       setScanned(false);
+      setPreview(null);
       setStatus("idle");
       setErrorMessage(null);
       inFlightRef.current = false;
+      return () => { generation.current += 1; setFocused(false); };
     }, [])
   );
 
@@ -141,7 +157,7 @@ export default function Scan() {
       <SafeAreaView style={[styles.screen, styles.centerContent]}>
         <Text style={styles.permissionTitle}>{t("scanPermissionTitle")}</Text>
         <Text style={styles.permissionText}>{t("scanPermissionBody")}</Text>
-        <Button title={t("scanPermissionButton")} variant="primary" onPress={requestPermission} />
+        <Button title={permission.canAskAgain ? t("scanPermissionButton") : (th ? "เปิดการตั้งค่า" : "Open settings")} variant="primary" onPress={permission.canAskAgain ? requestPermission : () => Linking.openSettings()} />
       </SafeAreaView>
     );
   }
@@ -154,6 +170,7 @@ export default function Scan() {
     setStatus("idle");
     setErrorMessage(null);
     setScanned(false);
+    setPreview(null);
   }
 
   async function handleBarcodeScanned({ data }: { data: string }) {
@@ -161,10 +178,13 @@ export default function Scan() {
     if (scanned || inFlightRef.current) return;
     inFlightRef.current = true;
     setScanned(true);
+    setElapsed(0);
     setStatus("loading");
+    const requestGeneration = generation.current;
 
     try {
       const response = await scanBarcode(data);
+      if (requestGeneration !== generation.current) return;
       const result = fromScanResponse(response);
 
       if (!result) {
@@ -179,10 +199,11 @@ export default function Scan() {
       setStatus("idle");
       goToAnalysis(result);
     } catch (err) {
+      if (requestGeneration !== generation.current) return;
       setStatus("error");
       setErrorMessage(errorMessageOf(err));
     } finally {
-      inFlightRef.current = false;
+      if (requestGeneration === generation.current) inFlightRef.current = false;
     }
   }
 
@@ -194,20 +215,26 @@ export default function Scan() {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
 
+    setElapsed(0);
     setStatus("loading");
+    const requestGeneration = generation.current;
     try {
       const photo = await cameraRef.current?.takePictureAsync({ quality: 0.7 });
       if (!photo) throw new Error("ถ่ายรูปไม่สำเร็จ กรุณาลองใหม่");
+      if (requestGeneration !== generation.current) return;
+      setPreview(photo.uri);
 
       const response = await analyzeLabel({ uri: photo.uri, name: "label.jpg", type: "image/jpeg" });
+      if (requestGeneration !== generation.current) return;
       const result = fromAnalyzeLabelResponse(response, t("unidentifiedProductFromPhoto"));
       setStatus("idle");
       goToAnalysis(result);
     } catch (err) {
+      if (requestGeneration !== generation.current) return;
       setStatus("error");
       setErrorMessage(errorMessageOf(err));
     } finally {
-      inFlightRef.current = false;
+      if (requestGeneration === generation.current) inFlightRef.current = false;
     }
   }
 
@@ -215,12 +242,14 @@ export default function Scan() {
     <View style={styles.screen}>
       <CameraView
         ref={cameraRef}
+        active={focused && !preview}
         style={StyleSheet.absoluteFill}
         facing={facing}
         enableTorch={torch}
         barcodeScannerSettings={{ barcodeTypes: ["ean13", "ean8"] }}
         onBarcodeScanned={mode === "barcode" && !scanned && status === "idle" ? handleBarcodeScanned : undefined}
       />
+      {preview ? <Image source={{ uri: preview }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={th ? "ภาพฉลากที่กำลังวิเคราะห์" : "Captured label"} /> : null}
 
       {/* 4-band spotlight scrim around the viewfinder — see file header note */}
       <View style={[styles.scrimBand, { top: 0, left: 0, right: 0, height: VIEWFINDER.top }]} />
@@ -257,23 +286,18 @@ export default function Scan() {
           what's behind it, so it gets the standard barcode-scanner-hint pill treatment
           instead of relying on a text shadow alone. */}
       <View style={[styles.hintWrap, { bottom: 196 }]} pointerEvents="none">
-        <Text style={styles.hint}>{mode === "barcode" ? t("scanHint") : t("scanAiMealMode")}</Text>
+        <Text style={[styles.hint, { lineHeight: 26, marginHorizontal: 24 }]}>{mode === "barcode" ? (th ? "เล็งบาร์โค้ดในกรอบ • สแกนอัตโนมัติ" : "Align the barcode • Scans automatically") : (th ? "ถ่ายส่วนผสมให้ชัดและครบ\nหลีกเลี่ยงแสงสะท้อน แล้วกดถ่าย" : "Fit the full ingredients label\nAvoid glare, then tap capture")}</Text>
       </View>
 
       <ScannerChrome
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={(next) => { if (inFlightRef.current) return; resetAfterError(); setMode(next); }}
         torch={torch}
         onTorchToggle={() => setTorch((v) => !v)}
         onCapture={handleCapture}
         onClose={() => router.back()}
         onFlipCamera={() => setFacing((f) => (f === "back" ? "front" : "back"))}
-        // expo-image-picker ไม่ใช่ dependency ของโปรเจกต์นี้ (เช็คแล้ว: ไม่มีใน package.json/
-        // node_modules — มีแค่ expo-camera) เป็น native module จริง ต่อเข้าตอนนี้เลยไม่ได้ ต้องเพิ่ม
-        // dependency + native rebuild ก่อน (ไม่ใช่แค่ Metro reload) เดิมปุ่มนี้เป็น console.log
-        // เฉยๆ แต่ยัง render press feedback เต็มรูปแบบเหมือนกดแล้วทำงานจริง — เปลี่ยนเป็นข้อความ
-        // ตรงไปตรงมาแทนไปก่อน
-        onPickPhoto={() => Alert.alert(t("notAvailableYet"))}
+        // Photo-library control is hidden until a real picker is connected.
         status={status === "error" ? "error" : status === "loading" ? "scanning" : "idle"}
       />
 
@@ -282,6 +306,8 @@ export default function Scan() {
           <View style={styles.overlayCard}>
             <ActivityIndicator color="#FAFAF8" size="large" />
             <Text style={styles.overlayText}>{t("scanAnalyzing")}</Text>
+            <Text style={[styles.overlayText, { fontSize: 14, lineHeight: 22 }]}>{th ? `รอแล้ว ${elapsed} วินาที • ไม่ต้องถ่ายซ้ำ` : `${elapsed}s elapsed • No need to capture again`}</Text>
+            {elapsed >= 15 ? <Text style={[styles.overlayText, { fontSize: 14 }]}>{th ? "ยังรอผลจากเซิร์ฟเวอร์ คุณสามารถปิดหน้านี้ได้" : "Still waiting for the server. You can close this screen."}</Text> : null}
           </View>
         </View>
       ) : null}

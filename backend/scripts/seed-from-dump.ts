@@ -43,7 +43,7 @@ interface Stats {
 }
 
 /**
- * แถวที่ตรงกับ schema ใหม่ของ products (migration 004) — ไม่ใช่ `Product` เดิมจาก `../src/types`
+ * แถวที่ตรงกับ schema ใหม่ของ products (migrations 004 + 009) — ไม่ใช่ `Product` เดิมจาก `../src/types`
  * (นั่นคือ shape ที่ API คืนให้ frontend, ไม่มี brand/quantity/nutriscore_grade/nutriments ฯลฯ)
  * เก็บ allergens_tags เป็น tag ดิบของ OFF (en:milk แบบนี้) ไม่แปลงเป็นไทยตอน seed — การแปลงเป็น
  * ชื่อไทยเกิดตอน "อ่าน" ใน productLookup.ts's searchSupabase() ไม่ใช่ตอนเขียนที่นี่
@@ -64,6 +64,8 @@ interface OffCatalogRow {
   categoriesTags: string[];
   additivesTags: string[];
   nutriments: Record<string, unknown> | null;
+  productQuantity: number | null;
+  productQuantityUnit: string | null;
 }
 
 /** แปลง 1 บรรทัดใน dump เป็นแถว products ของเรา — คืน null ถ้าใช้ไม่ได้ */
@@ -81,6 +83,14 @@ function toProduct(raw: any): OffCatalogRow | null {
   // เพราะไม่มีสัญญาณว่าฟิลด์ทั่วไปเป็นอังกฤษ (ยืนยันจากของจริงตอนแก้ productLookup.ts: บาร์โค้ด
   // 3017620422003 ฟิลด์ทั่วไปเป็นภาษาฝรั่งเศส ทั้งที่ product_name_en มีค่าแยกต่างหากอยู่แล้ว)
   const allergenTags: string[] = raw.allergens_tags ?? [];
+  // ใช้ normalization เดียวกับ productLookup.ts's live OFF path: dump เก่าบางแถวเก็บตัวเลขเป็น
+  // string และค่าที่ไม่เป็นจำนวนบวกใช้เป็นฐาน "ต่อบรรจุภัณฑ์" ไม่ได้ จึงเก็บ null อย่างตรงไปตรงมา
+  const productQuantityRaw =
+    typeof raw.product_quantity === "number" ? raw.product_quantity : Number(raw.product_quantity);
+  const productQuantity =
+    Number.isFinite(productQuantityRaw) && productQuantityRaw > 0 ? productQuantityRaw : null;
+  const productQuantityUnit: string | null =
+    productQuantity !== null ? raw.product_quantity_unit || null : null;
 
   return {
     barcode: String(barcode),
@@ -99,6 +109,8 @@ function toProduct(raw: any): OffCatalogRow | null {
     categoriesTags: raw.categories_tags ?? [],
     additivesTags: raw.additives_tags ?? [],
     nutriments: raw.nutriments ?? null,
+    productQuantity,
+    productQuantityUnit,
   };
 }
 
@@ -160,6 +172,8 @@ async function main() {
           categories_tags: p.categoriesTags,
           additives_tags: p.additivesTags,
           nutriments: p.nutriments,
+          product_quantity: p.productQuantity,
+          product_quantity_unit: p.productQuantityUnit,
           // ตายตัวเป็น off_bulk เสมอ — สคริปต์นี้คือ path bulk-sync ของ 'off_bulk'/'off_live'
           // ตามที่ migration 004 กำหนดไว้ (ต่างจาก productLookup.ts's searchOpenFoodFacts ที่
           // เขียน off_live ตอนค้นสดทีละบาร์โค้ด)

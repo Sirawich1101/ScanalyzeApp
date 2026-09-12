@@ -25,12 +25,39 @@ import { space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
 
 export default function NewPassword() {
+  const { fromRecovery } = useLocalSearchParams<{ fromRecovery?: string }>();
+
+  // Mount the session gate only for the value reset-password.tsx supplies after it has
+  // established a recovery session. A query transition away from and back to "1" therefore
+  // creates a fresh gate with no remembered session result.
+  return fromRecovery === "1" ? <RecoveryPassword /> : <RecoveryLinkRequired />;
+}
+
+function RecoveryLinkRequired() {
+  const { t } = useLanguage();
+  const { colors } = useAppearance();
+  const type = useType();
+  const router = useRouter();
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
+        <Icon name="lock" size={52} color={colors.text3} />
+        <Text style={[type("subhead"), { color: colors.text2, textAlign: "center", marginTop: 18, marginBottom: space.xl }]}>
+          {t("authRecoveryLinkRequired")}
+        </Text>
+        <Button title={t("backToLogin")} variant="primary" onPress={() => router.replace("/login")} />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function RecoveryPassword() {
   const { t } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { fromRecovery } = useLocalSearchParams<{ fromRecovery?: string }>();
 
   const [hasSession, setHasSession] = useState<boolean | null>(null);
   const [password, setPassword] = useState("");
@@ -41,15 +68,9 @@ export default function NewPassword() {
   const [backNavigating, setBackNavigating] = useState(false);
 
   useEffect(() => {
-    // fromRecovery="1" มาจาก reset-password.tsx เท่านั้น หลัง establishSessionFromDeepLink()
-    // คืน "established" จริง — เช็คคู่กับ getSession() (ไม่ใช่เช็ค session อย่างเดียว) เพราะ
-    // getSession() คืนค่า truthy ให้ session "ใดๆ" ที่มีอยู่ก่อนแล้วด้วย แยกไม่ออกว่าเป็น
-    // recovery session ที่เพิ่งสำเร็จจริง หรือ session เก่าที่ค้างอยู่จากตอนอื่น (เช่นมาจอนี้ตรงๆ
-    // โดยไม่ผ่านลิงก์เลย) — ต้องผ่านทั้งสองเงื่อนไขถึงจะให้ตั้งรหัสผ่านใหม่ได้
-    if (fromRecovery !== "1") {
-      setHasSession(false);
-      return;
-    }
+    // Parent mounts this component only when reset-password.tsx has supplied fromRecovery="1"
+    // after establishSessionFromDeepLink() reported "established". It must still check the
+    // live session: the query flag alone is not enough to authorize a password update.
     let cancelled = false;
     getSupabase()
       .auth.getSession()
@@ -62,7 +83,7 @@ export default function NewPassword() {
     return () => {
       cancelled = true;
     };
-  }, [fromRecovery]);
+  }, []);
 
   async function handleUpdatePassword() {
     if (password !== confirmPassword) {
@@ -96,23 +117,11 @@ export default function NewPassword() {
   }
 
   // เช็ค !done ไว้ด้วย ไม่ใช่แค่ !hasSession — handleUpdatePassword() ทำ signOut() หลังตั้งรหัสผ่านสำเร็จ
-  // ตั้งใจ (ดูคอมเมนต์ในฟังก์ชันนั้น) แปลว่า getSession() ถ้าถูกเรียกซ้ำหลังจากนั้น (เช่น effect นี้
-  // re-run เพราะ fromRecovery เปลี่ยน หรือ remount) จะเจอ session เป็น null แล้ว — ถ้าเช็คแค่ !hasSession
+  // ตั้งใจ (ดูคอมเมนต์ในฟังก์ชันนั้น) แปลว่าเมื่อ component นี้ mount ใหม่แล้ว getSession() เจอ session
+  // เป็น null — ถ้าเช็คแค่ !hasSession
   // จอสำเร็จที่ผู้ใช้กำลังอ่านอยู่จะถูกแทนที่ด้วยจอ "เปิดลิงก์รีเซ็ตก่อน" ทันที ทั้งที่เพิ่งตั้งรหัสผ่าน
   // สำเร็จไปหมาดๆ และปุ่ม Log In ในจอสำเร็จก็หายไปพร้อมกัน
-  if (!hasSession && !done) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
-          <Icon name="lock" size={52} color={colors.text3} />
-          <Text style={[type("subhead"), { color: colors.text2, textAlign: "center", marginTop: 18, marginBottom: space.xl }]}>
-            {t("authRecoveryLinkRequired")}
-          </Text>
-          <Button title={t("backToLogin")} variant="primary" onPress={() => router.replace("/login")} />
-        </View>
-      </SafeAreaView>
-    );
-  }
+  if (!hasSession && !done) return <RecoveryLinkRequired />;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
