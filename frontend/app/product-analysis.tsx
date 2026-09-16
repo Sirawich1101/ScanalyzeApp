@@ -38,26 +38,18 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
-import { ScoreBadge } from "@/components/ui/ScoreBadge";
+import { ProductScores } from "@/components/ProductScores";
 import { Segmented } from "@/components/ui/Segmented";
 import { ApiRequestError, getMyProfile } from "@/lib/api";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
-import { toNutriGrade, type NutriGrade } from "@/lib/nutriGrade";
 import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { radius, scoreColors, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
 import type { AnalysisResult, NovaGroup, ProfileResponse, TrafficLight } from "@/lib/types";
 
-const NUTRI_DESC_KEY: Record<NutriGrade, TranslationKey> = {
-  A: "nutriScoreDescA",
-  B: "nutriScoreDescB",
-  C: "nutriScoreDescC",
-  D: "nutriScoreDescD",
-  E: "nutriScoreDescE",
-};
 
 const UPF_LEVEL_BY_TRAFFIC: Record<TrafficLight, keyof typeof scoreColors.upf> = {
   green: "low",
@@ -237,6 +229,7 @@ export default function ProductAnalysis() {
           </View>
         ) : null}
 
+        <ProductScores key={result.barcode ?? "photo"} result={result} />
         {segment === 0 ? (
           <>
             <UpfLevelCard trafficLight={result.trafficLight} />
@@ -258,10 +251,9 @@ export default function ProductAnalysis() {
 }
 
 function ProductHeader({ result }: { result: AnalysisResult }) {
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
-  const nutriGrade = toNutriGrade(result.nutriscoreGrade);
   // brand ที่ backend ส่งมาเป็นค่าดิบ (อาจมีหลายชื่อคั่นด้วยจุลภาค เช่น "Nestlé, เนสเล่") ตั้งใจไม่
   // ตัดทิ้งไว้ก่อน — เลือกชื่อที่ตรงภาษาปัจจุบันตรงนี้ ณ เวลา render แทน เพราะ `language` มาจาก
   // useLanguage() (context, re-render สดตอนสลับภาษา) ถ้าไปเลือกทิ้งที่ backend ตอน fetch สลับภาษา
@@ -306,50 +298,6 @@ function ProductHeader({ result }: { result: AnalysisResult }) {
         </View>
       </View>
 
-      <View style={{ flexDirection: "row", gap: space.xl, marginTop: space.md }}>
-        <View style={{ alignItems: "center", gap: 4 }}>
-          {result.novaGroup !== null ? <ScoreBadge kind="nova" value={result.novaGroup} /> : <Text style={[type("title2"), { color: colors.text2 }]}>—</Text>}
-          <Text style={[type("caption", "600"), { color: colors.text2 }]}>NOVA</Text>
-        </View>
-        <View style={{ alignItems: "center", gap: 4 }}>
-          {nutriGrade ? (
-            <>
-              <ScoreBadge kind="nutri" value={nutriGrade} />
-              <Text style={[type("caption", "600"), { color: colors.text2 }]}>{t("nutritionScoreLabel")}</Text>
-            </>
-          ) : (
-            <>
-              <View
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 28,
-                  backgroundColor: colors.surface2,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={[type("title2"), { color: colors.text3, fontWeight: "700" }]}>?</Text>
-              </View>
-              <Text style={[type("caption", "600"), { color: colors.text3 }]}>{t("nutritionScoreLabel")}</Text>
-            </>
-          )}
-        </View>
-      </View>
-
-      <Text style={[type("footnote"), { color: colors.text2, marginTop: space.sm }]}>
-        {nutriGrade ? t(NUTRI_DESC_KEY[nutriGrade]) : t("nutriScoreUnavailable")}
-      </Text>
-      {/* nutriscoreGrade มาจาก field แยกต่างหากของ Open Food Facts เอง ไม่ได้คำนวณจาก nutriments
-          column ของเรา — เจอจริงว่าสินค้าหนึ่งมีเกรดนี้ (เช่น "A") แต่ nutrimentsAvailable เป็น false
-          พร้อมกันได้ (KeyNotesCard ด้านล่างขึ้น "ยังไม่มีข้อมูลโภชนาการให้ตรวจสอบ") — ทั้งสองข้อความ
-          ถูกทั้งคู่แยกกัน แต่อ่านพร้อมกันแล้วดูขัดแย้งกับผู้ใช้ทั่วไป จึงต้องบอกที่มา/ข้อจำกัดของเกรดนี้
-          ตรงๆ แทนที่จะซ่อนเกรดไป (เกรดนี้เป็นข้อมูลจริงที่มีแหล่งที่มา ไม่ควรซ่อน) */}
-      {nutriGrade && !result.nutrimentsAvailable ? (
-        <Text style={[type("caption"), { color: colors.text3, marginTop: 2 }]}>
-          {t("nutriScoreProvenanceDisclaimer")}
-        </Text>
-      ) : null}
     </View>
   );
 }

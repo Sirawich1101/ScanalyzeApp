@@ -39,7 +39,11 @@ function googleConfigureOptions(): ConfigureParams {
 async function getGoogleModule(): Promise<GoogleSignInModule> {
   if (loadedGoogleModule) return loadedGoogleModule;
   try {
-    loadedGoogleModule = await import("@react-native-google-signin/google-signin");
+    const module = await import("@react-native-google-signin/google-signin");
+    if (!module.GoogleSignin || typeof module.GoogleSignin.configure !== "function" || typeof module.GoogleSignin.signIn !== "function") {
+      throw new GoogleAuthError("googleNativeRebuildRequired");
+    }
+    loadedGoogleModule = module;
     return loadedGoogleModule;
   } catch {
     // Loading uses TurboModuleRegistry.getEnforcing(), so an old development build without the
@@ -67,7 +71,9 @@ export async function signInWithGoogle(): Promise<OnboardingDestination | null> 
 
   let response;
   try {
-    await googleModule.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    if (Platform.OS === "android") {
+      await googleModule.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    }
     response = await googleModule.GoogleSignin.signIn();
   } catch (err) {
     if (googleModule.isErrorWithCode(err) && err.code === googleModule.statusCodes.SIGN_IN_CANCELLED) return null;
@@ -113,7 +119,7 @@ export async function signInWithGoogle(): Promise<OnboardingDestination | null> 
 }
 
 export function googleAuthErrorMessage(t: (key: TranslationKey) => string, err: unknown): string {
-  if (err instanceof GoogleAuthError) return t(err.translationKey);
+  if (err instanceof GoogleAuthError) return `${t(err.translationKey)} [${err.translationKey}]`;
 
   const code = errorCode(err);
   if (code) {

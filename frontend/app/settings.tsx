@@ -119,6 +119,7 @@ export default function Settings() {
               "ยังไม่ตั้งเป้าหมาย" ก่อน loading จบ — ListRow มี skeleton state ของตัวเองอยู่แล้ว ใช้
               อันนี้แทนที่จะคิดใหม่ */}
           <ListRow
+            inset={space.xl}
             title={name}
             subtitle={email ?? undefined}
             onPress={() => router.push("/profile")}
@@ -163,7 +164,7 @@ export default function Settings() {
         <SettingsCard style={{ marginTop: space.lg }}>
           <SettingsRow icon="crown" onPress={() => router.push("/upgrade")}>
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("deepDiveLabel")}</Text>
-            <View style={{ height: 22, paddingHorizontal: 9, borderRadius: 11, backgroundColor: colors.brandSurface, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ minHeight: 22, paddingVertical: 2, paddingHorizontal: 9, borderRadius: 11, backgroundColor: colors.brandSurface, alignItems: "center", justifyContent: "center" }}>
               <Text style={[type("caption", "600"), { color: colors.brandPrimary }]}>{t("free")}</Text>
             </View>
             <Icon name="chevron.right" size={17} color={colors.text3} />
@@ -254,7 +255,7 @@ function SettingsRow({
 }) {
   const { colors } = useAppearance();
   const row = (
-    <View style={{ height: 52, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.xl }}>
+    <View style={{ minHeight: 52, paddingVertical: space.sm, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.xl }}>
       <Icon name={icon} size={20} color={colors.text2} />
       {children}
     </View>
