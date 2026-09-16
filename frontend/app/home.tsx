@@ -149,7 +149,7 @@ export default function Home() {
               justifyContent: "center",
             }}
           >
-            <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>{t("upgrade")}</Text>
+            <Text style={[type("subhead", "600"), { color: colors.brandPrimary }]}>Beta</Text>
           </Pressable>
           {/* Reached: same as the gear — no Profile screen existed to point this at before. */}
           <Pressable

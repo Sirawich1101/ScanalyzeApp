@@ -24,7 +24,7 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Linking, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, Image, Linking, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
@@ -208,6 +208,15 @@ export default function Scan() {
   }
 
   async function handleCapture() {
+    if (inFlightRef.current) return;
+    Alert.alert(
+      th ? "ส่งภาพให้ Google Gemini?" : "Send this photo to Google Gemini?",
+      th ? "ภาพฉลากจะถูกส่งผ่านเซิร์ฟเวอร์ Scanalyze ให้ Google Gemini วิเคราะห์ Scanalyze ไม่เก็บไฟล์ภาพ แต่ Google ประมวลผลตามเงื่อนไขของบริการ กรุณาหลีกเลี่ยงใบหน้าและข้อมูลส่วนตัว ผล AI อาจผิดพลาด ควรตรวจฉลากจริงทุกครั้ง" : "Your label photo is sent through Scanalyze to Google Gemini for analysis. Scanalyze does not store the photo file; Google processes it under its service terms. Avoid faces and personal information. AI can be wrong; check the original label.",
+      [{ text: th ? "ยกเลิก" : "Cancel", style: "cancel" }, { text: th ? "ยินยอมและถ่ายภาพ" : "Agree and capture", onPress: captureWithConsent }],
+    );
+  }
+
+  async function captureWithConsent() {
     // ScannerChrome เองปิดปุ่มชัตเตอร์ (disabled + ไม่ยิง onPress) ตอนโหมด barcode อยู่แล้ว —
     // ฟังก์ชันนี้จึงไม่ต้องเช็ค mode ซ้ำอีกชั้น เหลือแค่ guard คำขอซ้อนที่ยังจำเป็นจริง
     // guard ด้วย inFlightRef ไม่ใช่ status === "loading" — สองแตะเร็วๆ ในติ๊กเดียวกันอ่าน status

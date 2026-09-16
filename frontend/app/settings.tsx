@@ -12,6 +12,7 @@
  * existed (not merely a missing onPress).
  */
 import Constants from "expo-constants";
+import { deleteMyAccount } from "@/lib/api";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
@@ -45,11 +46,8 @@ export default function Settings() {
   const type = useType();
   const router = useRouter();
   const [langSheetOpen, setLangSheetOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { name, initial, email, nameLoaded } = useDisplayIdentity();
-
-  function notAvailableYet() {
-    Alert.alert(t("notAvailableYet"));
-  }
 
   function handleLogOut() {
     // เดิมไม่มี confirm เลย แตะครั้งเดียวออกทันที — ผู้ใช้ขอไว้ตรงๆ ให้ตามแบบ handleDeleteAccount
@@ -98,9 +96,18 @@ export default function Settings() {
   }
 
   function handleDeleteAccount() {
+    if (deleting) return;
     Alert.alert(t("deleteAccountConfirmTitle"), t("deleteAccountConfirmBody"), [
       { text: t("cancel"), style: "cancel" },
-      { text: t("deleteAccount"), style: "destructive", onPress: notAvailableYet },
+      { text: t("deleteAccount"), style: "destructive", onPress: async () => {
+        setDeleting(true);
+        try {
+          await deleteMyAccount();
+          await performLogOut();
+        } catch {
+          Alert.alert(t("deleteAccount"), language === "th" ? "ลบบัญชีไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่ หากยังไม่ได้ให้ติดต่อ sirawich.ing@gmail.com" : "Could not delete your account. Check your connection and retry, or contact sirawich.ing@gmail.com.");
+        } finally { setDeleting(false); }
+      } },
     ]);
   }
 
@@ -154,7 +161,7 @@ export default function Settings() {
             <Icon name="chevron.right" size={17} color={colors.text3} />
           </SettingsRow>
           <SettingsDivider />
-          <SettingsRow icon="gauge" onPress={notAvailableYet}>
+          <SettingsRow icon="gauge">
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("unitsLabel")}</Text>
             <Text style={[type("body"), { color: colors.text2 }]}>{t("unitsValue")}</Text>
             <Icon name="chevron.right" size={17} color={colors.text3} />
@@ -172,18 +179,18 @@ export default function Settings() {
         </SettingsCard>
 
         <SettingsCard style={{ marginTop: space.lg }}>
-          <SettingsRow icon="bell" onPress={notAvailableYet}>
+          <SettingsRow icon="bell">
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("notificationsLabel")}</Text>
             <Text style={[type("footnote"), { color: colors.text3 }]}>{t("comingSoon")}</Text>
             <Icon name="chevron.right" size={17} color={colors.text3} />
           </SettingsRow>
           <SettingsDivider />
-          <SettingsRow icon="shield" onPress={notAvailableYet}>
+          <SettingsRow icon="shield" onPress={() => router.push({ pathname: "/legal", params: { kind: "privacy" } })}>
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("privacyPolicy")}</Text>
             <Icon name="chevron.right" size={17} color={colors.text3} />
           </SettingsRow>
           <SettingsDivider />
-          <SettingsRow icon="doc.text" onPress={notAvailableYet}>
+          <SettingsRow icon="doc.text" onPress={() => router.push({ pathname: "/legal", params: { kind: "terms" } })}>
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("termsOfService")}</Text>
             <Icon name="chevron.right" size={17} color={colors.text3} />
           </SettingsRow>
@@ -202,7 +209,7 @@ export default function Settings() {
             <Text style={[type("body"), { color: colors.danger }]}>{t("logOut")}</Text>
           </Pressable>
           <SettingsDivider />
-          <Pressable onPress={handleDeleteAccount} style={{ height: 52, alignItems: "center", justifyContent: "center" }}>
+          <Pressable disabled={deleting} onPress={handleDeleteAccount} style={{ height: 52, opacity: deleting ? 0.5 : 1, alignItems: "center", justifyContent: "center" }}>
             <Text style={[type("footnote"), { color: colors.danger }]}>{t("deleteAccount")}</Text>
           </Pressable>
         </SettingsCard>
