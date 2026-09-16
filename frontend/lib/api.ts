@@ -11,6 +11,13 @@ import { getSupabase, isSupabaseConfigured } from "./supabase";
 import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 import { Platform } from "react-native";
+
+export async function getProductScores(barcode: string) {
+  const response = await fetch(`${requireApiUrl()}/api/product-scores/${encodeURIComponent(barcode)}`, { signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new Error("scores_unavailable");
+  return await response.json() as { found: boolean; greenGrade: string | null; nutriGrade: string | null; checkedAt: string; details?: { nova: number | null; additives: string[]; negative: ScoreComponent[]; positive: ScoreComponent[]; co2PerKg: number | null; category: string | null; packagingMissing: boolean; originsMissing: boolean } };
+}
+export type ScoreComponent = { id: string; points: number | null; max: number | null; value: number | null; unit: string };
 import type {
   AnalyzeLabelResponse,
   ApiError,

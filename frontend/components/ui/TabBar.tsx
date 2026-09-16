@@ -63,7 +63,7 @@ function TabItem({ tab, selected, onPress }: { tab: TabBarItem; selected: boolea
       <Animated.View style={{ transform: [{ scale: selected ? bounce : 1 }] }}>
         <Icon name={tab.icon} size={24} color={color} />
       </Animated.View>
-      <Text style={[type("tabLabel", selected ? tabLabelActiveWeight : undefined), { color }]}>
+      <Text style={[type("tabLabel", selected ? tabLabelActiveWeight : undefined), { color, textAlign: "center" }]}>
         {tab.label}
       </Text>
     </Pressable>
@@ -72,11 +72,14 @@ function TabItem({ tab, selected, onPress }: { tab: TabBarItem; selected: boolea
 
 const styles = StyleSheet.create({
   bar: {
-    height: layout.tabBarHeight,
+    minHeight: layout.tabBarHeight,
     flexDirection: "row",
   },
   item: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 4,
+    paddingVertical: 8,
     alignItems: "center",
     justifyContent: "center",
     gap: 2,

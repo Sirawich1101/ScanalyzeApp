@@ -24,15 +24,17 @@ export interface ListRowProps {
   trailing?: ReactNode;
   onPress?: () => void;
   loading?: boolean;
+  /** Use for edge-to-edge groups; leave zero inside an already padded Card. */
+  inset?: number;
 }
 
-export function ListRow({ title, subtitle, leading, trailing, onPress, loading }: ListRowProps) {
+export function ListRow({ title, subtitle, leading, trailing, onPress, loading, inset = 0 }: ListRowProps) {
   const { colors } = useAppearance();
   const type = useType();
 
   if (loading) {
     return (
-      <View style={styles.row}>
+      <View style={[styles.row, { paddingHorizontal: inset }]}>
         <Skeleton width={44} height={44} radius={12} />
         <View style={{ flex: 1, gap: 6 }}>
           <Skeleton width="70%" height={15} />
@@ -43,10 +45,10 @@ export function ListRow({ title, subtitle, leading, trailing, onPress, loading }
   }
 
   const content = (
-    <View style={styles.row}>
+    <View style={[styles.row, { paddingHorizontal: inset }]}>
       {leading}
       <View style={styles.textCol}>
-        <Text style={[type("body"), { color: colors.text1 }]} numberOfLines={1}>
+        <Text style={[type("body"), { color: colors.text1 }]}>
           {title}
         </Text>
         {subtitle ? (
@@ -62,7 +64,7 @@ export function ListRow({ title, subtitle, leading, trailing, onPress, loading }
   if (!onPress) return content;
 
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [pressed && { opacity: 0.85 }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [pressed && { opacity: 0.85 }]}>
       {content}
     </Pressable>
   );
@@ -70,7 +72,7 @@ export function ListRow({ title, subtitle, leading, trailing, onPress, loading }
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
-  textCol: { flex: 1, gap: 2 },
+  textCol: { flex: 1, minWidth: 0, gap: 2 },
 });
 
 /* ── รูปแบบ leading/trailing สำเร็จรูปตาม HANDOFF ── */
@@ -94,7 +96,6 @@ export function ListRowIconTile({ icon, hue }: { icon: SFSymbol; hue: string }) 
  */
 export function ListRowDotPill({ dotColor, label }: { dotColor: string; label: string }) {
   const type = useType();
-  const { fontFamily, fontSize } = type("footnote", "700");
 
   return (
     <View style={tileStyles.dotPillRow}>
@@ -105,7 +106,7 @@ export function ListRowDotPill({ dotColor, label }: { dotColor: string; label: s
           { backgroundColor: withAlpha(dotColor, 0.14), borderWidth: 1, borderColor: withAlpha(dotColor, 0.3) },
         ]}
       >
-        <Text style={{ fontFamily, fontWeight: "700", fontSize, lineHeight: 24, color: dotColor }}>{label}</Text>
+        <Text style={[type("footnote", "700"), { color: dotColor }]}>{label}</Text>
       </View>
     </View>
   );
@@ -125,6 +126,6 @@ const tileStyles = StyleSheet.create({
   tile: { width: 44, height: 44, borderRadius: radius.tile, alignItems: "center", justifyContent: "center" },
   dotPillRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  pill: { height: 26, paddingHorizontal: space.sm, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  pill: { minHeight: 26, paddingVertical: 2, paddingHorizontal: space.sm, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   scorePair: { flexDirection: "row", alignItems: "center", gap: space.xs },
 });

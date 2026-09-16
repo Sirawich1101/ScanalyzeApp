@@ -636,6 +636,7 @@ export default function Profile() {
           }}
         >
           <ListRow
+            inset={space.xl}
             title={t("settingsTitle")}
             onPress={() => router.push("/settings")}
             trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
@@ -643,6 +644,7 @@ export default function Profile() {
           />
           <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
           <ListRow
+            inset={space.xl}
             title={t("changePassword")}
             onPress={() => Alert.alert(t("notAvailableYet"))}
             trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
@@ -650,6 +652,7 @@ export default function Profile() {
           />
           <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
           <ListRow
+            inset={space.xl}
             title={t("changeEmail")}
             onPress={() => Alert.alert(t("notAvailableYet"))}
             trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
@@ -818,10 +821,7 @@ function MetricTile({
         elevation.E1.rn,
       ]}
     >
-      {/* Icon + label + pencil in one row with a single fixed gap, not space-between — space-between
-          pinned the pencil to the tile's far right edge, so its distance from the label text tracked
-          the label's own length (far away for short labels like "Age", crowding long ones like
-          "Current Weight") instead of staying constant. */}
+      {/* Reserve space for the edit control; long translated labels wrap within the tile. */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: space.xs }}>
         <View
           style={{
@@ -837,8 +837,8 @@ function MetricTile({
         >
           <Icon name={icon} size={16} color={colors.text2} />
         </View>
-        <Text style={[type("subhead"), { color: colors.text2 }]}>{label}</Text>
-        <Pressable onPress={onEdit} hitSlop={8} style={({ pressed }) => [{ width: 22, height: 22, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.7 }]}>
+        <Text style={[type("subhead"), { color: colors.text2, flex: 1, minWidth: 0 }]}>{label}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onEdit} hitSlop={8} style={({ pressed }) => [{ width: 22, height: 28, flexShrink: 0, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.7 }]}>
           <Icon name="pencil" size={13} color={colors.text3} />
         </Pressable>
       </View>
