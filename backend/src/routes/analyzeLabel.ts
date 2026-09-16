@@ -1,5 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
+import { supabase } from "../lib/supabase";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getUserIdFromRequest, resolveAllergenCheck } from "../lib/auth";
 import { recordScan } from "../services/scanHistoryStore";
@@ -55,6 +56,17 @@ analyzeLabelRouter.post("/analyze-label", async (req, res, next) => {
   }
 
   try {
+    // Persistent quota is mandatory in production. Fail closed if migration/config is missing.
+    if (process.env.NODE_ENV === "production") {
+      const userId = await getUserIdFromRequest(req.headers.authorization);
+      if (!userId) return res.status(401).json({ error: "unauthorized" });
+      const perUser = Number(process.env.AI_DAILY_USER_LIMIT || 20);
+      const global = Number(process.env.AI_DAILY_GLOBAL_LIMIT || 200);
+      if (![perUser, global].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error("invalid_quota_config");
+      const { data: allowed, error } = await supabase.rpc("reserve_ai_call", { p_user_id: userId, p_user_limit: perUser, p_global_limit: global });
+      if (error) throw new Error("quota_unavailable");
+      if (allowed !== true) return res.status(429).json({ error: "daily_quota", message: "ครบโควตา AI ของวันนี้แล้ว กรุณาลองวันถัดไป" });
+    }
     const model = geminiClient().getGenerativeModel({ model: process.env.GEMINI_MODEL || "gemini-3.6-flash" });
     const result = await model.generateContent([
       buildImagePrompt(),

@@ -30,6 +30,16 @@ import type {
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
+export async function deleteMyAccount(): Promise<void> {
+  const response = await fetch(`${requireApiUrl()}/api/me`, {
+    method: "DELETE",
+    headers: { ...await authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ confirmation: "DELETE_MY_ACCOUNT" }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) await readError(response);
+}
+
 /** error ที่มาจาก backend — message เป็นภาษาไทยพร้อมแสดงผลอยู่แล้ว */
 export class ApiRequestError extends Error {
   readonly code: string;

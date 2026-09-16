@@ -1,10 +1,28 @@
 import { Router } from "express";
+import { supabase } from "../lib/supabase";
 
 import { getUserAllergens, getUserIdFromRequest, replaceUserAllergens } from "../lib/auth";
 import { isCanonicalAllergen } from "../lib/allergens";
 import { getProfile, upsertProfile, type ProfileRow } from "../services/profileStore";
 
 export const meRouter = Router();
+
+// Identity comes only from a verified bearer token, never from a submitted user ID.
+// User-linked tables reference auth.users with ON DELETE CASCADE.
+meRouter.delete("/me", async (req, res) => {
+  try {
+    const userId = await getUserIdFromRequest(req.headers.authorization);
+    if (!userId) return res.status(401).json({ error: "unauthorized" });
+    if (req.body?.confirmation !== "DELETE_MY_ACCOUNT") {
+      return res.status(400).json({ error: "confirmation_required" });
+    }
+    const { error } = await supabase.auth.admin.deleteUser(userId);
+    if (error) return res.status(503).json({ error: "deletion_failed", message: "ลบบัญชีไม่สำเร็จ กรุณาลองใหม่" });
+    return res.status(204).end();
+  } catch {
+    return res.status(503).json({ error: "deletion_failed", message: "ลบบัญชีไม่สำเร็จ กรุณาลองใหม่" });
+  }
+});
 
 // ค่าจริงจาก frontend/lib/goals.ts (GOALS[].id) — ต้องตรงกับ CHECK constraint ของ
 // migrations/005_user_profiles.sql แบบเป๊ะๆ ถ้าแก้ที่ไหนต้องแก้อีก 2 ที่ให้ตรงกันด้วย

@@ -21,7 +21,7 @@
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CloseButton } from "@/components/CloseButton";
@@ -99,9 +99,6 @@ export default function SignUp() {
     }
   }
 
-  function providerNotAvailable() {
-    Alert.alert(t("notAvailableYet"));
-  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
@@ -136,7 +133,6 @@ export default function SignUp() {
               onPress={handleGoogleSignIn}
               disabled={loading || googleLoading}
             />
-            <ProviderButton provider="apple" label={t("continueWithApple")} onPress={providerNotAvailable} />
           </View>
 
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginVertical: 22 }}>
@@ -171,9 +167,9 @@ export default function SignUp() {
 
           <Text style={[type("footnote"), { color: colors.text2, textAlign: "center", paddingBottom: space.xs }]}>
             {t("legalPrefix")}
-            {t("termsOfService")}
+            <Text onPress={() => router.push({ pathname: "/legal", params: { kind: "terms" } })} style={{ textDecorationLine: "underline" }}>{t("termsOfService")}</Text>
             {t("legalAnd")}
-            {t("privacyPolicy")}.
+            <Text onPress={() => router.push({ pathname: "/legal", params: { kind: "privacy" } })} style={{ textDecorationLine: "underline" }}>{t("privacyPolicy")}</Text>.
           </Text>
         </ScrollView>
       )}

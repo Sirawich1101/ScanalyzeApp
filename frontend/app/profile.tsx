@@ -387,7 +387,6 @@ export default function Profile() {
           {/* No screen exists to edit the display name/avatar itself — auth is real now, but
               there's no editable-profile-name screen yet (onboarding never wrote display_name).
               Treated as out of scope, same as Change Password/Email below. */}
-          <Button title={t("edit")} variant="text" height={32} onPress={() => Alert.alert(t("notAvailableYet"))} />
         </View>
 
         <Text style={[type("title3"), { color: colors.text1, marginTop: space.xxl, marginBottom: space.md }]}>
@@ -641,22 +640,6 @@ export default function Profile() {
             onPress={() => router.push("/settings")}
             trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
             leading={<Icon name="gearshape" size={20} color={colors.text2} />}
-          />
-          <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
-          <ListRow
-            inset={space.xl}
-            title={t("changePassword")}
-            onPress={() => Alert.alert(t("notAvailableYet"))}
-            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
-            leading={<Icon name="lock" size={20} color={colors.text2} />}
-          />
-          <View style={{ height: 1, backgroundColor: colors.hairline, marginHorizontal: space.xl }} />
-          <ListRow
-            inset={space.xl}
-            title={t("changeEmail")}
-            onPress={() => Alert.alert(t("notAvailableYet"))}
-            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
-            leading={<Icon name="envelope" size={20} color={colors.text2} />}
           />
         </View>
       </ScrollView>
