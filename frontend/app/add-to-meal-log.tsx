@@ -247,13 +247,6 @@ export default function AddToMealLog() {
         </Text>
       </View>
 
-      <Text
-        style={[type("footnote", "600"), { color: colors.text2, marginTop: space.lg, marginBottom: space.sm }]}
-      >
-        {t("notesLabel")}
-      </Text>
-      <Input variant="textarea" value="" placeholder={t("notAvailableYet")} disabled />
-
       {error ? <Text style={[type("footnote"), { color: colors.danger, marginTop: space.md }]}>{error}</Text> : null}
 
       {/* แนวตั้ง ไม่ใช่แถวเดียวกัน 50/50 — "เพิ่มลงบันทึกมื้ออาหาร" เป็นสตริงปุ่มที่ยาวที่สุดในแอป

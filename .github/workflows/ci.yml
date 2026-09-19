@@ -70,3 +70,6 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Security patch compatibility
+        run: npm run test:security-compat

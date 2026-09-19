@@ -8,7 +8,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:security-compat": "node --test scripts/security-compat.test.cjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -20,6 +21,7 @@
     "expo-blur": "~57.0.2",
     "expo-camera": "~57.0.3",
     "expo-constants": "~57.0.11",
+    "expo-crypto": "~57.0.3",
     "expo-dev-client": "~57.0.12",
     "expo-font": "~57.0.1",
     "expo-glass-effect": "~57.0.1",
@@ -51,10 +53,17 @@
     "typescript": "~6.0.3"
   },
   "private": true,
+  "overrides": {
+    "metro": "0.84.5",
+    "metro-config": "0.84.5",
+    "metro-transform-worker": "0.84.5",
+    "xcode": {
+      "uuid": "11.1.1"
+    }
+  },
   "expo": {
     "autolinking": {
-      "_disabledReason": "expo-apple-authentication excluded below: its Sign In with Apple entitlement (com.apple.developer.applesignin) cannot be signed by a free/Personal Apple Developer Team, only a paid Program membership. Re-enable by removing 'expo-apple-authentication' from this exclude list once we're on a paid account, or when Login screen 02's real Apple Sign-In button needs to be built/tested (HANDOFF screen 02).",
-      "exclude": ["expo-apple-authentication"]
+      "exclude": []
     }
   }
 }

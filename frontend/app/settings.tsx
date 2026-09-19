@@ -13,6 +13,7 @@
  */
 import Constants from "expo-constants";
 import { deleteMyAccount } from "@/lib/api";
+import { appleCredential } from "@/lib/appleAuth";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
@@ -102,7 +103,14 @@ export default function Settings() {
       { text: t("deleteAccount"), style: "destructive", onPress: async () => {
         setDeleting(true);
         try {
-          await deleteMyAccount();
+          const { data, error } = await getSupabase().auth.getUser();
+          if (error || !data.user) throw new Error("reauthenticate");
+          let appleCode: string | undefined;
+          if (data.user.identities?.some(identity => identity.provider === "apple")) {
+            appleCode = (await appleCredential()).credential.authorizationCode ?? undefined;
+            if (!appleCode) throw new Error("apple_code_missing");
+          }
+          await deleteMyAccount(appleCode);
           await performLogOut();
         } catch {
           Alert.alert(t("deleteAccount"), language === "th" ? "ลบบัญชีไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่ หากยังไม่ได้ให้ติดต่อ sirawich.ing@gmail.com" : "Could not delete your account. Check your connection and retry, or contact sirawich.ing@gmail.com.");
@@ -164,13 +172,12 @@ export default function Settings() {
           <SettingsRow icon="gauge">
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("unitsLabel")}</Text>
             <Text style={[type("body"), { color: colors.text2 }]}>{t("unitsValue")}</Text>
-            <Icon name="chevron.right" size={17} color={colors.text3} />
           </SettingsRow>
         </SettingsCard>
 
         <SettingsCard style={{ marginTop: space.lg }}>
           <SettingsRow icon="crown" onPress={() => router.push("/upgrade")}>
-            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("deepDiveLabel")}</Text>
+            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>Scanalyze Beta</Text>
             <View style={{ minHeight: 22, paddingVertical: 2, paddingHorizontal: 9, borderRadius: 11, backgroundColor: colors.brandSurface, alignItems: "center", justifyContent: "center" }}>
               <Text style={[type("caption", "600"), { color: colors.brandPrimary }]}>{t("free")}</Text>
             </View>
@@ -179,12 +186,6 @@ export default function Settings() {
         </SettingsCard>
 
         <SettingsCard style={{ marginTop: space.lg }}>
-          <SettingsRow icon="bell">
-            <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("notificationsLabel")}</Text>
-            <Text style={[type("footnote"), { color: colors.text3 }]}>{t("comingSoon")}</Text>
-            <Icon name="chevron.right" size={17} color={colors.text3} />
-          </SettingsRow>
-          <SettingsDivider />
           <SettingsRow icon="shield" onPress={() => router.push({ pathname: "/legal", params: { kind: "privacy" } })}>
             <Text style={[type("body"), { color: colors.text1, flex: 1 }]}>{t("privacyPolicy")}</Text>
             <Icon name="chevron.right" size={17} color={colors.text3} />

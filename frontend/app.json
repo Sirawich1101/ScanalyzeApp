@@ -10,11 +10,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.scanalyze.app",
-      "_appleTeamIdNote": "Pins signing to BOM's free/Personal Apple Developer Team so `expo prebuild` doesn't wipe DEVELOPMENT_TEAM on every regen and force a re-pick in Xcode. Swap or remove once the project moves to a paid Program membership (see expo.autolinking._disabledReason in package.json for why Sign In with Apple is excluded in the meantime).",
       "appleTeamId": "YC5X3WL8LX",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSCameraUsageDescription": "Scanalyze needs camera access to scan product barcodes."
+        "NSCameraUsageDescription": "Scanalyze uses the camera to scan product barcodes and photograph food labels for analysis with your consent."
       }
     },
     "android": {
@@ -36,7 +35,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Scanalyze needs camera access to scan product barcodes."
+          "cameraPermission": "Scanalyze uses the camera to scan product barcodes and photograph food labels for analysis with your consent.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
         }
       ],
       [

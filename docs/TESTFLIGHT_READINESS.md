@@ -2,6 +2,8 @@
 
 Status: NOT ready to submit. Never treat a green unit-test run as store approval.
 
+Latest review: [19 September release review](RELEASE_REVIEW_2026-09-19.md). Owner has enrolled in Apple Developer; provider configuration and activation verification remain pending. Frontend audit reduced from 19 to 3 moderate (decoder/Router chain); no high findings remain. Native device acceptance is still blocked, not passed.
+
 Delivery decision: continue the native mobile app toward TestFlight. No web/PWA migration is planned. Backend hosting is still undecided; the owner prefers a free option initially.
 
 ## Implemented in preparation
@@ -9,7 +11,7 @@ Delivery decision: continue the native mobile app toward TestFlight. No web/PWA 
 - Explicit consent before each AI label capture/upload; cancelling sends no photo.
 - Authenticated DELETE /api/me. Server derives identity from validated token and requires confirmation. Uses Auth admin deletion and existing cascading foreign keys.
 - In-app bilingual privacy/terms, accessible from Settings and authentication screens.
-- Hidden nonfunctional Apple/Facebook sign-in buttons pending real implementation.
+- Removed nonfunctional Facebook button; Apple native sign-in implemented and shown only when the capability is enabled.
 - Production config rejects local/non-HTTPS API destinations and missing environment values.
 - Backend multi-stage Dockerfile, runs as a non-root user; secrets excluded from build context.
 - Bounded OFF score cache (one hour for found products, one minute for missing products).
@@ -18,13 +20,21 @@ Delivery decision: continue the native mobile app toward TestFlight. No web/PWA 
 
 ## Still required in code — do not submit yet
 
-- Implement Sign in with Apple, nonce verification and Apple token revocation during deletion. Removing its placeholder does NOT satisfy Apple's social-login requirement.
-- Audit remaining unfinished controls (including favorites, meal-log view switch and Deep Dive). Purchase/restore UI and profile account-edit placeholders have already been removed; notification/unit rows still need a final UX pass.
-- Apply/test migration 011; add concurrency protection and provider billing alerts. Minute limit is still process-local; daily quota is shared.
-- Add OFF abuse throttling and request coalescing.
-- Synchronize public docs/privacy.html and docs/terms.html with new in-app documents and confirm provider retention terms.
-- Crash/error monitoring with redaction, consent where needed and operational alerts.
+- Apple login now implemented with random nonce + SHA-256 and Supabase token verification. Native button is conditional on configured capability. Account deletion exchanges a fresh authorization code, checks Apple's returned subject against the verified account, revokes then deletes. Requires real Apple/Supabase configuration and physical-device tests; mock tests are not provider verification.
+- Favorites, meal-log switch and Deep Dive controls removed; notification placeholder removed and units displayed read-only. Perform final visual review.
+- Apply/test migration 011 and configure provider billing alerts. AI concurrency capped at 3 per instance; minute/burst limit is process-local, daily quota is shared.
+- OFF concurrent lookups coalesce by barcode, with bounded cache and global API burst protection. Verify proxy configuration for accurate client IPs and distributed limits before scaling beyond one instance.
+- Public privacy/terms updated for consent/deletion and Apple authorization. Owner must review provider retention and hosting-log policies before publishing.
+- Basic sanitized HTTP failure events and request IDs added. Still configure external uptime/native crash monitoring and operational alerts on the chosen provider; do not log secrets or label images.
 - Verify all release metadata, privacy manifests, SDK privacy declarations and app privacy answers.
+
+## Verification on 2026-09-17
+
+- Backend typecheck/build and 156 mock/unit/route tests passed.
+- Frontend typecheck/lint passed; iOS JavaScript/Hermes export succeeded (not a signed Release build).
+- Compatible dependency security updates applied. Backend audit reports zero vulnerabilities. Frontend audit still reports 19 (15 moderate / 4 high), including Metro image-size, decode-uri-component/query-string and xcode/uuid chains. Do not use audit --force: npm suggests incompatible SDK downgrades. Resolve or document reachability/mitigations with SDK-compatible patches before public release.
+- No live account was deleted; migration 011 not applied; no backend deployed; no signing, store submission or payment performed.
+- Enrollment and environment steps: [APPLE_DEVELOPER_SETUP_TH.md](APPLE_DEVELOPER_SETUP_TH.md).
 
 ## Account and infrastructure setup (owner)
 

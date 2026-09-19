@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { supabase } from "../lib/supabase";
+import { workLimit } from "../lib/requestLimits";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getUserIdFromRequest, resolveAllergenCheck } from "../lib/auth";
 import { recordScan } from "../services/scanHistoryStore";
@@ -13,6 +14,7 @@ import { requireEnv } from "../config/env";
 const UNKNOWN_PRODUCT_NAME_TH = "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)";
 
 export const analyzeLabelRouter = Router();
+const runAI = workLimit(3);
 const imageRequests = new Map<string, { count: number; until: number }>();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 2 },
   fileFilter: (_req, file, cb) => cb(null, ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) });
@@ -68,10 +70,10 @@ analyzeLabelRouter.post("/analyze-label", async (req, res, next) => {
       if (allowed !== true) return res.status(429).json({ error: "daily_quota", message: "ครบโควตา AI ของวันนี้แล้ว กรุณาลองวันถัดไป" });
     }
     const model = geminiClient().getGenerativeModel({ model: process.env.GEMINI_MODEL || "gemini-3.6-flash" });
-    const result = await model.generateContent([
+    const result = await runAI(() => model.generateContent([
       buildImagePrompt(),
       { inlineData: { data: file.buffer.toString("base64"), mimeType: file.mimetype } },
-    ], { timeout: 45000 });
+    ], { timeout: 45000 }));
 
     const parsed = parseGeminiResponse(result.response.text());
     const novaGroup = parsed.novaGroup;

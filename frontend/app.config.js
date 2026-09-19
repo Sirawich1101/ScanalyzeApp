@@ -1,5 +1,9 @@
 // Fail closed for store builds; never silently ship the developer's LAN server.
 module.exports = ({ config }) => {
+  const appleEnabled = process.env.EAS_BUILD_PROFILE === "production" || process.env.APPLE_SIGN_IN_ENABLED === "true";
+  config = { ...config, ios: { ...config.ios, usesAppleSignIn: appleEnabled },
+    plugins: [...(config.plugins || []), ...(appleEnabled ? ["expo-apple-authentication"] : [])] };
+  if (process.env.APPLE_TEAM_ID) config.ios.appleTeamId = process.env.APPLE_TEAM_ID;
   if (process.env.EAS_BUILD_PROFILE !== "production") return config;
   const endpoint = process.env.EXPO_PUBLIC_API_URL;
   let url;
