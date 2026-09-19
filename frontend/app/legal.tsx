@@ -24,6 +24,9 @@ export default function Legal() {
     <NavBar variant="pushed" title={title} back={() => router.back()} />
     <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 48 }}>
       <Text selectable style={[type("body"), { color: colors.text1 }]}>{body}</Text>
+      {privacy && <Text selectable style={[type("body"), { color: colors.text1, marginTop: 24 }]}>{th
+        ? "Apple login (เมื่อเปิดใช้) ส่ง identity token ไป Supabase และอาจให้ชื่อกับอีเมลแบบซ่อนอีเมลจริง ตอนลบบัญชีต้องยืนยันกับ Apple เพื่อเพิกถอนสิทธิ์ก่อนลบ backend ไม่เก็บ token ที่แลกได้ ตัวนับโควตา AI เก็บจำนวนคำขอรายวัน ข้อมูลเก่ากว่าวันปัจจุบันและสองวันก่อนหน้าจะถูกลบเมื่อมีคำขอโควตาถัดไป และลบตัวนับผู้ใช้เมื่อลบบัญชี"
+        : "When enabled, Apple login sends an identity token to Supabase and may provide your name and private relay email. Account deletion requires Apple reauthentication and revocation first; exchange tokens are not stored. Daily AI quota counters older than today and the previous two UTC days are purged on the next quota request. User counters are deleted with the account."}</Text>}
     </ScrollView>
   </SafeAreaView>;
 }

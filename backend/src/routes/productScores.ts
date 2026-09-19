@@ -11,6 +11,7 @@ export function normalizeOffScores(product: Record<string, unknown>) {
 
 export const productScoresRouter = Router();
 const scoreCache = new Map<string, { expires: number; body: unknown }>();
+const pendingScores = new Map<string, Promise<unknown>>();
 export function scoreDetails(p: Record<string, any>) {
   const number = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : null;
   const components = (items: unknown) => Array.isArray(items) ? items.filter(x => x && typeof x.id === "string").map(x => ({ id: x.id, points: number(x.points), max: number(x.points_max), value: number(x.value), unit: typeof x.unit === "string" ? x.unit : "" })) : [];
@@ -31,20 +32,29 @@ productScoresRouter.get("/product-scores/:barcode", async (req, res) => {
   const cached = scoreCache.get(barcode);
   if (cached && cached.expires > Date.now()) return res.json(cached.body);
   try {
+    let pending = pendingScores.get(barcode);
+    if (!pending) {
+      if (pendingScores.size >= 20) return res.status(503).json({ error: "scores_busy" });
+      pending = fetchScores(barcode).finally(() => pendingScores.delete(barcode));
+      pendingScores.set(barcode, pending);
+    }
+    return res.json(await pending);
+  } catch {
+    return res.status(503).json({ error: "scores_unavailable" });
+  }
+});
+
+async function fetchScores(barcode: string) {
     const upstream = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=code,ecoscore_grade,nutriscore_grade,nova_group,additives_tags,nutriscore_data,ecoscore_data`, {
       headers: { "User-Agent": "Scanalyze/1.0 (https://github.com/Sirawich1101/ScanalyzeApp)" },
       signal: AbortSignal.timeout(8000),
     });
-    if (upstream.status === 404) return res.json({ found: false, ...normalizeOffScores({}), checkedAt: new Date().toISOString() });
-    if (!upstream.ok) throw new Error("OFF unavailable");
-    const body = await upstream.json();
+    if (!upstream.ok && upstream.status !== 404) throw new Error("OFF unavailable");
+    const body = upstream.status === 404 ? { status: 0 } : await upstream.json();
     const found = body.status === 1 && !!body.product;
     const result = { found, ...normalizeOffScores(found ? body.product : {}), details: scoreDetails(found ? body.product : {}), checkedAt: new Date().toISOString() };
     // Bounded process-local cache; source timestamp remains the original fetch time.
     if (scoreCache.size >= 1000) scoreCache.delete(scoreCache.keys().next().value!);
     scoreCache.set(barcode, { expires: Date.now() + (found ? 3600000 : 60000), body: result });
-    return res.json(result);
-  } catch {
-    return res.status(503).json({ error: "scores_unavailable" });
-  }
-});
+    return result;
+}

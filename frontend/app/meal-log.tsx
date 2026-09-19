@@ -35,7 +35,7 @@
  */
 import { useRouter, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiRequestError, getMealLog } from "@/lib/api";
@@ -122,9 +122,6 @@ export default function MealLog() {
     }, [load])
   );
 
-  function notAvailableYet() {
-    Alert.alert(t("notAvailableYet"));
-  }
 
   function handleTabChange(index: number) {
     if (index === 0) router.push("/home");
@@ -149,11 +146,6 @@ export default function MealLog() {
         variant="pushed"
         title={t("navMealLog")}
         back={() => router.back()}
-        trailing={
-          <Pressable onPress={notAvailableYet} hitSlop={8} accessibilityRole="button">
-            <Icon name="square.grid.3x3" size={20} color={colors.text2} />
-          </Pressable>
-        }
       />
 
       {status === "loading" ? (

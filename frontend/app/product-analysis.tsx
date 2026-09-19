@@ -138,9 +138,6 @@ export default function ProductAnalysis() {
     }, [loadProfile])
   );
 
-  function notAvailableYet() {
-    Alert.alert(t("notAvailableYet"));
-  }
 
   function handleSegmentChange(index: number) {
     if (index === 2) {
@@ -191,13 +188,6 @@ export default function ProductAnalysis() {
         variant="pushed"
         title={t("productAnalysisTitle")}
         back={() => router.back()}
-        trailing={
-          // ยังไม่มีฟีเจอร์บันทึกสินค้าโปรด (favorite) ที่ backend เลย — ปุ่มมีจริงตาม HANDOFF
-          // แต่ยังไม่ทำอะไรจริง แสดง "ยังไม่เปิดให้ใช้งาน" แทนการแกล้งทำเป็นบันทึกสำเร็จ
-          <Pressable onPress={notAvailableYet} hitSlop={8} accessibilityRole="button">
-            <Icon name="heart" size={22} color={colors.text2} />
-          </Pressable>
-        }
       />
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxl, gap: space.lg }}>
@@ -205,7 +195,6 @@ export default function ProductAnalysis() {
           items={[
             { label: t("segmentSimple") },
             { label: t("segmentExplain") },
-            { label: t("segmentDeepDive"), badge: true },
           ]}
           index={segment}
           onChange={handleSegmentChange}

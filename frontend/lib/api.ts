@@ -30,11 +30,11 @@ import type {
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
-export async function deleteMyAccount(): Promise<void> {
+export async function deleteMyAccount(appleAuthorizationCode?: string): Promise<void> {
   const response = await fetch(`${requireApiUrl()}/api/me`, {
     method: "DELETE",
     headers: { ...await authHeaders(), "Content-Type": "application/json" },
-    body: JSON.stringify({ confirmation: "DELETE_MY_ACCOUNT" }),
+    body: JSON.stringify({ confirmation: "DELETE_MY_ACCOUNT", appleAuthorizationCode }),
     signal: AbortSignal.timeout(30000),
   });
   if (!response.ok) await readError(response);

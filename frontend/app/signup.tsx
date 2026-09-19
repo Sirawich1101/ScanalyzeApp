@@ -20,6 +20,7 @@
  * existing onboarding resolver. Apple remains an explicit "not available yet" action.
  */
 import { useRouter } from "expo-router";
+import { AppleSignIn } from "@/components/AppleSignIn";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -127,6 +128,7 @@ export default function SignUp() {
           </Text>
 
           <View style={{ gap: space.sm }}>
+            <AppleSignIn disabled={loading || googleLoading} onBusyChange={setGoogleLoading} />
             <ProviderButton
               provider="google"
               label={t("continueWithGoogle")}

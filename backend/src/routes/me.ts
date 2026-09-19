@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { supabase } from "../lib/supabase";
+import { revokeAppleAuthorization } from "../services/appleRevocation";
 
 import { getUserAllergens, getUserIdFromRequest, replaceUserAllergens } from "../lib/auth";
 import { isCanonicalAllergen } from "../lib/allergens";
@@ -15,6 +16,13 @@ meRouter.delete("/me", async (req, res) => {
     if (!userId) return res.status(401).json({ error: "unauthorized" });
     if (req.body?.confirmation !== "DELETE_MY_ACCOUNT") {
       return res.status(400).json({ error: "confirmation_required" });
+    }
+    const { data, error: identityError } = await supabase.auth.admin.getUserById(userId);
+    if (identityError || !data.user) return res.status(503).json({ error: "identity_unavailable" });
+    const apple = data.user.identities?.find(identity => identity.provider === "apple");
+    if (apple) {
+      if (typeof req.body.appleAuthorizationCode !== "string") return res.status(400).json({ error: "apple_reauthentication_required" });
+      await revokeAppleAuthorization(req.body.appleAuthorizationCode, apple.identity_data?.sub ?? apple.id);
     }
     const { error } = await supabase.auth.admin.deleteUser(userId);
     if (error) return res.status(503).json({ error: "deletion_failed", message: "ลบบัญชีไม่สำเร็จ กรุณาลองใหม่" });

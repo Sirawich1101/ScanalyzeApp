@@ -105,6 +105,12 @@ export function requireEnv<T extends string>(names: readonly T[]): Record<T, str
 export function assertServerEnv(): void {
   requireEnv(SERVER_REQUIRED_ENV);
   serverPort(); // ตรวจ PORT ไปพร้อมกันเลย จะได้ไม่ไปพังทีหลังตอน listen
+  if (process.env.NODE_ENV === "production") {
+    requireEnv(["APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY", "GEMINI_MODEL"]);
+  }
+  if (process.env.TRUST_PROXY_HOPS && !/^[0-3]$/.test(process.env.TRUST_PROXY_HOPS)) {
+    throw new EnvError(["TRUST_PROXY_HOPS must be an integer from 0 to 3 matching the real proxy topology"]);
+  }
 }
 
 /** พอร์ตที่เซิร์ฟเวอร์ฟัง — ไม่บังคับ มีค่าเริ่มต้น */
