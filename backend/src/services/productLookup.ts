@@ -204,14 +204,27 @@ export async function searchSupabase(
 }
 
 // Layer 2: ถ้าไม่เจอใน Supabase ไปค้น Open Food Facts (ฟรี, มีสินค้าไทย)
+export class ProductLookupUnavailable extends Error {
+  constructor() { super("product_lookup_unavailable"); }
+}
+
 export async function searchOpenFoodFacts(
   barcode: string
 ): Promise<(Product & Partial<OffCatalogFields>) | null> {
-  const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json`);
-  if (!res.ok) return null;
-
-  const json = await res.json();
-  if (json.status !== 1 || !json.product) return null;
+  let json;
+  try {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode.trim())}.json`, {
+      signal: AbortSignal.timeout(12000),
+      headers: { "User-Agent": "Scanalyze/1.0 (https://github.com/Sirawich1101/ScanalyzeApp)", Accept: "application/json" },
+    });
+    if (!res.ok && res.status !== 404) throw new ProductLookupUnavailable();
+    json = await res.json();
+    // Only an explicit OFF not-found response is a missing product.
+    if (json.status === 0) return null;
+    if (!res.ok || json.status !== 1 || !json.product) throw new ProductLookupUnavailable();
+  } catch {
+    throw new ProductLookupUnavailable();
+  }
 
   const p = json.product;
   const novaGroup = [1, 2, 3, 4].includes(p.nova_group) ? p.nova_group as NovaGroup : null;

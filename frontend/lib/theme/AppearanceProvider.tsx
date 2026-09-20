@@ -1,7 +1,7 @@
 /**
  * ระบบสลับโหมดสว่าง/มืดของแอป
  *
- * โครงเดียวกับ lib/i18n — ตามระบบเป็นค่าเริ่มต้น ผู้ใช้ override เองได้ จำค่าไว้ใน AsyncStorage
+ * เริ่มต้นด้วย Light ผู้ใช้เปลี่ยนเองได้และจำค่าไว้ใน AsyncStorage
  * ต่างจากภาษาตรงที่ต้อง "ตามระบบแบบ real-time" ด้วย ไม่ใช่แค่อ่านครั้งเดียวตอนเปิดแอป
  * (ผู้ใช้สลับ Dark Mode ใน Settings ของเครื่องระหว่างเปิดแอปอยู่ต้องเห็นผลทันที ไม่ต้อง restart)
  * useColorScheme() ของ RN เป็น hook แบบ subscribe เองอยู่แล้ว จึงได้พฤติกรรมนี้มาฟรี
@@ -24,7 +24,8 @@ import { colorsFor, type Appearance, type ColorTokens } from "./tokens";
 /** โหมดที่ผู้ใช้เลือกไว้ — "system" แปลว่ายังไม่ได้ override ให้ตามเครื่องไปเรื่อยๆ */
 export type AppearanceMode = "system" | Appearance;
 
-const STORAGE_KEY = "scanalyze.appearance.v1";
+// One-time reset of legacy preferences to Light. Subsequent user choices persist.
+const STORAGE_KEY = "scanalyze.appearance.v2";
 
 interface AppearanceContextValue {
   /** ค่าที่ผู้ใช้ตั้งไว้จริง ("system" | "light" | "dark") — ใช้วาด segmented control ในหน้าตั้งค่า */
@@ -43,12 +44,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const systemScheme = useSystemColorScheme();
   const systemAppearance: Appearance = systemScheme === "dark" ? "dark" : "light";
 
-  // ค่าเริ่มต้นคือ "light" เสมอ ไม่ใช่ "system" — ผู้ใช้ยังไม่มีทางเลือก dark mode เอง
-  // (จะมาเป็นตัวเลือกในหน้าตั้งค่าทีหลัง) จนกว่าจะถึงตอนนั้น ไม่อยากให้เครื่องที่ตั้ง dark
-  // ไว้อยู่แล้วดึงแอปเข้า dark mode โดยที่ผู้ใช้ไม่ได้ตั้งใจเลือก
+  // Start in Light regardless of device appearance; Settings can override it.
   const [mode, setModeState] = useState<AppearanceMode>("light");
 
-  // ดึงโหมดที่ผู้ใช้เคยเลือกไว้มาทับค่าเริ่มต้น "system"
+  // Restore choices made after the Light-default migration.
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((saved) => {
@@ -57,7 +56,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         }
       })
       .catch(() => {
-        // อ่านไม่ได้ก็ใช้ system ต่อไป ไม่ใช่เรื่องที่ต้องทำให้แอปพัง
+        // Keep Light if storage is unavailable.
       });
   }, []);
 

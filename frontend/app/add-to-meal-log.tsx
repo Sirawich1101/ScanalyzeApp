@@ -28,6 +28,7 @@
  * See docs/SERVING_ROLLOUT.md and migration 010.
  */
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { readPortionPreference } from "@/lib/portionPreference";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -68,7 +69,7 @@ export default function AddToMealLog() {
 
   const [mealType, setMealType] = useState<MealType | null>(null);
   const [portions, setPortions] = useState(1);
-  const [servingMode, setServingMode] = useState<"serving" | "package">("serving");
+  const [servingMode, setServingMode] = useState<"serving" | "package">("package");
   const [options, setOptions] = useState<ServingOptions | null>(null);
   const [loadedBarcode, setLoadedBarcode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +80,12 @@ export default function AddToMealLog() {
   const th = language === "th";
   useEffect(() => {
     let active = true;
-    getServingOptions(barcode).then(value => {
+    Promise.all([getServingOptions(barcode), readPortionPreference()]).then(([value, preference]) => {
       if (!active) return;
       setLoadedBarcode(barcode);
       setConfirmed(false);
       setOptions(value);
+      setServingMode(preference);
       setPackageSize(value.packageQuantity?.toString() ?? "");
     }).catch(() => {
       if (active) setError(th ? "โหลดหน่วยบริโภคไม่ได้ กรุณาลองใหม่" : "Unable to load serving information. Please retry.");

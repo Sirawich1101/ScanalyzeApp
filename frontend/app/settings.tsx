@@ -15,7 +15,8 @@ import Constants from "expo-constants";
 import { deleteMyAccount } from "@/lib/api";
 import { appleCredential } from "@/lib/appleAuth";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { readPortionPreference, savePortionPreference, type PortionPreference } from "@/lib/portionPreference";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -48,6 +49,20 @@ export default function Settings() {
   const router = useRouter();
   const [langSheetOpen, setLangSheetOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [portion, setPortion] = useState<PortionPreference>("package");
+  useEffect(() => { void readPortionPreference().then(setPortion); }, []);
+  function choosePortion() {
+    const th = language === "th";
+    const save = async (value: PortionPreference) => {
+      try { await savePortionPreference(value); setPortion(value); }
+      catch { Alert.alert(th ? "บันทึกการตั้งค่าไม่สำเร็จ" : "Unable to save preference"); }
+    };
+    Alert.alert(th ? "ปริมาณเริ่มต้น" : "Default portion", th ? "ยังเปลี่ยนปริมาณได้ก่อนบันทึกอาหารทุกครั้ง" : "You can adjust the amount before saving each meal.", [
+      { text: th ? "ทั้งบรรจุภัณฑ์" : "Whole package", onPress: () => { void save("package"); } },
+      { text: th ? "1 หน่วยบริโภคตามฉลาก" : "One label serving", onPress: () => { void save("serving"); } },
+      { text: t("cancel"), style: "cancel" },
+    ]);
+  }
   const { name, initial, email, nameLoaded } = useDisplayIdentity();
 
   function handleLogOut() {
@@ -121,12 +136,9 @@ export default function Settings() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
-      <NavBar variant="pushed" title="" transparent back={() => router.back()} />
+      <NavBar variant="pushed" title={t("settingsTitle")} back={() => router.back()} />
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxl }}>
-        <Text style={[type("largeTitle"), { color: colors.text1, marginTop: space.xs, marginBottom: space.lg }]}>
-          {t("settingsTitle")}
-        </Text>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.xxl }}>
 
         <SettingsCard>
           {/* loading={!nameLoaded} — ก่อน fix นี้แถวนี้โชว์ profileNameFallback ("Scanalyze User")
@@ -205,6 +217,14 @@ export default function Settings() {
         {/* Extra gap (xxl, not the lg used between the cards above) — a deliberate wider
             separation ahead of the destructive actions, the same "danger zone gets its own
             breathing room" convention as native iOS/Android settings screens. */}
+        <SettingsCard style={{ marginTop: space.xxl }}>
+          <ListRow inset={space.xl}
+            leading={<Icon name="cube" size={20} color={colors.text2} />}
+            trailing={<Icon name="chevron.right" size={17} color={colors.text3} />}
+            title={language === "th" ? "ปริมาณเริ่มต้นในการบันทึก" : "Default logging portion"}
+            subtitle={portion === "package" ? (language === "th" ? "ทั้งบรรจุภัณฑ์" : "Whole package") : (language === "th" ? "1 หน่วยบริโภคตามฉลาก" : "One label serving")}
+            onPress={choosePortion} />
+        </SettingsCard>
         <SettingsCard style={{ marginTop: space.xxl }}>
           <Pressable onPress={handleLogOut} style={{ height: 52, alignItems: "center", justifyContent: "center" }}>
             <Text style={[type("body"), { color: colors.danger }]}>{t("logOut")}</Text>
