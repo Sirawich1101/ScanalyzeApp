@@ -238,8 +238,8 @@ const latinType: Record<TypeRole, TypeStyle> = {
 
 /** Thai: opened line height for two marks above / one below; +1pt at body and smaller; tracking always 0. */
 const thaiType: Record<TypeRole, TypeStyle> = {
-  largeTitle:  { fontFamily: fonts.thai.bold, fontSize: 34, lineHeight: 44, fontWeight: '700', letterSpacing: 0 },
-  title1:      { fontFamily: fonts.thai.bold, fontSize: 28, lineHeight: 38, fontWeight: '700', letterSpacing: 0 },
+  largeTitle:  { fontFamily: fonts.thai.bold, fontSize: 34, lineHeight: 52, fontWeight: '700', letterSpacing: 0 },
+  title1:      { fontFamily: fonts.thai.bold, fontSize: 28, lineHeight: 44, fontWeight: '700', letterSpacing: 0 },
   title2:      { fontFamily: fonts.thai.bold, fontSize: 22, lineHeight: 30, fontWeight: '700', letterSpacing: 0 },
   title3:      { fontFamily: fonts.thai.semibold, fontSize: 20, lineHeight: 28, fontWeight: '600', letterSpacing: 0 },
   headline:    { fontFamily: fonts.thai.semibold, fontSize: 18, lineHeight: 26, fontWeight: '600', letterSpacing: 0 },

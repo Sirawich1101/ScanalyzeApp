@@ -116,6 +116,7 @@ export default function Scan() {
   const [facing, setFacing] = useState<"back" | "front">("back");
   const [status, setStatus] = useState<ScanUiStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [productMissing, setProductMissing] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const generation = useRef(0);
@@ -167,6 +168,7 @@ export default function Scan() {
   }
 
   function resetAfterError() {
+    setProductMissing(false);
     setStatus("idle");
     setErrorMessage(null);
     setScanned(false);
@@ -188,6 +190,7 @@ export default function Scan() {
       const result = fromScanResponse(response);
 
       if (!result) {
+        setProductMissing(true);
         // found:false ไม่ใช่ error ตาม API_CONTRACT.md — แต่ยังไม่มีที่ให้ไปต่อ (Product Analysis
         // ต้องมีผลจริงถึงจะเปิดได้) ใช้ overlay เดียวกับ error เพื่อความสม่ำเสมอของ UI ผู้ใช้เห็น
         // แค่ "ทำต่อไม่ได้ ลองใหม่ได้" — response.message เป็นภาษาไทยพร้อมแสดงผลอยู่แล้ว
@@ -325,14 +328,14 @@ export default function Scan() {
         <View style={styles.overlayCenter}>
           <View style={[styles.overlayCard, { backgroundColor: "rgba(11,15,14,0.9)" }]}>
             <Icon name="exclamationmark.triangle" size={32} color="#FF6B57" />
-            <Text style={styles.overlayTitle}>{t("scanErrorTitle")}</Text>
+            <Text style={styles.overlayTitle}>{productMissing ? (th ? "ยังไม่มีข้อมูลสินค้านี้" : "Product not found") : t("scanErrorTitle")}</Text>
             {errorMessage ? <Text style={styles.overlayText}>{errorMessage}</Text> : null}
             <View style={styles.overlayButtonRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ width: "100%" }}>
                 <Button title={t("back")} variant="secondary" onPress={() => router.back()} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Button title={t("retry")} variant="primary" onPress={resetAfterError} />
+              <View style={{ width: "100%" }}>
+                <Button title={productMissing ? (th ? "ถ่ายฉลากด้วย AI" : "Scan label with AI") : t("retry")} variant="primary" onPress={() => { resetAfterError(); if (productMissing) setMode("aiMeal"); }} />
               </View>
             </View>
           </View>
@@ -421,18 +424,20 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(11,15,14,0.72)",
   },
   overlayTitle: {
+    lineHeight: 28,
     color: "#FAFAF8",
     fontSize: 17,
     fontWeight: "700",
     textAlign: "center",
   },
   overlayText: {
+    lineHeight: 24,
     color: "rgba(250,250,248,0.85)",
     fontSize: 15,
     textAlign: "center",
   },
   overlayButtonRow: {
-    flexDirection: "row",
+    flexDirection: "column",
     gap: space.sm,
     marginTop: space.sm,
     alignSelf: "stretch",

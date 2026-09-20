@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { searchSupabase, searchOpenFoodFacts, saveToSupabase, splitIngredientsText } from "../services/productLookup";
+import { searchSupabase, searchOpenFoodFacts, saveToSupabase, splitIngredientsText, ProductLookupUnavailable } from "../services/productLookup";
 import { buildUpfExplainer, buildKeyNotes } from "../services/productExplainer";
 import { getUserIdFromRequest, resolveAllergenCheck } from "../lib/auth";
 import { recordScan } from "../services/scanHistoryStore";
@@ -24,18 +24,23 @@ type ProductWithOffFields = Product & {
 };
 
 scanRouter.post("/scan", async (req, res) => {
-  const { barcode } = req.body ?? {};
+  const barcode = typeof req.body?.barcode === "string" ? req.body.barcode.trim() : "";
 
-  if (!barcode || typeof barcode !== "string") {
+  if (!/^\d{8,14}$/.test(barcode)) {
     return res.status(400).json({ error: "invalid_barcode", message: "รูปแบบบาร์โค้ดไม่ถูกต้อง" });
   }
 
   try {
-    let product = await searchSupabase(barcode);
+    let product = null;
+    try { product = await searchSupabase(barcode); }
+    catch { console.warn("[scan] product cache unavailable; using OFF"); }
 
     if (!product) {
       product = await searchOpenFoodFacts(barcode);
-      if (product) await saveToSupabase(product);
+      if (product) {
+        try { await saveToSupabase(product); }
+        catch { console.warn("[scan] product cache write failed"); }
+      }
     }
 
     if (!product) {
@@ -110,6 +115,9 @@ scanRouter.post("/scan", async (req, res) => {
 
     return res.status(200).json(response);
   } catch (err) {
+    if (err instanceof ProductLookupUnavailable) {
+      return res.status(503).json({ error: "product_lookup_unavailable", message: "เชื่อมต่อ Open Food Facts ไม่สำเร็จ กรุณาลองใหม่ ไม่ได้หมายความว่าไม่มีสินค้านี้" });
+    }
     console.error("[scan]", err);
     return res.status(500).json({ error: "server_error", message: "เกิดข้อผิดพลาดในระบบ" });
   }

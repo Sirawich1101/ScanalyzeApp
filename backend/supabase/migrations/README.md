@@ -14,9 +14,11 @@
 007_user_profiles_allergens_confirmed.sql   เพิ่มคอลัมน์ allergens_confirmed_at ให้ user_profiles
 008_user_profiles_gender.sql  เพิ่มคอลัมน์ gender ให้ user_profiles (Mifflin-St Jeor ต้องใช้)
 009_nutrition_basis.sql       product_quantity(_unit) ใน products + nutrition_basis/basis_quantity(_unit) ใน meal_log_entries — คำนวณ "ต่อบรรจุภัณฑ์" แทน 100g เสมอ
+010_serving_snapshot.sql      เก็บสารอาหาร ณ วันที่บันทึก และรองรับหน่วยบริโภค
+011_ai_daily_quota.sql        quota AI + trigger ล้าง quota เมื่อบัญชีถูกลบ
 ```
 
-001-003, 005-009 รันซ้ำได้ไม่พัง (ใช้ `if not exists` ไม่มี `drop table` เลย) — **004 ไม่เหมือนกัน**
+อย่าเหมารวมว่าทุกไฟล์รันซ้ำได้: policy/constraint/trigger อาจมีอยู่แล้ว ต้องตรวจสถานะก่อน โดยเฉพาะ **004 ลบตารางสินค้าเดิม**
 ดูหัวข้อ "⚠️ 004 เปลี่ยนสถาปัตยกรรม products" ด้านล่างก่อนรัน
 
 > `../schema.sql` เป็นไฟล์เดิมที่ยังไม่เคยถูกรัน เก็บไว้อ้างอิงเฉยๆ
@@ -26,14 +28,14 @@
 
 ## ⚠️ ปลอดภัยกับ project ที่เพื่อนใช้อยู่ไหม
 
-**ปลอดภัย** — ทุกไฟล์เป็นการ "เพิ่ม" เท่านั้น:
+**ห้ามรันทั้งหมดซ้ำบนฐานข้อมูลที่มีข้อมูลจริงโดยไม่ตรวจสอบ**
 
-- ไม่มี `drop` / `truncate` / `alter ... drop column` สักคำสั่งเดียว
-- ไม่แตะ schema `auth` (ที่เก็บบัญชีผู้ใช้จริง) — อ้างถึงด้วย foreign key อย่างเดียว
-- ถ้าตารางมีอยู่แล้ว `create table if not exists` จะข้ามไปเฉยๆ ไม่เขียนทับ
-
-**สิ่งเดียวที่ต้องระวัง:** `create policy` ไม่มี `if not exists` ใน Postgres
-ถ้ารันซ้ำจะขึ้น error ว่า policy ชื่อนี้มีอยู่แล้ว — **ไม่เป็นอันตราย** ข้ามได้เลย
+- 004 ลบและสร้างตาราง `products` ใหม่ ข้อมูลเดิมสูญหายได้
+- 010 เปลี่ยน constraints และ 011 เพิ่ม trigger บน `auth.users`
+- `if not exists` ไม่ใช่หลักประกันว่า schema ทั้งไฟล์ตรงกับสถานะปัจจุบัน
+- หากเกิด error ให้หยุดและตรวจ ไม่ข้าม error แล้วรันไฟล์ต่อไป
+- สำหรับ staging ใหม่ ให้ยืนยันชื่อและ project ref พร้อมตรวจว่าไม่มีตารางแอป/บัญชีผู้ใช้ก่อนรัน 001–011 ตามลำดับ
+- เนื้อหาการเปรียบเทียบ schema ด้านล่างเป็นประวัติการออกแบบ ไม่ใช่หลักฐานว่า migration ถูกติดตั้งแล้ว
 
 ---
 
