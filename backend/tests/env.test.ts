@@ -50,14 +50,14 @@ test("ขาดหลายตัว ต้องบอกครบในคร�
 });
 
 test("ข้อความ error บอกวิธีแก้ ไม่ใช่แค่บอกว่าผิด", () => {
-  delete process.env.GEMINI_API_KEY;
+  delete process.env.OPENAI_API_KEY;
 
   try {
-    requireEnv(["GEMINI_API_KEY"]);
+    requireEnv(["OPENAI_API_KEY"]);
     assert.fail("ควร throw");
   } catch (err) {
     assert.ok(err instanceof EnvError);
-    assert.match(err.message, /Google AI Studio/);
+    assert.match(err.message, /OpenAI Platform/);
     assert.match(err.message, /cp \.env\.example \.env/);
   }
 });

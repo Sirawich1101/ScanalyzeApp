@@ -213,8 +213,8 @@ export default function Scan() {
   async function handleCapture() {
     if (inFlightRef.current) return;
     Alert.alert(
-      th ? "ส่งภาพให้ Google Gemini?" : "Send this photo to Google Gemini?",
-      th ? "ภาพฉลากจะถูกส่งผ่านเซิร์ฟเวอร์ Scanalyze ให้ Google Gemini วิเคราะห์ Scanalyze ไม่เก็บไฟล์ภาพ แต่ Google ประมวลผลตามเงื่อนไขของบริการ กรุณาหลีกเลี่ยงใบหน้าและข้อมูลส่วนตัว ผล AI อาจผิดพลาด ควรตรวจฉลากจริงทุกครั้ง" : "Your label photo is sent through Scanalyze to Google Gemini for analysis. Scanalyze does not store the photo file; Google processes it under its service terms. Avoid faces and personal information. AI can be wrong; check the original label.",
+      th ? "ส่งภาพให้ OpenAI?" : "Send this photo to OpenAI?",
+      th ? "ภาพฉลากจะถูกส่งผ่านเซิร์ฟเวอร์ Scanalyze ให้ OpenAI วิเคราะห์ Scanalyze ไม่เก็บไฟล์ภาพ แต่ OpenAI ประมวลผลตามเงื่อนไขของบริการ กรุณาหลีกเลี่ยงใบหน้าและข้อมูลส่วนตัว ผล AI อาจผิดพลาด ควรตรวจฉลากจริงทุกครั้ง" : "Your label photo is sent through Scanalyze to OpenAI for analysis. Scanalyze does not store the photo file; OpenAI processes it under its service terms. Avoid faces and personal information. AI can be wrong; check the original label.",
       [{ text: th ? "ยกเลิก" : "Cancel", style: "cancel" }, { text: th ? "ยินยอมและถ่ายภาพ" : "Agree and capture", onPress: captureWithConsent }],
     );
   }

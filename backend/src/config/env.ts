@@ -2,7 +2,7 @@
  * จุดเดียวที่อ่านค่า environment ของ backend
  *
  * ทำไมต้องมี:
- * เดิม `GEMINI_API_KEY` ถูกอ่านแบบ `process.env.GEMINI_API_KEY ?? ""` แปลว่าลืมใส่ key
+ * เดิม `OPENAI_API_KEY` ถูกอ่านแบบ `process.env.OPENAI_API_KEY ?? ""` แปลว่าลืมใส่ key
  * เซิร์ฟเวอร์ก็ยัง start ขึ้นปกติ แล้วไปพังตอนผู้ใช้ถ่ายรูปฉลากจริง
  * เป็น error จาก Google ที่อ่านไม่รู้เรื่องและดูเหมือนภาพมีปัญหา ทั้งที่ต้นเหตุคือลืมตั้งค่า
  *
@@ -20,7 +20,7 @@ import "dotenv/config";
 export const SERVER_REQUIRED_ENV = [
   "SUPABASE_URL",
   "SUPABASE_SERVICE_ROLE_KEY",
-  "GEMINI_API_KEY",
+  "OPENAI_API_KEY",
 ] as const;
 
 /** บอกว่าแต่ละตัวเอามาจากไหน — แก้ได้เลยโดยไม่ต้องไปเปิดเอกสาร */
@@ -28,7 +28,7 @@ const WHERE_TO_GET: Record<string, string> = {
   SUPABASE_URL: "Supabase Dashboard > Settings > API > Project URL",
   SUPABASE_SERVICE_ROLE_KEY:
     "Supabase Dashboard > Settings > API > service_role (⚠️ ห้ามเอาไปใส่ในแอปมือถือ)",
-  GEMINI_API_KEY: "Google AI Studio > Get API key",
+  OPENAI_API_KEY: "OpenAI Platform > Get API key",
 };
 
 /**
@@ -66,7 +66,7 @@ export class EnvError extends Error {
   }
 }
 
-/** ค่าที่เป็นช่องว่างล้วนถือว่าไม่ได้ตั้ง — กันเคส `GEMINI_API_KEY=` ที่ก๊อปมาแล้วลืมเติม */
+/** ค่าที่เป็นช่องว่างล้วนถือว่าไม่ได้ตั้ง — กันเคส `OPENAI_API_KEY=` ที่ก๊อปมาแล้วลืมเติม */
 function readValue(name: string): string | undefined {
   const raw = process.env[name];
   return raw && raw.trim() !== "" ? raw.trim() : undefined;
@@ -106,7 +106,7 @@ export function assertServerEnv(): void {
   requireEnv(SERVER_REQUIRED_ENV);
   serverPort(); // ตรวจ PORT ไปพร้อมกันเลย จะได้ไม่ไปพังทีหลังตอน listen
   if (process.env.NODE_ENV === "production") {
-    requireEnv(["APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY", "GEMINI_MODEL"]);
+    requireEnv(["APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY", "OPENAI_MODEL"]);
   }
   if (process.env.TRUST_PROXY_HOPS && !/^[0-3]$/.test(process.env.TRUST_PROXY_HOPS)) {
     throw new EnvError(["TRUST_PROXY_HOPS must be an integer from 0 to 3 matching the real proxy topology"]);
