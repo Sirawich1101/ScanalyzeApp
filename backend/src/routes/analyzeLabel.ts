@@ -2,13 +2,11 @@ import { Router } from "express";
 import multer from "multer";
 import { supabase } from "../lib/supabase";
 import { workLimit } from "../lib/requestLimits";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { analyzeLabelImage } from "../services/openaiClient";
 import { getUserIdFromRequest, resolveAllergenCheck } from "../lib/auth";
 import { recordScan } from "../services/scanHistoryStore";
 import { novaGroupToTrafficLight } from "../types";
-import { buildImagePrompt, parseGeminiResponse } from "../services/geminiPrompt";
 import { buildUpfExplainer, buildKeyNotes } from "../services/productExplainer";
-import { requireEnv } from "../config/env";
 
 // Display name for image-only scan history; image results never overwrite the catalog.
 const UNKNOWN_PRODUCT_NAME_TH = "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)";
@@ -22,15 +20,6 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 *
 // สร้างตอนเรียกครั้งแรก ไม่ใช่ตอน import
 // เพราะ requireEnv จะ throw ถ้าไม่มี key ซึ่งไม่ควรเกิดตอนโหลดโมดูล
 // (assertServerEnv ใน index.ts ดักให้ตั้งแต่ตอน start อยู่แล้ว นี่คือด่านสำรอง)
-let genAI: GoogleGenerativeAI | undefined;
-
-function geminiClient(): GoogleGenerativeAI {
-  if (!genAI) {
-    genAI = new GoogleGenerativeAI(requireEnv(["GEMINI_API_KEY"]).GEMINI_API_KEY);
-  }
-
-  return genAI;
-}
 
 analyzeLabelRouter.post("/analyze-label", async (req, res, next) => {
   try {
@@ -69,13 +58,7 @@ analyzeLabelRouter.post("/analyze-label", async (req, res, next) => {
       if (error) throw new Error("quota_unavailable");
       if (allowed !== true) return res.status(429).json({ error: "daily_quota", message: "ครบโควตา AI ของวันนี้แล้ว กรุณาลองวันถัดไป" });
     }
-    const model = geminiClient().getGenerativeModel({ model: process.env.GEMINI_MODEL || "gemini-3.6-flash" });
-    const result = await runAI(() => model.generateContent([
-      buildImagePrompt(),
-      { inlineData: { data: file.buffer.toString("base64"), mimeType: file.mimetype } },
-    ], { timeout: 45000 }));
-
-    const parsed = parseGeminiResponse(result.response.text());
+    const parsed = await runAI(() => analyzeLabelImage(file.buffer, file.mimetype));
     const novaGroup = parsed.novaGroup;
     const allergensInProduct = parsed.allergensInProduct;
 

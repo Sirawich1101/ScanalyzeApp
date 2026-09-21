@@ -31,14 +31,14 @@
 
 ทางเลือก: Render Free Web Service → เชื่อม GitHub repo → เลือก branch ที่มีงานล่าสุด → Root Directory `backend` → Runtime Docker → Dockerfile `./Dockerfile` → Free plan
 
-ตั้ง secrets จาก backend/.env.example และ `NODE_ENV=production` เลือก GEMINI_MODEL ที่ใช้ได้จริง รัน migrations 001–011 ใน staging หลังตรวจทาน ตั้ง Health Check `/health` และใช้ HTTPS URL ที่ได้ใน EAS production environment
+ตั้ง secrets จาก backend/.env.example และ `NODE_ENV=production` เลือก OPENAI_MODEL ที่ใช้ได้จริง รัน migrations 001–011 ใน staging หลังตรวจทาน ตั้ง Health Check `/health` และใช้ HTTPS URL ที่ได้ใน EAS production environment
 
 Free service อาจพักและใช้เวลาปลุก ส่งผลให้ request แรก timeout ได้ เหมาะกับกลุ่มทดสอบเล็ก ไม่ใช่ SLA สำหรับใช้งานทั่วไป ยืนยัน proxy topology ก่อนตั้ง TRUST_PROXY_HOPS ไม่ตั้งเป็น true แบบเชื่อทุก proxy
 
 ## ยังต้องยืนยันนอกเครื่อง
 
 - migration 011 / RLS / cascade และลบบัญชีจริง
-- งบและ alert ของ Gemini, retention/การใช้ข้อมูลของ tier ที่เลือก
+- งบและ alert ของ OpenAI, retention/การใช้ข้อมูลของ tier ที่เลือก
 - production emails, OAuth settings และการ login ของคนที่ไม่ได้อยู่ในทีม
 - Release บนอุปกรณ์จริงโดยปิด Metro, iPad, dark mode, text scaling
 - App Privacy/SDK manifests และรายงานช่องโหว่ dependency คงค้าง

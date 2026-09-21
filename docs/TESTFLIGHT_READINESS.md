@@ -40,7 +40,7 @@ Delivery decision: continue the native mobile app toward TestFlight. No web/PWA 
 
 1. Enroll in Apple Developer Program or obtain authorized university team access. Do not share passwords/private signing keys in chat.
 2. Register com.scanalyze.app and enable Sign in with Apple; configure Supabase provider after implementation.
-3. Select hosting/budget. Deploy backend using backend/ as Docker build context. Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY and the tested GEMINI_MODEL in the hosting secret manager. Never set service-role/Gemini secrets in EXPO_PUBLIC variables.
+3. Select hosting/budget. Deploy backend using backend/ as Docker build context. Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY and the tested OPENAI_MODEL in the hosting secret manager. Never set service-role/OpenAI secrets in EXPO_PUBLIC variables.
 4. Assign public HTTPS API hostname. Configure EAS production variables: EXPO_PUBLIC_API_URL, EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, Google iOS/Web client IDs and APPLE_TEAM_ID. Do not put these in git-tracked local env files.
 5. Verify Supabase migrations 001–011, RLS, backups, deletion cascades and cross-account access on a dedicated staging project. Do not delete the owner's real account to test. Migration 011 adds a service-role-only quota RPC and account-deletion cleanup trigger. Review it before applying.
 6. Verify OAuth consent configuration, redirect allowlist, production email delivery and password recovery on new tester accounts.

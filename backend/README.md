@@ -2,7 +2,7 @@
 
 ระบบหลังบ้าน (Node.js + TypeScript) — ดูแลโดย Sirawich
 
-หน้าที่: รับ request จาก frontend → ค้นหา/วิเคราะห์สินค้า (Supabase → Open Food Facts → Gemini AI) → ส่งผลกลับ
+หน้าที่: รับ request จาก frontend → ค้นหา/วิเคราะห์สินค้า (Supabase → Open Food Facts → OpenAI AI) → ส่งผลกลับ
 ดูรายละเอียด flow เต็มที่ [`../docs/MASTER_PLAN.md`](../docs/MASTER_PLAN.md)
 
 ## เริ่มต้น (ครั้งแรก)
@@ -19,7 +19,7 @@ npx tsc --init
 
 ```bash
 cd backend
-cp .env.example .env   # แล้วใส่ค่าจริง (Supabase URL/Key, Gemini API Key)
+cp .env.example .env   # แล้วใส่ค่าจริง (Supabase URL/Key, OpenAI API Key)
 npm run dev
 ```
 
