@@ -3,9 +3,8 @@
  * nav (back + Skip) → title → subhead → hairline → 4 concern rows (gap 8), 4th expands
  * to Common Allergens + 8 chips 2-up → sticky Continue
  *
- * Reskin: rows 1–3 are plain (icon tile + title + subtitle, non-toggling display —
- * HANDOFF's states column lists only "default · selected (shown)", the selected state
- * being the allergen chips below, not these 3 rows themselves). Row 4 (Allergen Alerts)
+ * Rows 1–3 are multi-select concerns, persisted locally and through PUT /me.
+ * Row 4 (Allergen Alerts)
  * always shows its expanded Common Allergens chip grid — there's no collapsed state in
  * the reskin, so it isn't built as a toggle.
  *
@@ -18,7 +17,8 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import type { SFSymbol } from "expo-symbols";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { Icon } from "@/components/ui/Icon";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AllergenChipGrid } from "@/components/AllergenChipGrid";
@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/Button";
 import { ListRow, ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { fromCanonicalAllergens, migrateLegacyAllergenIds, toCanonicalAllergens } from "@/lib/allergens";
-import { getMyAllergens, putMyAllergens } from "@/lib/api";
+import { getMyAllergens, getMyProfile, putMyAllergens, putMyProfile } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { loadProfile, saveProfile, syncOrWarn } from "@/lib/profile";
@@ -50,6 +50,8 @@ export default function HealthConcerns() {
   const insets = useSafeAreaInsets();
 
   const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
+  const [preferences, setPreferences] = useState<string[]>([]);
+  const [hydrating, setHydrating] = useState(true);
   const [syncing, setSyncing] = useState(false);
 
   // ดึงค่าที่เคยเลือกไว้กลับมาแสดง ไม่งั้นผู้ใช้เข้าหน้านี้ซ้ำจะเห็นปุ่มว่างเปล่า
@@ -68,11 +70,14 @@ export default function HealthConcerns() {
       // ดึงไม่ได้ (เน็ตหลุด ฯลฯ) ก็ถือว่า "ยังไม่รู้ว่าเซิร์ฟเวอร์มีอะไรอยู่แล้ว" เฉยๆ ไม่ใช่เหตุผล
       // ให้บล็อกหน้านี้ — ยังพรีฟิลจาก AsyncStorage ได้ตามปกติ แค่ไม่มี union กับฝั่งเซิร์ฟเวอร์รอบนี้
       getMyAllergens().catch(() => null),
-    ]).then(([profile, serverAllergens]) => {
+      getMyProfile().catch(() => null),
+    ]).then(([profile, serverAllergens, serverProfile]) => {
       if (cancelled) return;
       const localIds = migrateLegacyAllergenIds(profile.allergenIds ?? []);
       const serverIds = serverAllergens ? fromCanonicalAllergens(serverAllergens) : [];
       setSelectedAllergens(Array.from(new Set([...localIds, ...serverIds])));
+      setPreferences(profile.preferences ?? serverProfile?.concerns ?? []);
+      setHydrating(false);
     });
 
     return () => {
@@ -85,8 +90,11 @@ export default function HealthConcerns() {
   }
 
   async function handleContinue() {
+    if (hydrating || syncing) return;
+    setSyncing(true);
     try {
       await saveProfile({
+        preferences,
         allergenIds: selectedAllergens,
         // เก็บเป็นชื่อไทยด้วย เพราะ backend จับคู่ด้วยข้อความตรงๆ ไม่ได้แปลภาษาให้
         allergens: toCanonicalAllergens(selectedAllergens),
@@ -103,6 +111,7 @@ export default function HealthConcerns() {
     setSyncing(true);
     await syncOrWarn(t, async () => {
       await putMyAllergens(toCanonicalAllergens(selectedAllergens));
+      await putMyProfile({ concerns: preferences });
     });
     setSyncing(false);
 
@@ -135,15 +144,22 @@ export default function HealthConcerns() {
               contexts (e.g. Sheet pickers). Card padding here is 2 (=10-8) so the two don't stack
               into double padding. */}
           {CONCERN_ROWS.map((row) => (
-            <View
+            <Pressable
               key={row.id}
+              accessibilityRole="checkbox"
+              accessibilityLabel={t(row.titleKey)}
+              accessibilityState={{ checked: preferences.includes(row.id), disabled: hydrating || syncing }}
+              disabled={hydrating || syncing}
+              onPress={() => setPreferences(current => current.includes(row.id) ? current.filter(id => id !== row.id) : [...current, row.id])}
               style={[
-                { backgroundColor: colors.surface1, borderRadius: radius.card, paddingVertical: 2, paddingHorizontal: 16 },
+                { backgroundColor: colors.surface1, borderRadius: radius.card, paddingVertical: 2, paddingHorizontal: 16,
+                  borderWidth: 2, borderColor: preferences.includes(row.id) ? colors.brandPrimary : "transparent" },
                 elevation.E1.rn,
               ]}
             >
-              <ListRow title={t(row.titleKey)} subtitle={t(row.hintKey)} leading={<ListRowIconTile icon={row.icon} hue={row.hue} />} />
-            </View>
+              <ListRow title={t(row.titleKey)} subtitle={t(row.hintKey)} leading={<ListRowIconTile icon={row.icon} hue={row.hue} />}
+                trailing={<Icon name={preferences.includes(row.id) ? "checkmark.circle.fill" : "circle"} size={24} color={colors.brandPrimary} />} />
+            </Pressable>
           ))}
 
           <View
@@ -158,7 +174,9 @@ export default function HealthConcerns() {
               leading={<ListRowIconTile icon="exclamationmark.triangle" hue={colors.warning} />}
             />
             <View style={{ height: 1, backgroundColor: colors.hairline, marginTop: 10, marginBottom: space.sm }} />
-            <AllergenChipGrid selected={selectedAllergens} onToggle={toggleAllergen} />
+            <View pointerEvents={hydrating || syncing ? "none" : "auto"}>
+              <AllergenChipGrid selected={selectedAllergens} onToggle={toggleAllergen} />
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -171,7 +189,7 @@ export default function HealthConcerns() {
           backgroundColor: colors.canvas,
         }}
       >
-        <Button title={t("continue")} variant="primary" loading={syncing} onPress={handleContinue} />
+        <Button title={t("continue")} variant="primary" loading={syncing || hydrating} onPress={handleContinue} />
       </View>
     </SafeAreaView>
   );

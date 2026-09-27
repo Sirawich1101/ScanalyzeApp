@@ -231,7 +231,7 @@ export default function Settings() {
           </Pressable>
           <SettingsDivider />
           <Pressable disabled={deleting} onPress={handleDeleteAccount} style={{ height: 52, opacity: deleting ? 0.5 : 1, alignItems: "center", justifyContent: "center" }}>
-            <Text style={[type("footnote"), { color: colors.danger }]}>{t("deleteAccount")}</Text>
+            <Text style={[type("body"), { color: colors.danger }]}>{t("deleteAccount")}</Text>
           </Pressable>
         </SettingsCard>
       </ScrollView>

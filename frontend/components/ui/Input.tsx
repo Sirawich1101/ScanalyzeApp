@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import type { TextInputProps } from "react-native";
 
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { radius, space } from "@/lib/theme/tokens";
@@ -14,7 +15,7 @@ import { Icon } from "./Icon";
 
 export type InputVariant = "text" | "password" | "select" | "textarea";
 
-export interface InputProps {
+export interface InputProps extends Pick<TextInputProps, "keyboardType" | "inputMode" | "inputAccessoryViewID"> {
   value: string;
   placeholder?: string;
   onChangeText?: (next: string) => void;
@@ -33,6 +34,9 @@ export function Input({
   variant = "text",
   disabled,
   onPress,
+  keyboardType,
+  inputMode,
+  inputAccessoryViewID,
 }: InputProps) {
   const { colors } = useAppearance();
   const type = useType();
@@ -72,6 +76,9 @@ export function Input({
       ) : (
         <>
           <TextInput
+            keyboardType={keyboardType}
+            inputMode={inputMode}
+            inputAccessoryViewID={inputAccessoryViewID}
             value={value}
             onChangeText={onChangeText}
             placeholder={placeholder}

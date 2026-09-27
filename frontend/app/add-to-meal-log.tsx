@@ -30,7 +30,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { readPortionPreference } from "@/lib/portionPreference";
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { InputAccessoryView, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiRequestError, getServingOptions, postMealLog, type ServingOptions } from "@/lib/api";
@@ -229,7 +229,9 @@ export default function AddToMealLog() {
         </Card>
         {servingMode === "package" ? <View style={{ gap: space.sm }}>
           <Text style={[type("body"), { color: colors.text2 }]}>{th ? `ขนาดทั้งบรรจุภัณฑ์ตามฉลาก (${unitLabel})` : `Package size from the label (${unitLabel})`}</Text>
-          <Input value={packageSize} onChangeText={value => { setPackageSize(value); setConfirmed(false); }} disabled={submitting} placeholder={th ? "กรอกปริมาณสุทธิ ไม่ใช่กรัมโปรตีน" : "Net quantity, not grams of protein"} />
+          <Input value={packageSize} keyboardType="decimal-pad" inputMode="decimal"
+            inputAccessoryViewID={Platform.OS === "ios" ? "package-quantity-keyboard" : undefined}
+            onChangeText={value => { setPackageSize(value); setConfirmed(false); }} disabled={submitting} placeholder={th ? "กรอกปริมาณสุทธิ ไม่ใช่กรัมโปรตีน" : "Net quantity, not grams of protein"} />
           {!options.packageQuantity ? <Text style={{ color: colors.danger }}>{th ? "ขนาดบรรจุภัณฑ์จากฐานข้อมูลไม่มีหรือขัดแย้งกัน กรุณากรอกจากฉลาก" : "Package size is missing or inconsistent. Enter it from the label."}</Text> : null}
         </View> : null}
         <Stepper value={portions} min={MIN_PORTIONS} max={MAX_PORTIONS} step={0.5} onChange={value => { if (!submitting) { setPortions(value); setConfirmed(false); } }} unit={portionUnit} />
@@ -287,7 +289,7 @@ function SheetPanel({
   const { colors } = useAppearance();
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <KeyboardAvoidingView style={{ flex: 1 }} enabled={Platform.OS !== "ios"} behavior="height">
       <Pressable
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
         onPress={onDismiss}
@@ -303,10 +305,18 @@ function SheetPanel({
         <View style={styles.grabberRow}>
           <View style={[styles.grabber, { backgroundColor: colors.text3 }]} />
         </View>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets={Platform.OS === "ios"} keyboardDismissMode="interactive">
           {children}
         </ScrollView>
       </View>
+      {Platform.OS === "ios" && (
+        <InputAccessoryView nativeID="package-quantity-keyboard">
+          <View style={{ backgroundColor: colors.surface1, padding: space.sm, alignItems: "flex-end" }}>
+            <Button title="Done / เสร็จ" variant="text" onPress={Keyboard.dismiss} />
+          </View>
+        </InputAccessoryView>
+      )}
     </KeyboardAvoidingView>
   );
 }
