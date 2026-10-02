@@ -1,225 +1,215 @@
+<div align="center">
+
 # Scanalyze
 
-แอปช่วยอ่านข้อมูลอาหารบรรจุภัณฑ์: สแกนบาร์โค้ด อ่านฉลากด้วย AI ดูระดับการแปรรูป **NOVA** ตรวจข้อมูลสารก่อภูมิแพ้ และบันทึกสารอาหารตามปริมาณที่กิน
+**Scan a label. Understand your food.**
 
-**สถานะ:** อยู่ระหว่างพัฒนาและทดสอบ เน้น iOS Development Build ยังไม่ใช่เวอร์ชันพร้อมเผยแพร่ทั่วไป เอกสารนี้อธิบายโค้ดบน branch ที่กำลังเปิดดู ไม่ใช่การรับรองว่าทุกฟีเจอร์ผ่านการทดสอบบนทุกอุปกรณ์
+A Thai–English mobile app that makes packaged-food information easier to understand—from ingredients and processing to allergens and daily nutrition.
 
-## ฟีเจอร์ปัจจุบัน
+[Try the iOS beta](https://testflight.apple.com/join/DWEXskHt) · [How it works](#how-it-works) · [Development setup](#development-setup)
 
-| ส่วน | สิ่งที่ทำได้ |
+</div>
+
+---
+
+## Clearer labels. More informed choices.
+
+Food labels contain useful information, but small print, unfamiliar ingredients, and different serving sizes can make them difficult to interpret.
+
+Scanalyze brings that information into one place. Scan a barcode or photograph an ingredient label, review the analysis, and record the amount you eat. The goal is to support everyday food decisions—not to label every food as simply “good” or “bad.”
+
+Built as a university capstone project for **888499: Technology Startup Project**, following the earlier 888498 pre-project. The current release is an **iOS TestFlight beta** for testing and feedback, not a claim of clinical validation or a finished commercial service.
+
+## What you can do
+
+| Feature | Experience |
 | --- | --- |
-| บัญชีและโปรไฟล์ | อีเมล/Google Sign-In เมื่อกำหนด OAuth และ native build ถูกต้อง, เป้าหมายและสารก่อภูมิแพ้ |
-| สแกนบาร์โค้ด | EAN-13/EAN-8, ค้นสินค้า, แสดงผลวิเคราะห์และประวัติ |
-| อ่านฉลากด้วย AI | ถ่ายส่วนผสมให้ Gemini อ่าน ประเมิน NOVA และระบุสารก่อภูมิแพ้ พร้อมสถานะรอและข้อผิดพลาด |
-| บันทึกอาหาร | เลือกหน่วยบริโภคหรือ **“กินทั้งบรรจุภัณฑ์”**, ยืนยันขนาด และเก็บ nutrition snapshot |
-| ภาพรวม | จำนวนรายการ ประเภทมื้อ สารอาหาร ความครบถ้วนของข้อมูล และรายการอาหารรายวัน อัปเดตเมื่อเปิดหน้า |
-| UI | ภาษาไทย/อังกฤษ, Light/Dark mode, component และ theme กลาง |
+| **Scan a barcode** | Find packaged-food information using the backend catalog and Open Food Facts. |
+| **Read a label with AI** | Photograph an ingredient label for ingredient extraction, estimated NOVA classification, and potential allergen identification. |
+| **Understand the result** | Review available nutrition, processing information, ingredient notes, and personalized allergen checks. |
+| **Choose what matters** | Set health goals, select health concerns, and save relevant allergens. |
+| **Log your food** | Record a label serving or the whole package, confirming the quantity when needed. |
+| **See your day** | Review meals, nutrient totals, and a daily overview based on recorded data. |
+| **Make it yours** | Switch between Thai and English, with light, dark, or system appearance. |
 
-### ข้อจำกัดที่ยังมี
+The interface follows a calm, food-first style: deep green, mint accents, warm neutrals, rounded cards, and a clear information hierarchy.
 
-- AI ปัจจุบัน **อ่านฉลากส่วนผสม** ไม่ใช่การประมาณแคลอรีจากภาพอาหารบนจาน และยังไม่สร้างข้อมูลโภชนาการจากภาพโดยตรง
-- หน้าภาพรวมคำนวณจากบันทึกจริง **ไม่ใช่ Generative AI**
-- การกรอกโภชนาการเองเมื่อสินค้าไม่มี serving metadata, แก้/ลบบันทึกย้อนหลัง, เลือกรูปจากคลัง, favorites และ subscriptions ยังไม่สมบูรณ์
-- Apple Sign-In ยังไม่เปิดใน native configuration ปัจจุบัน
-- Android/Web มีโครงสร้างรองรับ แต่ยังไม่ถือว่าผ่านการทดสอบเทียบเท่า iPhone
+## How it works
 
-## โครงสร้างระบบ
+### 1. Scan or photograph
+
+**Barcode:** the backend checks its Supabase product catalog first. If the product is missing—or the catalog lookup fails—it attempts an Open Food Facts lookup. Retrieved products can be cached for later use. A readable barcode does not guarantee that product data exists.
+
+**Label photo:** after consent and authentication, the backend sends the image to OpenAI for ingredient analysis, an estimated processing classification, and potential allergen identification. This is **not calorie estimation from a photograph of a plated meal**.
+
+### 2. Review the information
+
+The app presents available product information and compares identified allergens with the user's saved selections. Barcode data and AI analysis have different sources and levels of certainty. AI label results do not overwrite the shared catalog's nutrition values.
+
+### 3. Confirm the portion
+
+The default logging preference is **the whole package**, with an option to use a label serving instead. The app distinguishes nutrition per 100 g/ml, per serving, and per package before calculating the amount to record.
+
+If the package size is missing or inconsistent, Scanalyze asks for the net quantity from the label instead of assuming a value. For example, “30 g protein” on a bottle is not its package size.
+
+### 4. Track the day
+
+Meal logging saves a nutrition snapshot for the confirmed portion. Daily totals are calculated from recorded meals—not generated by AI—and depend on the completeness of the source data.
+
+## Under the hood
 
 ```text
-Expo / React Native app
-├── Supabase Auth                 สมัครสมาชิกและเข้าสู่ระบบ
-└── Express API
-    ├── Supabase PostgreSQL       สินค้า โปรไฟล์ สารก่อภูมิแพ้ ประวัติ บันทึกอาหาร
-    ├── Open Food Facts           ข้อมูลสินค้าและหน่วยบริโภค
-    └── Google Gemini             อ่านภาพฉลากและวิเคราะห์ส่วนผสม
+                      Scanalyze mobile app
+                      Expo / React Native
+                          │          │
+                          │          └── Supabase Auth
+                          │              Email / Google / Apple*
+                          ▼
+                     Express REST API
+                          │
+             ┌────────────┼─────────────┐
+             ▼            ▼             ▼
+         Supabase     Open Food       OpenAI
+         PostgreSQL   Facts API       Responses API
+         Profiles,    Barcode-based   Label-image
+         products,    product data    analysis
+         meal logs
 ```
 
-บาร์โค้ดค้น Supabase ก่อน แล้วค้น Open Food Facts เมื่อไม่พบสินค้า ผล OFF สามารถเก็บใน catalog ได้ แต่ผลอ่านภาพ AI **ไม่เขียนทับโภชนาการในฐานสินค้าร่วม** การบันทึกประวัติภาพขึ้นกับบาร์โค้ดที่ส่งมา
+*Social sign-in requires the corresponding provider and native configuration.*
 
-ข้อมูลสินค้าเข้าผ่าน backend แอปใช้ Supabase โดยตรงสำหรับ authentication และไม่ได้รับ service-role key
+The app uses Supabase directly for authentication. Product lookup, AI analysis, and meal-log operations go through the backend. Service-role credentials and the OpenAI API key stay on the server.
 
-### หลักการความถูกต้อง
-
-- `null` / `—` คือ **ไม่ทราบ** ไม่ใช่ศูนย์; NOVA ที่หายไปไม่ถูกตั้งเป็นกลุ่ม 4
-- ไม่มีข้อมูลสารก่อภูมิแพ้ **ไม่ได้แปลว่าปลอดสารก่อภูมิแพ้** AI อาจอ่านไม่ครบ
-- แยกค่าต่อ 100 กรัม/มล., ต่อหน่วยบริโภค และต่อบรรจุภัณฑ์ก่อนคำนวณ ห้ามใช้ตัวเลขโปรตีนหน้าขวดเป็นขนาดบรรจุภัณฑ์
-- Serving workflow ใหม่เก็บ nutrition snapshot; ไม่แก้รายการเก่าที่ผิดย้อนหลังโดยอัตโนมัติ
-- ยอดรวมสะท้อนเฉพาะข้อมูลที่บันทึก ไม่ใช่หลักฐานว่าได้รับสารอาหารครบทั้งวัน; UPF คิดเฉพาะรายการที่ทราบ NOVA
-
-แอปเป็นเครื่องมือประกอบการอ่านฉลาก ไม่รับรองความปลอดภัยสำหรับผู้แพ้อาหาร และไม่ใช้แทนคำแนะนำจากผู้เชี่ยวชาญ
-
-## Tech stack
-
-| ส่วน | เทคโนโลยี |
+| Layer | Technology |
 | --- | --- |
 | Mobile | Expo SDK 57, React Native 0.86, React 19, Expo Router, TypeScript |
-| API | Node.js, Express 5, TypeScript |
-| Database / Auth | Supabase PostgreSQL / Supabase Auth |
-| AI | Google Gemini; เลือกโมเดลผ่าน `GEMINI_MODEL` |
-| Product data | Open Food Facts |
-| CI | GitHub Actions |
+| Backend | Node.js, Express 5, TypeScript |
+| Database and authentication | Supabase PostgreSQL and Supabase Auth |
+| AI | OpenAI Responses API; model configured with `OPENAI_MODEL` |
+| Product data | Open Food Facts and the application's cached catalog |
+| Beta distribution | Apple TestFlight; signed iOS archives built with Xcode |
+| Backend hosting | Render for the current staging deployment |
+| Quality checks | GitHub Actions, type checking, linting, backend tests, and compatibility tests |
 
-Types ของ backend/frontend อยู่คนละไฟล์ ต้องอัปเดตทั้งสองฝั่งเมื่อเปลี่ยน API ไม่ใช่ shared types package
+## Try the beta
 
-## โครงสร้าง repository
+Open the [Scanalyze TestFlight invitation](https://testflight.apple.com/join/DWEXskHt) on an iPhone, install Apple's TestFlight app if needed, and follow the invitation. Existing testers can check TestFlight for updates.
 
-```text
-ScanalyzeApp/
-├── frontend/
-│   ├── app/                      Expo Router screens
-│   │   ├── scan.tsx              บาร์โค้ด / ถ่ายฉลาก
-│   │   ├── product-analysis.tsx  ผลวิเคราะห์
-│   │   ├── add-to-meal-log.tsx   เลือกปริมาณและบันทึก
-│   │   ├── meal-log.tsx          บันทึกอาหาร
-│   │   └── overview.tsx          ภาพรวมรายวัน
-│   ├── components/               UI ที่ใช้ร่วมกัน
-│   ├── lib/                      API, auth, types, i18n, theme
-│   ├── assets/                   รูปและฟอนต์
-│   ├── app.json                  Native / Expo configuration
-│   └── eas.json                  Development / preview / production profiles
-├── backend/
-│   ├── src/routes/               HTTP endpoints
-│   ├── src/services/             Lookup, AI, serving, meal log, history
-│   ├── src/lib/                  Auth และฐานข้อมูล
-│   ├── src/config/               ตรวจ environment
-│   ├── supabase/migrations/      SQL migrations 001–010
-│   ├── tests/                    Automated tests
-│   └── scripts/                  ตรวจบาร์โค้ดและนำเข้าข้อมูล
-├── docs/
-│   ├── design/                   Reskin, handoff, theme, แนวทางภาษาไทย
-│   ├── API_CONTRACT.md            API specification
-│   ├── HARDENING_STATUS.md        งานแก้ไขและ device checklist
-│   └── SERVING_ROLLOUT.md         หน่วยบริโภคและ migration
-└── .github/workflows/ci.yml       CI
-```
+Availability depends on active builds and tester capacity. Backend features require internet access. The current free staging server may take longer to respond after inactivity.
 
-## เริ่มพัฒนา
+For useful feedback, include the build version, device, language, steps to reproduce, and a screenshot. For scan issues, include the barcode and a clear label photo when appropriate. **Never include passwords, API keys, or private account information.**
 
-### 1. เตรียมเครื่อง
+## Accuracy and scope
 
-- Node.js ตาม [`.nvmrc`](.nvmrc) ปัจจุบันคือ major version **24** และ npm
-- Supabase project และ Gemini API key สำหรับ backend
-- iOS local build ต้องมี macOS, Xcode และ signing ที่เหมาะกับอุปกรณ์
-- ใช้ **Development Build ไม่ใช่ Expo Go** สำหรับ native Google Sign-In
+- **Unknown is not zero.** Missing nutrition and classifications remain unknown rather than becoming fabricated values.
+- **No allergen detected does not mean allergen-free.** Database entries and AI results may be incomplete or incorrect. Always check the original package, especially for allergies.
+- **NOVA describes processing.** It is not a complete nutritional assessment or a medical recommendation. AI-derived classifications are estimates.
+- **Portions matter.** Confirm serving size, net quantity, units, and nutrition against the label before logging.
+- **Daily totals describe logged food only.** They do not establish complete daily intake; processing summaries depend on known classifications.
+- **Coverage varies.** Access to Open Food Facts does not mean Scanalyze owns its catalog or guarantees complete results for every barcode.
+
+Scanalyze is an educational food-information tool, not medical advice, diagnosis, or a guarantee of food safety. iOS is the primary tested platform; Android and web code should not be treated as equivalent release validation. Subscription billing and other planned features are not presented as completed beta capabilities.
+
+## Development setup
+
+### Prerequisites
+
+- Node.js matching [`.nvmrc`](.nvmrc), and npm.
+- A Supabase project and backend-only OpenAI credentials.
+- For native iOS development: macOS, compatible Xcode, and appropriate Apple signing configuration.
+- A development build of the app; native sign-in modules require more than Expo Go.
+
+### 1. Install dependencies
+
+From the repository root:
 
 ```bash
-git clone https://github.com/Sirawich1101/ScanalyzeApp.git
-cd ScanalyzeApp
-nvm install
-nvm use
-
-cd backend
-npm ci
-cp .env.example .env
-
-cd ../frontend
-npm ci
-cp .env.example .env
+npm ci --prefix backend
+npm ci --prefix frontend
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
 
-เลือก branch ให้ตรงกับงานของทีมก่อนแก้โค้ด ทั้งสองโฟลเดอร์มี `package.json` และ lockfile ของตัวเอง ไม่มีคำสั่งติดตั้งรวมที่ root
+### 2. Configure the environment
 
-### 2. ตั้งค่า environment
+Replace example values with your own configuration. Use the **same Supabase project** on both sides; do not reuse a project URL from an example without checking it.
 
-| ไฟล์ | ตัวแปร | การใช้งาน |
-| --- | --- | --- |
-| `backend/.env` | `SUPABASE_URL` | URL ของ project |
-| | `SUPABASE_SERVICE_ROLE_KEY` | **Secret: backend เท่านั้น** |
-| | `GEMINI_API_KEY` | **Secret: backend เท่านั้น** |
-| | `PORT` | ค่าเริ่มต้น `4000` |
-| | `GEMINI_MODEL` | Optional; default ในโค้ด `gemini-3.6-flash` ต้องมีสิทธิ์ใช้ใน project |
-| `frontend/.env` | `EXPO_PUBLIC_API_URL` | Backend URL ที่อุปกรณ์เข้าถึงได้ |
-| | `EXPO_PUBLIC_SUPABASE_URL` | Project เดียวกับ backend |
-| | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Public anon/publishable key เท่านั้น |
-| | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | OAuth client ID |
-| | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | ต้องตรง native URL scheme และ OAuth configuration |
+| Location | Variables |
+| --- | --- |
+| `backend/.env` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`; optional `PORT` (default `4000`) |
+| `frontend/.env` | `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` |
+| Google sign-in | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, matching native URL scheme and Supabase provider setup |
+| Production backend | Apple revocation credentials: `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`; explicit AI model and daily quota configuration |
 
-ห้าม commit `.env`, tokens หรือ private keys ตัวแปร `EXPO_PUBLIC_*` ถูกส่งไปกับแอปและ **ไม่ใช่ที่เก็บ secret** Google login ต้องตั้ง provider ใน Supabase และ client IDs / URL scheme ให้ตรงกัน
+See the environment examples and [TestFlight readiness guide](docs/TESTFLIGHT_READINESS.md) for deployment details. Configure proxy trust to match your hosting topology.
 
-### 3. เตรียมฐานข้อมูล
+**Never commit `.env` files or private keys.** `EXPO_PUBLIC_*` values are bundled into the app and must not contain secrets. Hosting variables must be configured separately; pushing code does not upload local secrets.
 
-ใช้ [`backend/supabase/migrations/`](backend/supabase/migrations/) ไม่ใช้ `schema.sql` เก่าเป็น setup หลัก
+### 3. Prepare the database
 
-- Project ใหม่: อ่านและรัน SQL ตามลำดับ `001` ถึง `010`
-- Project ที่มีข้อมูล: ตรวจ migration ที่รันแล้ว สำรองข้อมูล และรันเฉพาะที่ขาด
-- **004 มีการ DROP/recreate ตารางสินค้า ห้ามรันซ้ำโดยไม่ตรวจผลกระทบ** ข้อความเก่าบางส่วนใน migration README ที่ระบุว่าทุกไฟล์เป็น additive ไม่ครอบคลุมไฟล์นี้
-- `010_serving_snapshot.sql` จำเป็นสำหรับ serving snapshot ดู [Serving rollout](docs/SERVING_ROLLOUT.md)
+Review [`backend/supabase/migrations/`](backend/supabase/migrations/) and apply required migrations in sequence through `011` for a new deployment. For an existing database, back up first and apply only missing migrations.
 
-### 4. เปิด backend และแอป
+**Migration `004` drops and recreates the product table. Do not rerun it against existing data without reviewing the impact.** Migration `010` supports serving snapshots; `011` supports production AI quotas. Do not substitute the legacy schema for the migration history.
 
-Terminal แรก จาก root repository:
+### 4. Run locally
+
+Backend terminal:
 
 ```bash
 cd backend
 npm run dev
-# Health check: http://localhost:4000/health
+# Health endpoint: http://localhost:4000/health
 ```
 
-Terminal ที่สอง จาก root repository:
+Mobile terminal:
 
 ```bash
 cd frontend
 npx expo start --dev-client --lan
 ```
 
-เปิด development client ที่ติดตั้งไว้ ถ้ายังไม่มี build หรือเปลี่ยน native dependency/config ให้สร้างใหม่ เช่น `npm run ios` หรือ `npx expo run:ios --device` สำหรับ iPhone ที่ตั้ง signing แล้ว ตรวจ team/bundle configuration ก่อน build บนเครื่อง dev อีกคน
+If a native development build is not installed, configure signing and run `npx expo run:ios --device` from `frontend/`. Rebuild after changing native dependencies or configuration.
 
-โทรศัพท์ต้องเข้าถึงทั้ง backend และ Metro: ใช้ IP ของ Mac บน LAN เดียวกัน เช่น `http://192.168.1.23:4000` ไม่ใช้ `localhost` บน iPhone การเปิด Metro tunnel **ไม่ได้เปิด tunnel ให้ backend ด้วย** หลังแก้ environment ให้ restart backend/Metro ตามฝั่งที่แก้
+A physical phone needs an API address it can reach: `localhost` on the phone is not your Mac. A Metro tunnel does not expose the backend automatically. Release builds need a public HTTPS API and must not depend on a local Metro server.
 
-## ตรวจสอบก่อนส่งงาน
+### 5. Run checks
 
 ```bash
-# จาก backend/
-npm run typecheck
-npm test
-npm run build
-
-# จาก frontend/
-npm run typecheck
-npm run lint
+npm run typecheck --prefix backend
+npm test --prefix backend
+npm run build --prefix backend
+npm run typecheck --prefix frontend
+npm run lint --prefix frontend
+npm run test:security-compat --prefix frontend
 ```
 
-CI รันเมื่อ push/เปิด PR แต่ไม่แทนการตรวจกล้อง, login, keyboard, ภาษาไทย และ Dark mode บนอุปกรณ์จริง ดู [Device checklist](docs/HARDENING_STATUS.md)
+CI does not replace device testing. Verify camera access, authentication, concern selection, portion entry with the keyboard open, Thai/English text, and light/dark appearance on a real phone.
 
-## API ปัจจุบัน
+## Repository map
 
-| Endpoint | หน้าที่ | ต้องเข้าสู่ระบบ |
-| --- | --- | --- |
-| `GET /health` | ตรวจ backend | ไม่ |
-| `POST /api/scan` | ค้นบาร์โค้ด | ไม่; token ใช้ตรวจสารก่อภูมิแพ้ส่วนตัว |
-| `POST /api/analyze-label` | อ่าน multipart field `image` | ใช่ |
-| `GET /api/me`, `PUT /api/me` | โปรไฟล์ | ใช่ |
-| `GET /api/me/allergens`, `PUT /api/me/allergens` | สารก่อภูมิแพ้ | ใช่ |
-| `GET /api/scan-history` | ประวัติสแกน | ใช่ |
-| `GET /api/meal-log?date=YYYY-MM-DD` | รายการและยอดรายวัน เวลา Bangkok | ใช่ |
-| `POST /api/meal-log` | บันทึกอาหาร | ใช่ |
-| `GET /api/meal-log/serving-options/:barcode` | หน่วยบริโภคของสินค้าที่มีใน catalog | ไม่ |
+```text
+frontend/
+  app/                    Screens and navigation
+  components/             Shared UI and brand components
+  lib/                    API client, auth, localization, themes, and types
+  assets/                 Fonts and images
+backend/
+  src/routes/             REST endpoints
+  src/services/           Product lookup, AI, profiles, and meal logging
+  src/config/             Environment validation
+  supabase/migrations/    Database migration history
+  tests/                  Automated tests
+docs/                     API contracts, design notes, and release guides
+```
 
-ส่ง `Authorization: Bearer <Supabase access token>` ภาพ AI รับ JPEG/PNG/WebP ไม่เกิน 8 MB จำกัด 5 คำขอต่อผู้ใช้ต่อนาทีต่อ server process ผลบาร์โค้ดและภาพมี response คนละโครงสร้าง frontend แปลงเป็น `AnalysisResult` ก่อนแสดง
+Start with the [API contract](docs/API_CONTRACT.md), [serving workflow](docs/SERVING_ROLLOUT.md), [AI integration notes](docs/OPENAI_SETUP.md), and [design handoff](docs/design/HANDOFF.md). Older planning documents may describe previous implementations; check current code before treating them as release evidence.
 
-อ่าน [API contract](docs/API_CONTRACT.md) คู่กับ [Hardening status](docs/HARDENING_STATUS.md) และ [Serving rollout](docs/SERVING_ROLLOUT.md) สำหรับการเปลี่ยนล่าสุด
+## Data and acknowledgements
 
-## Troubleshooting
+Product lookup uses [Open Food Facts](https://world.openfoodfacts.org/), a community-maintained food database. Its data and images remain subject to their respective licenses and attribution requirements. Scanalyze's code, cached records, AI-generated analysis, and user meal logs are distinct from the Open Food Facts source database.
 
-| อาการ | จุดตรวจ |
-| --- | --- |
-| เข้า development server ไม่ได้ | Metro ยังเปิดหรือไม่, URL ปัจจุบัน, LAN/firewall |
-| `RNGoogleSignin could not be found` | Native build มี Google module หรือไม่; reload JS ไม่ได้เพิ่ม native module |
-| AI `unauthorized` | เข้าสู่ระบบและตรวจ session |
-| AI configuration/quota error | Key, model access, quota/billing; อย่าส่ง key ลง issue |
-| บันทึก serving ไม่สำเร็จ | Migration 010 และข้อมูลหน่วย/ขนาดจริง |
-| โปรตีนไม่ตรงฉลาก | ตรวจต่อหน่วย/ทั้งขวดและข้อมูล OFF; อย่าใช้ตัวเลขโปรตีนเป็นขนาดขวด |
+There is currently no repository-wide license file. Do not infer permission to reuse the entire project from a license field in an individual package; contact the repository owner before redistributing the code.
 
-## ทำงานร่วมกันและดีไซน์
+---
 
-- แยก branch แล้วเปิด PR ระบุสิ่งที่เปลี่ยน วิธีทดสอบ และงานที่ยังไม่เสร็จ
-- งาน UI แนบภาพก่อน/หลัง Light/Dark ตรวจภาษาไทย จอเล็ก และข้อความหลายบรรทัด
-- เปลี่ยน Button/theme กลางต้องตรวจหน้าที่ใช้ร่วมกัน
-- แก้บั๊ก layout ไม่จำเป็นต้องทำ reskin ใหม่ทั้งชุด แต่ถ้าเปลี่ยนดีไซน์ให้อัปเดต [Handoff](docs/design/HANDOFF.md) / [Reskin](docs/design/scanalyze-reskin.html) เฉพาะจุด
-- เริ่มจาก [Contributor guide](docs/AI_START_HERE.th.md), [Project state](docs/PROJECT_STATE.md), [Hardening status](docs/HARDENING_STATUS.md) เอกสารแผนเก่าไม่ใช่หลักฐานว่าฟีเจอร์ทำเสร็จแล้ว
-
-## ข้อมูลและสิทธิ์การใช้งาน
-
-ข้อมูลสินค้าอ้างอิง [Open Food Facts](https://world.openfoodfacts.org/) ต้องรักษา attribution และตรวจเงื่อนไขข้อมูล/ภาพก่อนเผยแพร่ต่อ ความครบถ้วนต่างกันตามสินค้า จึงควรตรวจฉลากจริงเมื่อข้อมูลสำคัญไม่ตรงกัน
-
-ยังไม่มี LICENSE ระดับ root ที่กำหนดสิทธิ์ของทั้ง repository ชัดเจน อย่าอนุมานสิทธิ์ทั้งโครงการจาก license field ของ package ย่อย ติดต่อผู้ดูแลก่อนนำโค้ดไปเผยแพร่หรือใช้ต่อ
+**Scanalyze — clearer labels, more informed choices.**
