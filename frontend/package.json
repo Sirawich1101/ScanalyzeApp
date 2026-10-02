@@ -29,7 +29,7 @@
     "expo-image": "~57.0.3",
     "expo-linking": "~57.0.6",
     "expo-localization": "~57.0.1",
-    "expo-router": "~57.0.13",
+    "expo-router": "57.0.13",
     "expo-splash-screen": "~57.0.6",
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.2",
@@ -54,6 +54,7 @@
   },
   "private": true,
   "overrides": {
+    "@expo/ui": "57.0.11",
     "metro": "0.84.5",
     "metro-config": "0.84.5",
     "metro-transform-worker": "0.84.5",

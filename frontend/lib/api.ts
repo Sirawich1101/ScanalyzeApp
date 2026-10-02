@@ -70,7 +70,16 @@ async function authHeaders(): Promise<Record<string, string>> {
   // ไม่ได้ตั้งค่า Supabase เลย (เช่น dev ที่ยังไม่มี .env) ก็ถือเหมือน "ไม่ล็อกอิน" — ไม่ throw
   if (!isSupabaseConfigured()) return {};
 
-  const { data } = await getSupabase().auth.getSession();
+  // Session refresh can also stall before the backend request starts.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const sessionRequest = getSupabase().auth.getSession();
+  const { data, error } = await Promise.race([
+    sessionRequest,
+    new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new ApiRequestError("network_error", "ตรวจสอบการเข้าสู่ระบบนานเกินไป กรุณาลองใหม่")), 15000);
+    }),
+  ]).finally(() => { if (timer) clearTimeout(timer); });
+  if (error) throw new ApiRequestError("network_error", "ตรวจสอบการเข้าสู่ระบบไม่ได้ กรุณาลองใหม่");
   const token = data.session?.access_token;
 
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -184,7 +193,7 @@ export async function getMyProfile(): Promise<ProfileResponse | null> {
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/me`, { headers });
+    response = await fetch(`${baseUrl}/api/me`, { headers, signal: AbortSignal.timeout(15000) });
   } catch (err) {
     toNetworkError(err);
   }
@@ -248,7 +257,7 @@ export async function getMyAllergens(): Promise<string[] | null> {
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/me/allergens`, { headers });
+    response = await fetch(`${baseUrl}/api/me/allergens`, { headers, signal: AbortSignal.timeout(15000) });
   } catch (err) {
     toNetworkError(err);
   }
@@ -290,7 +299,7 @@ export async function getMealLog(date?: string): Promise<MealLogResponse> {
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/meal-log${date ? `?date=${encodeURIComponent(date)}` : ""}`, { headers });
+    response = await fetch(`${baseUrl}/api/meal-log${date ? `?date=${encodeURIComponent(date)}` : ""}`, { headers, signal: AbortSignal.timeout(15000) });
   } catch (err) {
     toNetworkError(err);
   }
@@ -350,7 +359,7 @@ export async function getScanHistory(): Promise<ScanHistoryResponse> {
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/scan-history`, { headers });
+    response = await fetch(`${baseUrl}/api/scan-history`, { headers, signal: AbortSignal.timeout(15000) });
   } catch (err) {
     toNetworkError(err);
   }
