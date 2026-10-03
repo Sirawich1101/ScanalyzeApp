@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { authFetch } from "./authFetch";
 
 /**
  * ค่าพวกนี้อ่านจาก `frontend/.env` (ก๊อปมาจาก `.env.example`)
@@ -36,6 +37,7 @@ export function getSupabase(): SupabaseClient {
 
   if (!cachedClient) {
     cachedClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { fetch: authFetch },
       auth: {
         storage: AsyncStorage,
         autoRefreshToken: true,

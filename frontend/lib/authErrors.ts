@@ -26,7 +26,7 @@ export function authErrorKey(message: string): TranslationKey | null {
     return "authEmailRateLimited";
   }
   if (m.includes("rate limit") || m.includes("too many requests")) return "authRequestRateLimited";
-  if (m.includes("network") || m.includes("failed to fetch")) return "authNetworkError";
+  if (m.includes("network") || m.includes("failed to fetch") || m.includes("abort") || m.includes("timed out") || m.includes("timeout")) return "authNetworkError";
 
   return null;
 }
