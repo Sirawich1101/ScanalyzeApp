@@ -18,8 +18,14 @@ export async function signInWithApple() {
   if (error) throw error;
   clearCurrentUserCache();
   const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(" ").trim();
-  if (name) await getSupabase().auth.updateUser({ data: { full_name: name } });
-  const profile = await getMyProfile();
-  if (name && !profile?.displayName) return resolveOnboardingDestination(await putMyProfile({ displayName: name }));
+  // Authentication has already succeeded. Optional profile enrichment must not
+  // turn a cold/unreachable backend into a misleading Apple sign-in failure.
+  let profile;
+  try { profile = await getMyProfile(); }
+  catch { return "/home" as const; }
+  if (name && !profile?.displayName) {
+    try { profile = await putMyProfile({ displayName: name }); }
+    catch { /* Keep the session and continue onboarding without a display name. */ }
+  }
   return resolveOnboardingDestination(profile);
 }

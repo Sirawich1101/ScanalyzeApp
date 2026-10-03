@@ -22,7 +22,7 @@
 import { useRouter } from "expo-router";
 import { AppleSignIn } from "@/components/AppleSignIn";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CloseButton } from "@/components/CloseButton";
@@ -94,7 +94,9 @@ export default function SignUp() {
       const destination = await signInWithGoogle();
       if (destination) router.replace(destination);
     } catch (err) {
-      setError(googleAuthErrorMessage(t, err));
+      const message = googleAuthErrorMessage(t, err);
+      setError(message);
+      Alert.alert("Google", message);
     } finally {
       setGoogleLoading(false);
     }

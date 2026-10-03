@@ -232,6 +232,7 @@ export async function putMyProfile(patch: ProfilePatch): Promise<ProfileResponse
   try {
     response = await fetch(`${baseUrl}/api/me`, {
       method: "PUT",
+      signal: AbortSignal.timeout(15000),
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify(patch),
     });
