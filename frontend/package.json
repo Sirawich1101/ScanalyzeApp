@@ -9,7 +9,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test:security-compat": "node --test scripts/security-compat.test.cjs"
+    "test:security-compat": "node --test scripts/security-compat.test.cjs",
+    "test:startup": "node --test scripts/startup-cache.test.cjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

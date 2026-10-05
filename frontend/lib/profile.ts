@@ -8,15 +8,17 @@
  * เซิร์ฟเวอร์พอดี ไม่ต้องแปลงข้อมูลใหม่ตอนซิงก์
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 
-import { ApiRequestError, getMyProfile } from "./api";
+import { getMyProfile } from "./api";
 import type { CanonicalAllergen } from "./allergens";
 import { useLanguage } from "./i18n";
 import type { TranslationKey } from "./i18n/translations";
-import { getSupabase, isSupabaseConfigured } from "./supabase";
+import { isSupabaseConfigured } from "./supabase";
 import type { ProfileResponse } from "./types";
+import { getLocalAccount, readLocalAccount, useLocalAccount } from "./localAccount";
+import { invalidateReadCache } from "./readCache";
+import { useCachedResource } from "./useCachedResource";
 
 const STORAGE_KEY = "scanalyze.profile.v1";
 
@@ -47,64 +49,14 @@ export interface CurrentUser {
 // ที่ resolve แล้วได้ทันทีจาก useState initializer โดยไม่ต้องรอ fetch ใหม่ — undefined หมายถึง
 // "ยังไม่เคย resolve ใน session นี้", null หมายถึง "resolve แล้วแต่ไม่มีค่าจริง" ต้องแยกสองสถานะนี้
 // เพราะอีเมล/ชื่อจริงเป็น null ได้ (ไม่ login / ยังไม่มี display_name)
-let cachedEmail: string | null | undefined;
-let cachedDisplayName: string | null | undefined;
-
 export function useCurrentUser(): CurrentUser {
-  const [email, setEmail] = useState<string | null>(cachedEmail ?? null);
-  const [displayName, setDisplayName] = useState<string | null>(cachedDisplayName ?? null);
-  const [nameLoaded, setNameLoaded] = useState(cachedDisplayName !== undefined);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (cachedEmail === undefined) {
-      if (isSupabaseConfigured()) {
-        getSupabase()
-          .auth.getSession()
-          .then(({ data }) => {
-            cachedEmail = data.session?.user?.email ?? null;
-            if (!cancelled) setEmail(cachedEmail);
-          })
-          .catch(() => {
-            // อ่าน session ไม่ได้ก็ถือว่าไม่รู้อีเมล ไม่ใช่เรื่องที่ต้องทำให้จอพัง
-            cachedEmail = null;
-          });
-      } else {
-        cachedEmail = null;
-      }
-    }
-
-    if (cachedDisplayName === undefined) {
-      getMyProfile()
-        .then((profile) => {
-          cachedDisplayName = profile?.displayName ?? null;
-          if (!cancelled) {
-            setDisplayName(cachedDisplayName);
-            setNameLoaded(true);
-          }
-        })
-        .catch((err) => {
-          // 401 จริง (session หมดอายุ) ต้องไม่ mark ว่า "resolve แล้ว" — ถ้า set nameLoaded(true)
-          // ตรงนี้ 3 จอที่ใช้ (Home/Settings/Profile) จะโชว์ profileNameFallback เป็นคำตอบที่ยืนยัน
-          // แล้วว่า "ไม่มีชื่อ" ทั้งที่ความจริงคือ "ยังไม่รู้เลยเพราะเช็คไม่ได้" — Skeleton ที่ค้างอยู่
-          // (ยัง false ต่อไป) ตรงกับความจริงมากกว่า ต่างจาก error อื่น (เน็ตหลุด/server พัง) ที่ยังคง
-          // พฤติกรรมเดิม เพราะไม่มีเหตุผลเชื่อว่าลองใหม่จะได้คำตอบต่างไป
-          if (err instanceof ApiRequestError && err.code === "unauthorized") return;
-          cachedDisplayName = null;
-          if (!cancelled) {
-            setDisplayName(null);
-            setNameLoaded(true);
-          }
-        });
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return { email, displayName, nameLoaded };
+  const account = useLocalAccount();
+  const profile = useCachedResource("profile", getMyProfile);
+  return {
+    email: account?.email ?? null,
+    displayName: profile.data?.displayName ?? null,
+    nameLoaded: profile.status === "ready" || (profile.status === "error" && profile.errorInfo?.code !== "unauthorized"),
+  };
 }
 
 /**
@@ -115,8 +67,7 @@ export function useCurrentUser(): CurrentUser {
  * ใหม่ทุกครั้งที่ cachedEmail/cachedDisplayName ไม่ใช่ undefined โดยไม่รู้ว่า session เปลี่ยนไปแล้ว
  */
 export function clearCurrentUserCache(): void {
-  cachedEmail = undefined;
-  cachedDisplayName = undefined;
+  void invalidateReadCache("profile");
 }
 
 /** ชื่อที่จะโชว์จริง + อักษรย่อสำหรับวงกลม avatar — ห่อ useCurrentUser ไว้เพราะ 3 จอ (07/15/16)
@@ -173,8 +124,7 @@ export interface UserProfile {
 async function currentProfileStorageKey(): Promise<string> {
   if (!isSupabaseConfigured()) return `${STORAGE_KEY}.anon`;
   try {
-    const { data } = await getSupabase().auth.getSession();
-    const userId = data.session?.user.id;
+    const userId = (getLocalAccount() ?? await readLocalAccount())?.id;
     return userId ? `${STORAGE_KEY}.${userId}` : `${STORAGE_KEY}.anon`;
   } catch {
     return `${STORAGE_KEY}.anon`;

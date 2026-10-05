@@ -28,6 +28,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
+import { CachedDataNotice } from "@/components/CachedDataNotice";
 import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -43,7 +44,7 @@ export default function AdjustGoals() {
   const type = useType();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { status, errorInfo, result, mealLog, reload } = useDailyTargets();
+  const { status, errorInfo, result, mealLog, reload, refreshing, savedAt } = useDailyTargets();
 
   function dismiss() {
     router.back();
@@ -114,6 +115,8 @@ export default function AdjustGoals() {
         ) : result ? (
           <DailyTargetsNotice result={result} />
         ) : null}
+
+        {errorInfo?.code !== "unauthorized" ? <CachedDataNotice refreshing={refreshing} error={Boolean(errorInfo)} savedAt={savedAt} retry={reload} /> : null}
 
         <View style={{ flexDirection: "row", gap: space.sm, justifyContent: "flex-end", marginTop: space.xl }}>
           <View style={{ minWidth: 90 }}>
