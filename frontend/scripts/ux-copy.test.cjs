@@ -25,11 +25,13 @@ test('secondary details are collapsed, accessible and reversible', () => {
   const render = () => DetailsDisclosure({ children: 'Full explanation' });
   let tree = render(); let button = tree.props.children[0];
   assert.equal(button.props.accessibilityState.expanded, false);
+  assert.equal(button.props['aria-expanded'], false);
   assert.equal(button.props.style.minHeight, 44);
   assert.equal(tree.props.children[1], null);
   button.props.onPress(); tree = render();
   assert.equal(tree.props.children[1].props.children, 'Full explanation');
   assert.equal(tree.props.children[0].props.accessibilityState.expanded, true);
+  assert.equal(tree.props.children[0].props['aria-expanded'], true);
   tree.props.children[0].props.onPress();
   assert.equal(render().props.children[1], null);
 });

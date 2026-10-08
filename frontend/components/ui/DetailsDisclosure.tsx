@@ -13,7 +13,7 @@ export function DetailsDisclosure({ title, children }: { title?: string; childre
   const type = useType();
   const label = title ?? (language === "th" ? "รายละเอียด" : "Details");
   return <View>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }} onPress={() => setOpen(value => !value)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => setOpen(value => !value)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
       <Text style={[type("footnote", "600"), { color: colors.brandPrimary, flex: 1 }]}>{label}</Text>
       <Text style={[type("body"), { color: colors.brandPrimary }]}>{open ? "−" : "+"}</Text>
     </Pressable>
