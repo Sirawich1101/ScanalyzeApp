@@ -28,8 +28,9 @@
  *     productLookup.ts directly) — the Nutri-Score badge below has a real "not available"
  *     state for exactly this reason, not just defensive padding.
  */
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useMemo, useState } from "react";
+import { useCachedResource } from "@/lib/useCachedResource";
 import { Alert, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -40,7 +41,8 @@ import { ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { ProductScores } from "@/components/ProductScores";
 import { Segmented } from "@/components/ui/Segmented";
-import { ApiRequestError, getMyProfile } from "@/lib/api";
+import { getMyProfile } from "@/lib/api";
+import { CachedDataNotice } from "@/components/CachedDataNotice";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n/translations";
@@ -97,9 +99,12 @@ export default function ProductAnalysis() {
   // home.tsx/meal-log.tsx/ฯลฯ (ดู SessionExpiredNotice) — การ์ดนี้เป็นแค่ส่วนเสริม (ดูคอมเมนต์ที่
   // GoalMatchCard ด้านล่าง) จึงไม่ใช้ SessionExpiredNotice เต็มรูปแบบ แค่สลับปุ่ม "ลองใหม่" เป็นลิงก์
   // ไปหน้า Log In แทน ยังคงขนาด/โทนเดิมของการ์ด
-  const [profileState, setProfileState] = useState<"loading" | "unavailable" | "error" | "unauthorized" | ProfileResponse>(
-    "loading"
-  );
+  const profileResource = useCachedResource("profile", getMyProfile);
+  const profileState: "loading" | "unavailable" | "error" | "unauthorized" | ProfileResponse =
+    profileResource.status === "loading" ? "loading" : profileResource.status === "error"
+      ? (profileResource.errorInfo?.code === "unauthorized" ? "unauthorized" : "error")
+      : profileResource.data ?? "unavailable";
+  const loadProfile = profileResource.reload;
 
   const result = useMemo<AnalysisResult | null>(() => {
     if (!rawResult) return null;
@@ -110,33 +115,6 @@ export default function ProductAnalysis() {
     }
   }, [rawResult]);
 
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  const loadProfile = useCallback(() => {
-    setProfileState("loading");
-    getMyProfile()
-      .then((profile) => {
-        if (mountedRef.current) setProfileState(profile ?? "unavailable");
-      })
-      .catch((err) => {
-        if (!mountedRef.current) return;
-        setProfileState(err instanceof ApiRequestError && err.code === "unauthorized" ? "unauthorized" : "error");
-      });
-  }, []);
-
-  // useFocusEffect ไม่ใช่ useEffect ธรรมดา — loadProfile() เรียก setProfileState("loading") เป็น
-  // บรรทัดแรกแบบ synchronous ซึ่ง react-hooks/set-state-in-effect กันไม่ให้ทำใน useEffect ตรงๆ
-  // (เดียวกับที่ lib/useDailyTargets.ts และ meal-log.tsx ใช้ useFocusEffect แก้ปัญหาเดียวกันนี้อยู่แล้ว)
-  useFocusEffect(
-    useCallback(() => {
-      loadProfile();
-    }, [loadProfile])
-  );
 
 
   function handleSegmentChange(index: number) {
@@ -224,6 +202,7 @@ export default function ProductAnalysis() {
             <UpfLevelCard trafficLight={result.trafficLight} />
             <KeyNotesCard keyNotes={result.keyNotes} nutrimentsAvailable={result.nutrimentsAvailable} />
             <AllergenAlertsCard result={result} />
+            <CachedDataNotice refreshing={profileResource.refreshing} error={Boolean(profileResource.errorInfo)} savedAt={profileResource.savedAt} retry={loadProfile} />
             <GoalMatchCard novaGroup={result.novaGroup} profileState={profileState} onRetry={loadProfile} />
           </>
         ) : (

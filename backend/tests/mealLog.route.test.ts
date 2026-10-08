@@ -7,6 +7,48 @@ import * as authLib from "../src/lib/auth";
 import * as mealLogStore from "../src/services/mealLogStore";
 import { todayInBangkok } from "../src/services/mealLogSummary";
 import * as serving from "../src/services/servingOptions";
+import * as lookup from "../src/services/productLookup";
+
+test("missing scan catalog write is recovered before serving options are returned", async t => {
+  let saved = false;
+  t.mock.method(mealLogStore, "findProductByBarcode", async () => saved ? { barcode: "8859015707532", product_quantity: null, product_quantity_unit: null } : null);
+  t.mock.method(lookup, "searchOpenFoodFacts", async () => ({ barcode: "8859015707532" } as any));
+  t.mock.method(lookup, "saveToSupabase", async () => { saved = true; });
+  t.mock.method(serving, "getServingOptions", async () => serving.buildServingOptions({ nutriments: { proteins_100g: 7 } }, "catalog"));
+  await withServer(async base => {
+    const response = await fetch(`${base}/api/meal-log/serving-options/8859015707532`);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).per100Nutrients.proteins_100g, 7);
+  });
+});
+
+test("measured food save succeeds without a serving size; retries do not duplicate a saved entry", async t => {
+  const id = "81ea673e-61c8-4a4d-bd89-d93b5969b999";
+  t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
+  t.mock.method(mealLogStore, "findProductByBarcode", async () => ({ barcode: "8859015707532", product_quantity: null, product_quantity_unit: "g" }));
+  t.mock.method(serving, "getServingOptions", async () => serving.buildServingOptions({ product_quantity_unit: "g", nutriments: { proteins_100g: 25 } }, "catalog"));
+  let saved: any = null;
+  t.mock.method(mealLogStore, "findMealLogRequest", async () => saved);
+  const insert = t.mock.method(mealLogStore, "insertMealLogEntry", async (...args: any[]) => {
+    assert.equal(args[4].basisQuantity, 85);
+    assert.equal(args[4].nutritionSnapshot.proteins_100g, 25);
+    assert.equal(args[5], id);
+    saved = { id, barcode: args[1], portions: 1, meal_type: "snack", logged_at: "2026-10-08T10:00:00Z",
+      nutrition_basis: "serving", basis_quantity: 85, basis_quantity_unit: "g" };
+    return saved;
+  });
+  await withServer(async base => {
+    const options = await (await fetch(`${base}/api/meal-log/serving-options/8859015707532`)).json();
+    const send = (extra = {}) => fetch(`${base}/api/meal-log`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ barcode: "8859015707532", portions: 1, mealType: "snack", servingMode: "amount", amountQuantity: 85, amountUnit: "g", servingVersion: options.version, requestId: id, ...extra }) });
+    assert.equal((await send({ mealType: "invalid" })).status, 400);
+    assert.equal((await send({ amountUnit: "ml" })).status, 400);
+    assert.equal((await send()).status, 201);
+    assert.equal((await send()).status, 200);
+    assert.equal(insert.mock.callCount(), 1);
+    assert.equal((await send({ amountQuantity: 100 })).status, 409);
+  });
+});
 
 test("serving options -> whole package save freezes reviewed nutrients; stale versions rejected", async (t) => {
   t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
@@ -241,6 +283,7 @@ test("POST /api/meal-log: barcode รูปแบบผิด ต้อง 400",
 test("POST /api/meal-log: บาร์โค้ดไม่มีอยู่ในแคตตาล็อก ต้อง 400 ไม่ใช่ FK violation ดิบๆ และไม่ insert", async (t) => {
   t.mock.method(authLib, "getUserIdFromRequest", async () => "user-1");
   t.mock.method(mealLogStore, "findProductByBarcode", async () => null);
+  t.mock.method(lookup, "searchOpenFoodFacts", async () => null);
   const insertSpy = t.mock.method(mealLogStore, "insertMealLogEntry", async () => {
     throw new Error("ไม่ควรถูกเรียก");
   });
@@ -293,6 +336,7 @@ test("POST /api/meal-log: สำเร็จ — portions/mealType default ใ�
       1,
       null,
       { nutritionBasis: "per_100g", basisQuantity: null, basisQuantityUnit: null },
+      undefined,
     ]);
   });
 });
@@ -327,6 +371,7 @@ test("POST /api/meal-log: สินค้ารู้ขนาดบรรจุ
       1,
       null,
       { nutritionBasis: "package", basisQuantity: 340, basisQuantityUnit: "ml" },
+      undefined,
     ]);
   });
 });

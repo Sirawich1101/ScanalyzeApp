@@ -73,3 +73,12 @@ jobs:
 
       - name: Security patch compatibility
         run: npm run test:security-compat
+
+      - name: Startup and account cache regressions
+        run: npm run test:startup
+
+      - name: Meal portions and device preferences
+        run: npm run test:meals
+
+      - name: Apple login regressions
+        run: node --test scripts/apple-auth.test.cjs

@@ -88,16 +88,18 @@ function ShimmerBar({ color }: { color: string }) {
   const [opacity] = useState(() => new Animated.Value(0.4));
 
   const animate = useCallback(() => {
-    Animated.loop(
+    const animation = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, { toValue: 1, duration: 650, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
         Animated.timing(opacity, { toValue: 0.4, duration: 650, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
       ])
-    ).start();
+    );
+    animation.start();
+    return () => animation.stop();
   }, [opacity]);
 
   useEffect(() => {
-    animate();
+    return animate();
   }, [animate]);
 
   return <Animated.View style={{ width: 56, height: 4, borderRadius: 2, backgroundColor: color, opacity }} />;

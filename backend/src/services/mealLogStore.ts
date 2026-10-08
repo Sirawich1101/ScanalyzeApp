@@ -30,12 +30,13 @@ export interface ProductForMealLog {
   barcode: string;
   product_quantity: number | null;
   product_quantity_unit: string | null;
+  nutriments?: Record<string, unknown> | null;
 }
 
 export async function findProductByBarcode(barcode: string): Promise<ProductForMealLog | null> {
   const { data, error } = await supabase
     .from("products")
-    .select("barcode, product_quantity, product_quantity_unit")
+    .select("barcode, product_quantity, product_quantity_unit, nutriments")
     .eq("barcode", barcode)
     .maybeSingle();
   if (error) throw error;
@@ -123,16 +124,26 @@ export interface InsertedMealLogEntry {
   logged_at: string;
 }
 
+export async function findMealLogRequest(userId: string, requestId: string) {
+  const { data, error } = await supabase.from("meal_log_entries")
+    .select("id, barcode, portions, meal_type, logged_at, nutrition_basis, basis_quantity, basis_quantity_unit")
+    .eq("id", requestId).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function insertMealLogEntry(
   userId: string,
   barcode: string,
   portions: number,
   mealType: string | null,
-  basis: NutritionBasisFields
+  basis: NutritionBasisFields,
+  requestId?: string
 ): Promise<InsertedMealLogEntry> {
   const { data, error } = await supabase
     .from("meal_log_entries")
     .insert({
+      ...(requestId ? { id: requestId } : {}),
       user_id: userId,
       barcode,
       portions,

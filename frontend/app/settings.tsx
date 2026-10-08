@@ -27,6 +27,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useLanguage, type Language } from "@/lib/i18n";
 import { clearCurrentUserCache, clearProfile, useDisplayIdentity } from "@/lib/profile";
 import { getSupabase } from "@/lib/supabase";
+import { signOutDevice } from "@/lib/signOutDevice";
 import { useAppearance, type AppearanceMode } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -90,10 +91,11 @@ export default function Settings() {
       // getSupabase() throws synchronously (caught here, not at import time) when the
       // env vars aren't set — same failure path as any other signOut error, both
       // surfaced to the user instead of an uncaught crash.
-      await getSupabase().auth.signOut();
+      await signOutDevice();
     } catch (err) {
       console.warn("[settings] signOut ไม่สำเร็จ", err);
       Alert.alert(t("logOut"), err instanceof Error ? err.message : String(err));
+      return;
     } finally {
       // เคลียร์ทั้งสองกรณี (สำเร็จหรือไม่) เพราะ dismissAll()+replace("/") ข้างล่างเกิดขึ้นเสมอไม่ว่า
       // signOut จะสำเร็จหรือพัง — ปล่อย cache ค้างไว้จะเห็นอีเมล/ชื่อบัญชีเก่าที่ Profile/Settings

@@ -340,9 +340,12 @@ export async function postMealLog(input: {
   barcode: string;
   portions: number;
   mealType: MealType | null;
-  servingMode?: "serving" | "package";
+  servingMode?: "serving" | "package" | "amount";
   packageQuantity?: number;
   servingVersion?: string;
+  amountQuantity?: number;
+  amountUnit?: "g" | "ml";
+  requestId?: string;
 }): Promise<void> {
   const ownerId = getLocalAccount()?.id;
   const baseUrl = requireApiUrl();
@@ -370,10 +373,16 @@ export interface ServingOptions {
   nutrients: Record<string, number | null>;
   source: "open_food_facts" | "catalog";
   version: string;
+  per100Nutrients?: Record<string, number | null>;
+  nutritionUnit?: "g" | "ml" | null;
 }
 
 export async function getServingOptions(barcode: string): Promise<ServingOptions> {
-  const response = await apiFetch(`${requireApiUrl()}/api/meal-log/serving-options/${encodeURIComponent(barcode)}`, { signal: AbortSignal.timeout(15000) });
+  let response: Response;
+  try {
+    // Free-host cold starts can exceed 50 seconds; the screen keeps Retry/Cancel visible.
+    response = await apiFetch(`${requireApiUrl()}/api/meal-log/serving-options/${encodeURIComponent(barcode)}`, { signal: AbortSignal.timeout(60000) });
+  } catch (error) { toNetworkError(error); }
   if (!response.ok) await readError(response);
   return response.json();
 }

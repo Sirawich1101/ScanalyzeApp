@@ -29,7 +29,9 @@
  */
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { readPortionPreference } from "@/lib/portionPreference";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import * as Crypto from "expo-crypto";
+import { parseAmount, portionState, type PortionMode } from "@/lib/mealPortion";
 import { InputAccessoryView, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -69,7 +71,9 @@ export default function AddToMealLog() {
 
   const [mealType, setMealType] = useState<MealType | null>(null);
   const [portions, setPortions] = useState(1);
-  const [servingMode, setServingMode] = useState<"serving" | "package">("package");
+  const [servingMode, setServingMode] = useState<PortionMode>("package");
+  const [amountSize, setAmountSize] = useState("");
+  const [amountUnit, setAmountUnit] = useState<"g" | "ml" | null>(null);
   const [options, setOptions] = useState<ServingOptions | null>(null);
   const [loadedBarcode, setLoadedBarcode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,22 +84,38 @@ export default function AddToMealLog() {
   const th = language === "th";
   useEffect(() => {
     let active = true;
-    Promise.all([getServingOptions(barcode), readPortionPreference()]).then(([value, preference]) => {
+    if (!barcode) return;
+    const request = Promise.resolve().then(() => {
+      if (!active) return null;
+      setLoadingOptions(true); setOptions(null); setError(null); setConfirmed(false); setLoadedBarcode(null);
+      return Promise.all([getServingOptions(barcode), readPortionPreference().catch(() => "serving" as const)]);
+    });
+    request.then((result) => {
+      if (!result) return;
+      const [value, preference] = result;
       if (!active) return;
       setLoadedBarcode(barcode);
       setConfirmed(false);
       setOptions(value);
-      setServingMode(preference);
+      const hasServing = value.servingQuantity && value.unit && Object.values(value.nutrients).some(v => v !== null);
+      setServingMode(hasServing ? preference : "amount");
+      setPortions(1);
+      setAmountSize(""); setAmountUnit(value.nutritionUnit ?? null);
       setPackageSize(value.packageQuantity?.toString() ?? "");
-    }).catch(() => {
-      if (active) setError(th ? "โหลดหน่วยบริโภคไม่ได้ กรุณาลองใหม่" : "Unable to load serving information. Please retry.");
+    }).catch((error) => {
+      if (active) setError(error instanceof ApiRequestError && error.code === "product_not_found"
+        ? (th ? "สินค้าไม่อยู่ในแคตตาล็อก กรุณาสแกนอีกครั้ง" : "Product is not in the catalog. Please scan it again.")
+        : (th ? "เชื่อมต่อข้อมูลอาหารไม่ได้ กรุณาลองใหม่ เซิร์ฟเวอร์อาจกำลังเริ่มทำงาน" : "Could not connect to food data. Retry; the server may be waking up."));
     }).finally(() => { if (active) setLoadingOptions(false); });
     return () => { active = false; };
   }, [barcode, reload, th]);
-  const packageQuantity = Number(packageSize.replace(",", "."));
-  const servingReady = loadedBarcode === barcode && !!options?.servingQuantity && !!options.unit && Object.values(options.nutrients).some(v => v !== null);
-  const quantityReady = servingMode === "serving" || (Number.isFinite(packageQuantity) &&
-    packageQuantity >= (options?.servingQuantity ?? Infinity) && packageQuantity <= 100000);
+  const packageQuantity = parseAmount(packageSize);
+  const amountQuantity = parseAmount(amountSize);
+  const portion = portionState(loadedBarcode === barcode ? options : null, servingMode,
+    servingMode === "amount" ? amountQuantity : packageQuantity, amountUnit, portions);
+  const { servingReady } = portion;
+  const submissionLock = useRef(false);
+  const lastRequest = useRef<{ fingerprint: string; id: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // แยกจาก error ธรรมดา — 401 ไม่มีทางแก้ด้วยการกดปุ่มเดิมซ้ำ (ฟอร์มเดิมยังโชว์อยู่ กด "เพิ่มลงบันทึก"
   // อีกกี่ครั้งก็ 401 ซ้ำเหมือนเดิม) ต้องพาไปล็อกอินใหม่จริงๆ ไม่ใช่แค่โชว์ข้อความดิบจาก backend
@@ -108,13 +128,20 @@ export default function AddToMealLog() {
 
   async function handleSubmit() {
     // ปุ่มถูก disable ไว้แล้วตอน mealType เป็น null (ดู Button ด้านล่าง) — กันซ้ำเฉยๆ
-    if (!barcode || !mealType || !options || !servingReady || !quantityReady || !confirmed || submitting) return;
+    if (!barcode || !mealType || !options || !portion.ready || !confirmed || submissionLock.current) return;
+    submissionLock.current = true;
     setSubmitting(true);
     setError(null);
     try {
-      await postMealLog({ barcode, portions, mealType, servingMode,
-        packageQuantity: servingMode === "package" ? packageQuantity : undefined,
-        servingVersion: options.version });
+      const payload = { barcode, portions, mealType, servingMode,
+        packageQuantity: servingMode === "package" ? packageQuantity! : undefined,
+        amountQuantity: servingMode === "amount" ? amountQuantity! : undefined,
+        amountUnit: servingMode === "amount" ? amountUnit! : undefined,
+        servingVersion: options.version };
+      // Re-review after a timeout must still recover an already saved identical meal.
+      const fingerprint = JSON.stringify({ ...payload, servingVersion: undefined });
+      if (lastRequest.current?.fingerprint !== fingerprint) lastRequest.current = { fingerprint, id: Crypto.randomUUID() };
+      await postMealLog({ ...payload, requestId: lastRequest.current!.id });
       // replace ไม่ใช่ push — กด back จากหน้า Meal Log ไม่ควรย้อนกลับมาเจอ sheet ที่บันทึกสำเร็จ
       // ไปแล้วอีกรอบ (เหตุผลเดียวกับที่ signup.tsx ใช้ replace ตอนสมัครสำเร็จได้ session ทันที)
       router.replace("/meal-log");
@@ -125,6 +152,7 @@ export default function AddToMealLog() {
         setError(err instanceof ApiRequestError ? err.message : String(err));
       }
     } finally {
+      submissionLock.current = false;
       setSubmitting(false);
     }
   }
@@ -156,12 +184,11 @@ export default function AddToMealLog() {
   }
 
   const portionUnit = servingMode === "package" ? (th ? "บรรจุภัณฑ์" : "packages") : (th ? "หน่วยบริโภค" : "servings");
-  const unitLabel = options?.unit === "ml" ? (th ? "มล." : "mL") : (th ? "กรัม" : "g");
-  const totalServings = options?.servingQuantity && quantityReady
-    ? portions * (servingMode === "package" ? packageQuantity / options.servingQuantity : 1) : null;
+  const unitLabel = (servingMode === "amount" ? amountUnit : options?.unit) === "ml" ? (th ? "มล." : "mL") : (th ? "กรัม" : "g");
+  const totalServings = servingMode !== "amount" ? portion.factor : null;
   const preview = (key: string) => {
-    const value = options?.nutrients[key];
-    return value != null && totalServings != null ? (value * totalServings).toLocaleString(th ? "th-TH" : "en-US", { maximumFractionDigits: 1 }) : "—";
+    const value = portion.nutrients?.[key];
+    return value != null && portion.factor != null ? (value * portion.factor).toLocaleString(th ? "th-TH" : "en-US", { maximumFractionDigits: 1 }) : "—";
   };
   // brand ที่มาจาก router param เป็นค่าดิบเสมอ (อาจมีหลายชื่อคั่นด้วยจุลภาค) — product-analysis.tsx
   // ไม่ตัดทิ้งก่อนส่งมาแล้ว ต้องเลือก alias ตามภาษาปัจจุบัน "และ" เช็คว่าซ้ำกับ name ไหมตรงนี้ทั้งคู่
@@ -188,7 +215,7 @@ export default function AddToMealLog() {
           const selected = mealType === m.id;
           return (
             <View key={m.id} style={styles.gridCell}>
-              <Card selected={selected} onPress={() => setMealType(selected ? null : m.id)}>
+              <Card selected={selected} onPress={() => { if (!submitting) setMealType(selected ? null : m.id); }}>
                 <View style={{ alignItems: "center", gap: space.xs }}>
                   <Icon name={m.icon} size={22} color={selected ? colors.brandPrimary : colors.text2} />
                   <Text
@@ -212,13 +239,15 @@ export default function AddToMealLog() {
         {t("portionSizeLabel")}
       </Text>
       {loadingOptions ? <Text style={{ color: colors.text2 }}>{th ? "กำลังโหลดหน่วยบริโภค…" : "Loading serving information…"}</Text> : null}
-      {!loadingOptions && !servingReady ? <View style={{ gap: space.sm }}>
+      {!loadingOptions && !servingReady && !portion.amountReady ? <View style={{ gap: space.sm }}>
         <Text style={[type("body"), { color: colors.text2 }]}>{th
           ? "ยังไม่มีขนาดหน่วยบริโภคและโภชนาการที่ตรวจสอบได้ จึงยังบันทึกแบบหน่วยบริโภคไม่ได้ ระบบจะไม่เดาว่า 1 หน่วยเท่ากับทั้งขวด"
           : "Verified serving information is unavailable. We will not assume one serving means one package."}</Text>
         <Button title={th ? "โหลดข้อมูลอีกครั้ง" : "Retry"} variant="secondary" onPress={() => { setOptions(null); setError(null); setLoadingOptions(true); setConfirmed(false); setReload(v => v + 1); }} />
       </View> : null}
-      {servingReady && options ? <View style={{ gap: space.md }}>
+      {loadingOptions ? <Text style={[type("caption"), { color: colors.text2 }]}>{th ? "เซิร์ฟเวอร์ฟรีอาจใช้เวลาเริ่มทำงานประมาณ 1 นาที ยกเลิกได้ระหว่างรอ" : "The free server may need up to a minute to wake. You can cancel while waiting."}</Text> : null}
+      {!loadingOptions && options && (servingReady || portion.amountReady) ? <View style={{ gap: space.md }}>
+        {servingReady ? <>
         <Text style={[type("body"), { color: colors.text1 }]}>{th ? "1 หน่วยบริโภค = " : "1 serving = "}{options.servingQuantity} {unitLabel}</Text>
         <Card selected={servingMode === "serving"} onPress={() => { if (!submitting) { setServingMode("serving"); setPortions(1); setConfirmed(false); } }}>
           <Text style={[type("headline"), { color: colors.text1 }]}>{th ? "เลือกจำนวนหน่วยบริโภค" : "Choose servings"}</Text>
@@ -227,6 +256,12 @@ export default function AddToMealLog() {
           <Text style={[type("headline"), { color: colors.text1 }]}>{th ? "กินทั้งบรรจุภัณฑ์" : "Eat the whole package"}</Text>
           <Text style={{ color: colors.text2 }}>{th ? "ทั้งขวด / ทั้งซอง อาจมีมากกว่า 1 หน่วยบริโภค" : "A bottle or bag may contain more than one serving."}</Text>
         </Card>
+        </> : <Text style={[type("body"), { color: colors.text2 }]}>{th
+          ? "ไม่มีขนาดหน่วยบริโภค แต่มีโภชนาการต่อ 100 กรัม/มล. ระบุปริมาณที่กินจริงและตรวจหน่วยกับฉลากก่อนบันทึก"
+          : "Serving size is missing, but per-100 nutrition is available. Enter the amount you ate and verify the unit against the label."}</Text>}
+        {portion.amountReady ? <Card selected={servingMode === "amount"} onPress={() => { if (!submitting) { setServingMode("amount"); setPortions(1); setConfirmed(false); } }}>
+          <Text style={[type("headline"), { color: colors.text1 }]}>{th ? "กรอกปริมาณที่กินจริง" : "Enter the amount eaten"}</Text>
+        </Card> : null}
         {servingMode === "package" ? <View style={{ gap: space.sm }}>
           <Text style={[type("body"), { color: colors.text2 }]}>{th ? `ขนาดทั้งบรรจุภัณฑ์ตามฉลาก (${unitLabel})` : `Package size from the label (${unitLabel})`}</Text>
           <Input value={packageSize} keyboardType="decimal-pad" inputMode="decimal"
@@ -234,7 +269,21 @@ export default function AddToMealLog() {
             onChangeText={value => { setPackageSize(value); setConfirmed(false); }} disabled={submitting} placeholder={th ? "กรอกปริมาณสุทธิ ไม่ใช่กรัมโปรตีน" : "Net quantity, not grams of protein"} />
           {!options.packageQuantity ? <Text style={{ color: colors.danger }}>{th ? "ขนาดบรรจุภัณฑ์จากฐานข้อมูลไม่มีหรือขัดแย้งกัน กรุณากรอกจากฉลาก" : "Package size is missing or inconsistent. Enter it from the label."}</Text> : null}
         </View> : null}
-        <Stepper value={portions} min={MIN_PORTIONS} max={MAX_PORTIONS} step={0.5} onChange={value => { if (!submitting) { setPortions(value); setConfirmed(false); } }} unit={portionUnit} />
+        {servingMode === "amount" ? <View style={{ gap: space.sm }}>
+          <Text style={[type("body"), { color: colors.text2 }]}>{th ? "หน่วยของข้อมูลโภชนาการบนฉลาก" : "Unit used by the nutrition label"}</Text>
+          <View style={{ flexDirection: "row", gap: space.sm }}>
+            {(["g", "ml"] as const).filter(unit => !options.nutritionUnit || unit === options.nutritionUnit).map(unit => <View key={unit} style={{ flex: 1 }}>
+              <Card selected={amountUnit === unit} onPress={() => { if (!submitting) { setAmountUnit(unit); setConfirmed(false); } }}>
+                <Text style={[type("headline"), { color: colors.text1, textAlign: "center" }]}>{unit === "g" ? (th ? "กรัม (g)" : "grams (g)") : (th ? "มิลลิลิตร (mL)" : "milliliters (mL)")}</Text>
+              </Card>
+            </View>)}
+          </View>
+          <Text style={[type("body"), { color: colors.text2 }]}>{th ? `ปริมาณที่กินจริง (${amountUnit ? unitLabel : "g / mL"})` : `Amount eaten (${amountUnit ? unitLabel : "g / mL"})`}</Text>
+          <Input value={amountSize} keyboardType="decimal-pad" inputMode="decimal"
+            inputAccessoryViewID={Platform.OS === "ios" ? "package-quantity-keyboard" : undefined}
+            onChangeText={value => { setAmountSize(value); setConfirmed(false); }} disabled={submitting}
+            placeholder={th ? "เช่น 85 ไม่ใช่กรัมโปรตีน" : "e.g. 85, not grams of protein"} />
+        </View> : <Stepper value={portions} min={MIN_PORTIONS} max={MAX_PORTIONS} step={0.5} onChange={value => { if (!submitting) { setPortions(value); setConfirmed(false); } }} unit={portionUnit} />}
         <Text style={[type("body"), { color: colors.text1 }]}>{th ? "ที่จะบันทึก: " : "To be logged: "}{preview("energy-kcal_100g")} kcal · {th ? "โปรตีน " : "Protein "}{preview("proteins_100g")} g</Text>
         {totalServings != null ? <Text style={{ color: colors.text2 }}>{th ? "รวม " : "Total: "}{Number(totalServings.toFixed(2))} {th ? "หน่วยบริโภค" : "servings"}</Text> : null}
         <Text style={[type("caption"), { color: colors.text2 }]}>{th ? "ข้อมูลจาก Open Food Facts อาจคลาดเคลื่อน โปรดเทียบหน่วยบริโภคและโภชนาการกับฉลากก่อนยืนยัน — หมายถึงไม่มีข้อมูล ไม่ใช่ศูนย์" : "Open Food Facts data may be inaccurate. Check serving size and nutrition against the label. — means unknown, not zero."}</Text>
@@ -268,8 +317,9 @@ export default function AddToMealLog() {
           variant="primary"
           onPress={handleSubmit}
           loading={submitting}
-          disabled={mealType === null || !servingReady || !quantityReady || !confirmed || loadingOptions}
+          disabled={mealType === null || !portion.ready || !confirmed || loadingOptions}
         />
+        {!loadingOptions && !submitting && (servingReady || portion.amountReady) && (!mealType || !portion.ready || !confirmed) ? <Text style={[type("caption"), { color: colors.text2, textAlign: "center" }]}>{th ? "เลือกมื้อ ระบุปริมาณ แล้วติ๊กยืนยันว่าเทียบกับฉลากแล้ว" : "Choose a meal, enter the quantity, then confirm it matches the label."}</Text> : null}
         <Button title={t("cancel")} variant="secondary" onPress={dismiss} disabled={submitting} />
       </View>
     </SheetPanel>

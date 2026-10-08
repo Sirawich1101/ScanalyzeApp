@@ -33,12 +33,15 @@
  *     icon (components/ui/Segmented.tsx) to support HANDOFF's "All + 4 meal icons" filter here,
  *     rather than falling back to 5 text segments that wouldn't match the artboard at all.
  */
-import { useRouter, useFocusEffect } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ApiRequestError, getMealLog } from "@/lib/api";
+import { getMealLog } from "@/lib/api";
+import { useCachedResource } from "@/lib/useCachedResource";
+import { mealLogResource } from "@/lib/readCache";
+import { CachedDataNotice } from "@/components/CachedDataNotice";
 import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -85,42 +88,18 @@ function hasAnyNutrition(entry: Pick<MealLogEntry, "cal" | "protein" | "carbs" |
   return entry.cal !== null || entry.protein !== null || entry.carbs !== null || entry.fat !== null;
 }
 
-type Status = "loading" | "error" | "ready";
-
 export default function MealLog() {
   const router = useRouter();
   const { t } = useLanguage();
   const { colors } = useAppearance();
   const type = useType();
 
-  const [status, setStatus] = useState<Status>("loading");
-  const [errorInfo, setErrorInfo] = useState<{ code: string; message: string } | null>(null);
-  const [data, setData] = useState<MealLogResponse | null>(null);
+  const resource = mealLogResource();
+  const date = resource.slice("meal-log.".length);
+  const loader = useCallback(() => getMealLog(date), [date]);
+  const { status, errorInfo, data, refreshing, savedAt, reload: load } = useCachedResource(resource, loader);
   const [searchText, setSearchText] = useState("");
   const [filterIndex, setFilterIndex] = useState(0);
-
-  const load = useCallback(() => {
-    setStatus("loading");
-    setErrorInfo(null);
-    getMealLog()
-      .then((res) => {
-        setData(res);
-        setStatus("ready");
-      })
-      .catch((err) => {
-        setErrorInfo({
-          code: err instanceof ApiRequestError ? err.code : "network_error",
-          message: err instanceof ApiRequestError ? err.message : String(err),
-        });
-        setStatus("error");
-      });
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
 
 
   function handleTabChange(index: number) {
@@ -173,6 +152,7 @@ export default function MealLog() {
         )
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.lg }}>
+          <CachedDataNotice refreshing={refreshing} error={Boolean(errorInfo)} savedAt={savedAt} retry={load} />
           {/* ไม่มีเอนทรีเลย (บัญชีใหม่/ยังไม่ได้บันทึกอะไรวันนี้) แปลว่าทุก metric เป็น null หมด —
               การ์ดที่เต็มไปด้วย "— — — — —" เหนือ EmptyState ด้านล่างที่บอกเรื่องเดียวกันอยู่แล้ว
               (ยังไม่มีอะไรให้สรุป) ซ้ำซ้อนโดยไม่จำเป็น ไม่โชว์การ์ดนี้เลยดีกว่าโชว์การ์ดที่ไม่มีอะไรจะสรุป */}
