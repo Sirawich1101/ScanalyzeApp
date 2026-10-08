@@ -27,8 +27,10 @@ Built as a university capstone project for **888499: Technology Startup Project*
 | **Scan a barcode** | Find packaged-food information using the backend catalog and Open Food Facts. |
 | **Read a label with AI** | Photograph an ingredient label for ingredient extraction, estimated NOVA classification, and potential allergen identification. |
 | **Understand the result** | Review available nutrition, processing information, ingredient notes, and personalized allergen checks. |
+| **Get the short version** | Read a concise summary first; open details to understand the three independent scores. |
+| **Explore other options** | When source data is available, compare similar products with better nutrition ratings and real photos. Suggestions are optional; the original product remains loggable. |
 | **Choose what matters** | Set health goals, select health concerns, and save relevant allergens. |
-| **Log your food** | Record a label serving or the whole package, confirming the quantity when needed. |
+| **Log your food** | Record a catalog serving or package, or save a private label-based meal with a reviewed name and amount. |
 | **See your day** | Review meals, nutrient totals, and a daily overview based on recorded data. |
 | **Make it yours** | Switch between Thai and English, with light, dark, or system appearance. |
 
@@ -40,17 +42,21 @@ The interface follows a calm, food-first style: deep green, mint accents, warm n
 
 **Barcode:** the backend checks its Supabase product catalog first. If the product is missing—or the catalog lookup fails—it attempts an Open Food Facts lookup. Retrieved products can be cached for later use. A readable barcode does not guarantee that product data exists.
 
-**Label photo:** after consent and authentication, the backend sends the image to OpenAI for ingredient analysis, an estimated processing classification, and potential allergen identification. This is **not calorie estimation from a photograph of a plated meal**.
+**Label photo:** after consent and authentication, the backend sends the image to OpenAI for ingredient analysis, an estimated processing classification, and potential allergen identification. It can also read a visible nutrition panel with an explicit g/mL basis. This is **not calorie estimation from a photograph of a plated meal**. Missing barcode details lead directly to label scanning instead of a dead end.
 
 ### 2. Review the information
 
 The app presents available product information and compares identified allergens with the user's saved selections. Barcode data and AI analysis have different sources and levels of certainty. AI label results do not overwrite the shared catalog's nutrition values.
+
+A short summary separates nutritional quality (Nutri-Score), processing (NOVA), and environmental impact (Green-Score). A favorable nutrition rating and high processing level can coexist. Optional alternatives compare supported food families using the same known Nutri-Score version; search outages, missing photos, or insufficient data may leave no suggestions. They are not a safety guarantee or a claim of nearby availability.
 
 ### 3. Confirm the portion
 
 The default logging preference is **the whole package**, with an option to use a label serving instead. The app distinguishes nutrition per 100 g/ml, per serving, and per package before calculating the amount to record.
 
 If the package size is missing or inconsistent, Scanalyze asks for the net quantity from the label instead of assuming a value. For example, “30 g protein” on a bottle is not its package size.
+
+Label photos can be logged without a catalog record: review the name, meal, amount and any extracted values first. Ingredients-only results can be saved with nutrition explicitly unknown—not zero. These entries stay private to your account and do not change shared product data. See the [label logging design](docs/LABEL_LOGGING_2026-10-09.md).
 
 ### 4. Track the day
 

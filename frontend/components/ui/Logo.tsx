@@ -39,9 +39,11 @@ export function Logo({ size = 44, primaryColor, accentColor, wordmark }: LogoPro
         const { attrs } = child;
         const resolved = Object.fromEntries(
           Object.entries(attrs).map(([k, v]) => {
-            if (v === "var(--b700)") return [k, primaryColor];
-            if (v === "var(--mint)") return [k, accentColor];
-            return [k, v];
+            // Generated SVG attributes use kebab-case; RN/React props use camelCase.
+            const key = k.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase());
+            if (v === "var(--b700)") return [key, primaryColor];
+            if (v === "var(--mint)") return [key, accentColor];
+            return [key, v];
           })
         );
         return child.tag === "path" ? <Path key={i} {...resolved} /> : <Circle key={i} {...resolved} />;

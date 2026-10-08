@@ -44,6 +44,7 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { GOALS } from "@/lib/goals";
 import { useLanguage } from "@/lib/i18n";
+import { TargetsNote } from "@/components/TargetsNote";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import type { NutritionTargets } from "@/lib/nutritionTargets";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
@@ -172,9 +173,7 @@ export default function GoalOverview() {
                     </View>
                   ))}
                 </View>
-                <Text style={[type("caption"), { color: colors.text3, marginTop: space.sm }]}>
-                  {t("dailyTargetsSourceNoteGoalOverview")}
-                </Text>
+                <TargetsNote includeWater />
 
                 <Card style={{ marginTop: space.xl }}>
                   <Text style={[type("headline"), { color: colors.text1, marginBottom: space.md }]}>{t("yourProgress")}</Text>

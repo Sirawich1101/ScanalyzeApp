@@ -33,6 +33,7 @@ import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useLanguage } from "@/lib/i18n";
+import { TargetsNote } from "@/components/TargetsNote";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
@@ -110,7 +111,7 @@ export default function AdjustGoals() {
             <ProgressBar label={t("protein")} value={mealLog?.summary.protein ?? null} target={result.targets.proteinG} unit="g" />
             <ProgressBar label={t("carbs")} value={mealLog?.summary.carbs ?? null} target={result.targets.carbsG} unit="g" />
             <ProgressBar label={t("fiber")} value={mealLog?.summary.fiber ?? null} target={result.targets.fiberG} unit="g" />
-            <Text style={[type("caption"), { color: colors.text3 }]}>{t("dailyTargetsSourceNoteFourMetrics")}</Text>
+            <TargetsNote />
           </View>
         ) : result ? (
           <DailyTargetsNotice result={result} />

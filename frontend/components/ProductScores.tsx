@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { getProductScores } from "@/lib/api";
+import { getProductScores, type ProductScoreData } from "@/lib/api";
 import type { AnalysisResult } from "@/lib/types";
 import { useLanguage } from "@/lib/i18n";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
@@ -10,8 +10,9 @@ import { Button } from "./ui/Button";
 
 const names = ["NOVA", "Nutri-Score", "Green-Score"];
 const labels: Record<string, string> = { energy: "พลังงาน", sugars: "น้ำตาล", saturated_fat: "ไขมันอิ่มตัว", salt: "เกลือ", non_nutritive_sweeteners: "สารให้ความหวานที่ไม่ให้พลังงาน", proteins: "โปรตีน", fiber: "ใยอาหาร", fruits_vegetables_legumes: "ผลไม้ ผัก และถั่ว" };
-export function ProductScores({ result }: { result: AnalysisResult }) {
-  const barcode = result.barcode;
+export type ScoreResource = { data?: ProductScoreData; error?: boolean; retry: () => void };
+export function ProductScores({ result, resource }: { result: AnalysisResult; resource?: ScoreResource }) {
+  const barcode = result.source === "label" || result.labelLogToken ? null : result.barcode;
   const { language } = useLanguage();
   const th = language === "th";
   const { colors } = useAppearance();
@@ -21,14 +22,15 @@ export function ProductScores({ result }: { result: AnalysisResult }) {
   const [state, setState] = useState<{ data?: Awaited<ReturnType<typeof getProductScores>>; error?: boolean } | null>(null);
   useEffect(() => {
     void reload;
-    if (!barcode) return;
+    if (!barcode || resource) return;
     let active = true;
     getProductScores(barcode).then(data => { if (active) setState({ data }); }).catch(() => { if (active) setState({ error: true }); });
     return () => { active = false; };
-  }, [barcode, reload]);
-  const data = state?.data;
+  }, [barcode, reload, resource]);
+  const currentState = resource ?? state;
+  const data = currentState?.data;
   const details = data?.details;
-  const waiting = !!barcode && !state;
+  const waiting = !!barcode && !data && !currentState?.error;
   const values = [barcode ? details?.nova : result.novaGroup, data?.nutriGrade, data?.greenGrade];
   const missing = th ? "ไม่มีข้อมูล" : "No data";
   const badgeColor = (index: number) => {
@@ -54,7 +56,7 @@ export function ProductScores({ result }: { result: AnalysisResult }) {
       <Text style={[type("caption"), { color: colors.text2, textAlign: "center" }]}>{selected === index ? (th ? "ยุบรายละเอียด ▴" : "Collapse ▴") : (th ? "ดูรายละเอียด ▾" : "Details ▾")}</Text>
     </Pressable>)}
   </View>;
-  const status = state?.error ? <><Text style={{ color: colors.danger }}>{th ? "โหลดข้อมูลไม่ได้ กรุณาลองใหม่" : "Unable to load scores"}</Text><Button title={th ? "ลองใหม่" : "Retry"} onPress={() => { setState(null); setReload(v => v + 1); }} /></> : waiting ? text(th ? "กำลังโหลดข้อมูลคะแนน…" : "Loading scores…") : null;
+  const status = currentState?.error ? <><Text style={{ color: colors.danger }}>{th ? "โหลดข้อมูลไม่ได้ กรุณาลองใหม่" : "Unable to load scores"}</Text><Button title={th ? "ลองใหม่" : "Retry"} onPress={() => { if (resource) resource.retry(); else { setState(null); setReload(v => v + 1); } }} /></> : waiting ? text(th ? "กำลังโหลดข้อมูลคะแนน…" : "Loading scores…") : null;
   return <>
     {row()}
     {status}

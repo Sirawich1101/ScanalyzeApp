@@ -142,6 +142,14 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
 
 ## 2. `POST /api/analyze-label` — วิเคราะห์รูปฉลากด้วย AI
 
+**Build 8 update:** This endpoint now returns optional product name/brand,
+nullable `labelNutrition`, and an account-bound `labelLogToken`. Nutrition-only
+labels may return `novaGroup: null`. Photo results can be saved privately through
+`POST /api/meal-log/label`, including an explicitly acknowledged unknown-nutrition
+entry. They never overwrite the shared product catalog. The earlier ingredient-only
+and barcode-required limitations below are historical; the current schema,
+request fields and validation are in [Label logging](LABEL_LOGGING_2026-10-09.md).
+
 ### Request
 `multipart/form-data`
 - `image`: ไฟล์รูป (jpg/png)
@@ -666,6 +674,25 @@ interface ScanHistoryResponse {
 ---
 
 ## กติกาการแก้ contract นี้
+
+### Experimental product guidance (local prototype; not released)
+
+`GET /api/product-guidance/:barcode` is a public, read-only endpoint. It returns
+`{ scores, category, status, alternatives, checkedAt }`. `scores` is the existing
+product-scores response. `category` is `{ tag, en, th }` or null. `status` is
+`ready | no_better_match | unsupported_category | unknown_score | unavailable`.
+Each alternative contains `barcode, name, brand, imageUrl, nutriGrade,
+nutriVersion, nova, greenGrade, allergens, allergenDataKnown, sameMarket`.
+Only named, pictured products in the same supported food family with a strictly
+better Nutri-Score under the same known algorithm version qualify. NOVA and
+Green-Score are not ranking factors. Availability and allergy safety are not
+guaranteed. A failed search returns `unavailable` without hiding current scores.
+No personalized data is sent to OFF or stored in the public candidate cache.
+Frontend filters known allergen/trace matches using a freshly loaded profile;
+it withholds candidates while a signed-in user's allergy profile is unavailable.
+Daily guidance counts today's saved meal-log entries rated D/E, not scans,
+packages, servings or a medical risk threshold. Unknown grades remain unknown.
+The frontend feature is opt-in via `EXPO_PUBLIC_PRODUCT_GUIDANCE_ENABLED=true`.
 
 1. เพิ่มฟิลด์ใหม่ → เพิ่มได้เลย (backward compatible) ไม่ต้องคุยก่อน
 2. เปลี่ยนชื่อฟิลด์ / ลบฟิลด์ / เปลี่ยน type → ต้องแจ้งอีกฝ่ายก่อน แก้ไฟล์นี้ในคนละ PR แล้วแท็กกันใน PR description

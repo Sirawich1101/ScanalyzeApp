@@ -16,7 +16,7 @@ export default function Upgrade() {
     <NavBar variant="pushed" title="Scanalyze Beta" back={() => router.back()} />
     <View style={{ padding: 24, gap: 16 }}>
       <Text style={[type("title2"), { color: colors.text1 }]}>{th ? "รุ่นทดลองใช้งานฟรี" : "Free beta"}</Text>
-      <Text style={[type("body"), { color: colors.text2 }]}>{th ? "ขณะนี้ยังไม่มีการขายแพ็กเกจหรือสมัครสมาชิก การวิเคราะห์ AI มีโควตาการใช้งาน ส่วนการวิเคราะห์เชิงลึกยังไม่เปิดให้บริการ" : "No subscriptions or purchases are offered in this beta. AI analysis is subject to usage limits. Deep-dive analysis is not available yet."}</Text>
+      <Text style={[type("body"), { color: colors.text2 }]}>{th ? "ไม่มีการเรียกเก็บเงิน · AI มีโควตาใช้งาน\nการวิเคราะห์เชิงลึกยังไม่เปิดให้บริการ" : "No payments · AI usage limits apply\nDeep-dive analysis is not available yet."}</Text>
     </View>
   </SafeAreaView>;
 }

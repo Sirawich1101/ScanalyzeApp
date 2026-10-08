@@ -126,7 +126,7 @@ test('anonymous reads are not persisted as personal caches', async () => {
   assert.equal(store.disk.size, 0);
 });
 
-function launchFixture({ account = { id: 'A' }, cachedProfile = null, readAccount } = {}) {
+function launchFixture({ account = { id: 'A' }, cachedProfile = null, readAccount, preview = false } = {}) {
   let profileReads = 0;
   const startup = moduleUnderTest('startup', {
     './authDeepLink': { isAuthCallbackUrl: url => url.includes('reset-password') || url.includes('confirm-email'), authCallbackPathname: url => url.includes('reset-password') ? '/reset-password' : '/confirm-email' },
@@ -134,9 +134,15 @@ function launchFixture({ account = { id: 'A' }, cachedProfile = null, readAccoun
     './readCache': { readCachedRead: async () => { profileReads++; return cachedProfile; } },
     './profile': { resolveOnboardingDestination: value => value?.allergensConfirmedAt ? '/home' : '/health-goal' },
     './startupMetrics': { markStartup() {} },
-  });
+  }, { process: { env: { EXPO_PUBLIC_PRODUCT_GUIDANCE_ENABLED: 'true', EXPO_PUBLIC_GUIDANCE_DEMO_ENABLED: preview ? 'true' : undefined } } });
   return { startup, profileReads: () => profileReads };
 }
+test('public guidance demo deep link is preserved only when explicitly enabled', async () => {
+  const url = 'http://localhost:8082/guidance-preview';
+  assert.equal((await launchFixture({ account: null, preview: true }).startup.resolveLocalLaunch(async () => url)).pathname, '/guidance-preview');
+  assert.equal((await launchFixture({ account: null }).startup.resolveLocalLaunch(async () => url)).pathname, '/');
+  assert.equal((await launchFixture({ account: null, preview: true }).startup.resolveLocalLaunch(async () => 'scanalyze://guidance-preview')).pathname, '/guidance-preview');
+});
 test('cold launch works without any backend/session refresh', async () => {
   const { startup } = launchFixture(); const started = Date.now();
   assert.equal((await startup.resolveLocalLaunch(async () => null)).pathname, '/home');

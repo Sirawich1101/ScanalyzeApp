@@ -12,10 +12,17 @@ import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 import { Platform } from "react-native";
 
-export async function getProductScores(barcode: string) {
+export type ProductScoreData = { found: boolean; greenGrade: string | null; nutriGrade: string | null; checkedAt: string; details?: { nova: number | null; additives: string[]; negative: ScoreComponent[]; positive: ScoreComponent[]; co2PerKg: number | null; category: string | null; packagingMissing: boolean; originsMissing: boolean } };
+export async function getProductScores(barcode: string): Promise<ProductScoreData> {
   const response = await apiFetch(`${requireApiUrl()}/api/product-scores/${encodeURIComponent(barcode)}`, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error("scores_unavailable");
-  return await response.json() as { found: boolean; greenGrade: string | null; nutriGrade: string | null; checkedAt: string; details?: { nova: number | null; additives: string[]; negative: ScoreComponent[]; positive: ScoreComponent[]; co2PerKg: number | null; category: string | null; packagingMissing: boolean; originsMissing: boolean } };
+  return await response.json() as ProductScoreData;
+}
+export async function getProductGuidance(barcode: string): Promise<import("./productGuidance").ProductGuidanceData> {
+  // Public category search; never transmit the user's food log or allergies.
+  const response = await apiFetch(`${requireApiUrl()}/api/product-guidance/${encodeURIComponent(barcode)}`, { signal: AbortSignal.timeout(20000) });
+  if (!response.ok) throw new Error("guidance_unavailable");
+  return await response.json();
 }
 export type ScoreComponent = { id: string; points: number | null; max: number | null; value: number | null; unit: string };
 import type {
@@ -375,6 +382,22 @@ export interface ServingOptions {
   version: string;
   per100Nutrients?: Record<string, number | null>;
   nutritionUnit?: "g" | "ml" | null;
+}
+
+export async function postLabelMealLog(input: {
+  labelLogToken: string; name: string; amountQuantity: number; amountUnit: "g" | "ml";
+  mealType: MealType; requestId: string; confirmed: true;
+}): Promise<void> {
+  const ownerId = getLocalAccount()?.id;
+  let response: Response;
+  try {
+    response = await apiFetch(`${requireApiUrl()}/api/meal-log/label`, {
+      method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify(input), signal: AbortSignal.timeout(15000),
+    });
+  } catch (error) { toNetworkError(error); }
+  if (!response.ok) await readError(response);
+  await invalidateReadCache("meal-log.", ownerId);
 }
 
 export async function getServingOptions(barcode: string): Promise<ServingOptions> {

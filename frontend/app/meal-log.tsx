@@ -304,7 +304,7 @@ function MealLogEntryRow({ entry }: { entry: MealLogEntry }) {
     <Card variant="inset">
       <ListRow
         title={entry.product ?? "—"}
-        subtitle={brandSubtitle}
+        subtitle={entry.source === "label" ? (language === "th" ? "จากฉลาก · ยืนยันโดยผู้ใช้" : "From label · user-confirmed") : brandSubtitle}
         leading={
           <View
             style={{

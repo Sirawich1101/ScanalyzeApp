@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { useLanguage } from "@/lib/i18n";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
+import { guidancePreviewEnabled } from "@/lib/productGuidance";
 import { space } from "@/lib/theme/tokens";
 
 export default function Welcome() {
@@ -58,6 +59,7 @@ export default function Welcome() {
         <View style={{ alignSelf: "stretch", gap: 6, paddingBottom: 24 }}>
           <Button title={t("joinForFree")} variant="primary" onPress={() => router.push("/signup")} />
           <Button title={t("login")} variant="text" height={52} onPress={() => router.push("/login")} />
+          {guidancePreviewEnabled ? <Button title="Try product guidance · Local preview" variant="secondary" onPress={() => router.push("/guidance-preview")} /> : null}
         </View>
 
         <LanguageToggle />

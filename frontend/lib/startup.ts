@@ -23,6 +23,15 @@ export async function resolveLocalLaunch(getInitialUrl: () => Promise<string | n
   if (initialUrl && isAuthCallbackUrl(initialUrl)) {
     return { pathname: authCallbackPathname(initialUrl), params: { url: initialUrl } };
   }
+  // Opt-in public demo only; never bypass auth/onboarding for real app features.
+  if (initialUrl && process.env.EXPO_PUBLIC_PRODUCT_GUIDANCE_ENABLED !== "false" && process.env.EXPO_PUBLIC_GUIDANCE_DEMO_ENABLED === "true") {
+    try {
+      const url = new URL(initialUrl);
+      if (url.pathname === "/guidance-preview" || (url.protocol === "scanalyze:" && url.hostname === "guidance-preview")) {
+        return { pathname: "/guidance-preview" as const };
+      }
+    } catch { /* Invalid links use the ordinary local launch destination. */ }
+  }
   if (!account) return { pathname: "/" as const };
   const profile = await withDeadline(readCachedRead<ProfileResponse | null>("profile"), null, 500);
   markStartup("local-route");

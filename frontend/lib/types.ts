@@ -90,6 +90,10 @@ export interface ScanResponse {
 }
 
 export interface AnalyzeLabelResponse {
+  productName?: string | null;
+  brand?: string | null;
+  labelLogToken?: string;
+  labelNutrition?: LabelNutrition | null;
   ingredients: string[];
   novaGroup: NovaGroup;
   trafficLight: TrafficLight | null;
@@ -108,9 +112,9 @@ export interface AnalyzeLabelResponse {
   /** เท่ากับ novaReasonEn/Th เป๊ะๆ เสมอ — ใส่ไว้ให้ชื่อฟิลด์ตรงกับ ScanResponse */
   upfExplainerEn: string;
   upfExplainerTh: string;
-  /** เป็น [] เสมอ — Gemini ไม่มี nutriments ให้คำนวณ (รหัส เหมือน ScanResponse) */
+  /** Translation keys derived only from readable label nutrition; empty when unavailable. */
   keyNotes: string[];
-  /** เป็น false เสมอ — เหตุผลเดียวกับ keyNotes ด้านบน */
+  /** Whether a readable nutrition panel was returned, not a guarantee of OCR accuracy. */
   nutrimentsAvailable: boolean;
 }
 
@@ -120,13 +124,12 @@ export interface AnalyzeLabelResponse {
  * ตอนได้ response จริงกลับมา ไม่ใช่ shape ที่ backend ส่งมาตรงๆ
  */
 export interface AnalysisResult {
+  source?: "barcode" | "label";
+  labelLogToken?: string;
+  labelNutrition?: LabelNutrition | null;
   /** null สำหรับผลจาก /api/analyze-label ที่ไม่ได้ผูกกับบาร์โค้ด (โหมด AI Meal Scan ล้วนๆ) */
   barcode: string | null;
-  /**
-   * /api/analyze-label ไม่คืนชื่อสินค้ามาเลย (Gemini ไม่ได้ถูกขอให้อ่านชื่อ) — กรณีนั้นใช้ข้อความ
-   * เดียวกับที่ backend เขียนไว้ตอน saveToSupabase ("ไม่ทราบชื่อสินค้า (จากภาพถ่าย)") เพื่อให้
-   * สอดคล้องกับสิ่งที่จะถูกบันทึกจริงถ้าสแกนบาร์โค้ดเดิมซ้ำอีกครั้งในอนาคต
-   */
+  /** Readable label name, retained barcode identity, or an explicit unknown-name fallback. */
   name: string;
   brand: string | null;
   imageUrl: string | null;
@@ -164,8 +167,17 @@ export interface AnalysisResult {
  * ฝั่งนี้ยึดชุดค่าตายตัวนี้เพื่อให้ตรงกับ Meal Type ที่ HANDOFF screen 12/13 สเปกไว้จริง */
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 
+export interface LabelNutrition {
+  quantity: number;
+  unit: "g" | "ml";
+  confidence: "high" | "medium";
+  nutrients: Record<string, number | null>;
+  per100Nutrients: Record<string, number | null>;
+}
+
 /** `GET /api/meal-log` entries[] — คัดลอกจาก docs/API_CONTRACT.md หัวข้อ 7 */
 export interface MealLogEntry {
+  source?: "label";
   id: string;
   barcode: string | null;
   product: string | null;
