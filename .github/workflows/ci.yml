@@ -82,3 +82,6 @@ jobs:
 
       - name: Apple login regressions
         run: node --test scripts/apple-auth.test.cjs
+
+      - name: Product guidance and concise UX regressions
+        run: node --test scripts/product-guidance.test.cjs scripts/ux-copy.test.cjs
