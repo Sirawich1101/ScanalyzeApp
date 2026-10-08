@@ -5,6 +5,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { ApiRequestError, getMealLog } from "@/lib/api";
 import type { MealLogResponse } from "@/lib/types";
 import { useLanguage } from "@/lib/i18n";
+import { DetailsDisclosure } from "@/components/ui/DetailsDisclosure";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { useType } from "@/lib/theme/useType";
 import { Button } from "@/components/ui/Button";
@@ -60,17 +61,19 @@ export default function Overview() {
       </> : <>
         {!data?.entries.length ? <Card>
           <Text style={[type("headline"), { color: colors.text1 }]}>{th ? "วันนี้ยังไม่มีรายการที่บันทึก" : "No entries for this day"}</Text>
-          <Text style={[type("body"), { color: colors.text2, marginTop: 8 }]}>{th ? "เริ่มบันทึกอาหารเพื่อดูสารอาหารและรูปแบบการกินของคุณ การไม่มีบันทึกไม่ได้หมายความว่าคุณไม่ได้กินอาหาร" : "Log food to see your nutrients and eating patterns. No records does not mean no food was eaten."}</Text>
+          <Text style={[type("body"), { color: colors.text2, marginTop: 8 }]}>{th ? "บันทึกอาหารเพื่อดูสรุปของคุณ" : "Log food to see your summary."}</Text>
         </Card> : <Card>
           <Text style={[type("headline"), { color: colors.text1 }]}>{th ? `บันทึกแล้ว ${data.entries.length} รายการ` : `${data.entries.length} entries logged`}</Text>
           <Text style={[type("body"), { color: colors.text2, marginTop: 8 }]}>{th ? `ครอบคลุม ${new Set(data.entries.map(entry => entry.mealType).filter(Boolean)).size} ประเภทมื้ออาหาร` : `${new Set(data.entries.map(entry => entry.mealType).filter(Boolean)).size} meal categories recorded`}</Text>
         </Card>}
         {data?.entries.length ? <Card>
           <Text style={[type("headline"), { color: colors.text1 }]}>{th ? "สรุปจากบันทึกของคุณ" : "Your recording summary"}</Text>
-          <Text style={[type("caption"), { color: colors.brandPrimary, marginVertical: 8 }]}>{th ? "อัปเดตเมื่อเปิดหน้า • ไม่ใช่คำวิเคราะห์จาก AI" : "Updated on opening • Not AI-generated"}</Text>
-          <Text style={[type("body"), { color: colors.text2 }]}>{th ? `${data.entries.filter(entry => entry.cal != null && entry.protein != null && entry.carbs != null && entry.fat != null).length} จาก ${data.entries.length} รายการมีพลังงานและสารอาหารหลักครบ` : `${data.entries.filter(entry => entry.cal != null && entry.protein != null && entry.carbs != null && entry.fat != null).length} of ${data.entries.length} entries have energy and all main macros`}</Text>
-          {data.entries.some(entry => entry.nutritionBasis === "per_100g") ? <Text style={[type("body"), { color: colors.danger, marginTop: 8 }]}>{th ? "มีรายการเก่าที่ใช้ฐานต่อ 100 กรัม/มล. ยอดรวมอาจไม่ตรงปริมาณที่กินจริง กรุณาตรวจหน่วยบริโภค" : "Some older entries use a per-100 g/ml basis. Totals may not match what you ate; review serving sizes."}</Text> : null}
-          <Text style={[type("caption"), { color: colors.text2, marginTop: 8 }]}>{th ? "ข้อมูลนี้สะท้อนเฉพาะสิ่งที่บันทึก ยังใช้สรุปว่าได้รับสารอาหารเพียงพอทั้งวันไม่ได้" : "This reflects recorded food only, not whether your full-day intake is adequate."}</Text>
+          <Text style={[type("caption"), { color: colors.text2, marginTop: 8 }]}>{th ? "เฉพาะอาหารที่บันทึก ไม่ใช่อาหารทั้งหมดที่กิน" : "Recorded food only, not your full intake."}</Text>
+          {data.entries.some(entry => entry.nutritionBasis === "per_100g") ? <Text style={[type("body"), { color: colors.danger, marginTop: 8 }]}>{th ? "รายการเก่าบางรายการใช้ฐาน 100 กรัม/มล. ตรวจปริมาณก่อนใช้ยอดรวม" : "Some older entries use a per-100 g/ml basis. Check portions before using totals."}</Text> : null}
+          <DetailsDisclosure title={th ? "ความครบถ้วนของข้อมูล" : "Data completeness"}>
+            <Text style={[type("footnote"), { color: colors.text2 }]}>{th ? `${data.entries.filter(entry => entry.cal != null && entry.protein != null && entry.carbs != null && entry.fat != null).length}/${data.entries.length} รายการมีพลังงานและสารอาหารหลักครบ` : `${data.entries.filter(entry => entry.cal != null && entry.protein != null && entry.carbs != null && entry.fat != null).length}/${data.entries.length} entries have energy and all main macros`}</Text>
+            <Text style={[type("footnote"), { color: colors.text2 }]}>{th ? "ยอดรวมอาจขาดข้อมูลจากบางฉลาก และใช้ยืนยันความเพียงพอของอาหารทั้งวันไม่ได้" : "Incomplete labels may understate totals. This cannot establish full-day nutritional adequacy."}</Text>
+          </DetailsDisclosure>
         </Card> : null}
         {(data?.entries.length ? metrics : []).map(([label, value, unit]) => <Card key={label}><View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
           <Text style={[type("body"), { color: colors.text2 }]}>{label}</Text>
@@ -83,7 +86,7 @@ export default function Overview() {
             <Text style={[type("caption"), { color: colors.text2 }]}>{entry.cal == null ? "—" : Number(entry.cal.toFixed(1))} kcal · {th ? "โปรตีน" : "Protein"} {entry.protein == null ? "—" : Number(entry.protein.toFixed(1))} g</Text>
           </View>)}
         </Card> : null}
-        <Text style={[type("caption"), { color: colors.text2 }]}>{th ? "รวมเฉพาะค่าที่มีข้อมูลในรายการที่บันทึก — ไม่ได้หมายถึงศูนย์ และยอดอาจไม่ครบหากฉลากบางรายการขาดข้อมูล" : "Totals include only available nutrients in logged entries. — means unknown, not zero; incomplete labels may understate totals."}</Text>
+        <Text style={[type("caption"), { color: colors.text2 }]}>{th ? "รวมเฉพาะข้อมูลที่มี · — = ไม่ทราบ ไม่ใช่ศูนย์" : "Available data only · — = unknown, not zero"}</Text>
         <Button title={th ? "บันทึกอาหารวันนี้" : "Log food today"} onPress={() => router.push("/meal-log")} />
       </>}
     </ScrollView>

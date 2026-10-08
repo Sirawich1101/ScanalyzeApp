@@ -4,6 +4,7 @@ import "./config/assert-env";
 
 import express from "express";
 import { productScoresRouter } from "./routes/productScores";
+import { productGuidanceRouter } from "./routes/productGuidance";
 import cors from "cors";
 import { scanRouter } from "./routes/scan";
 import { analyzeLabelRouter } from "./routes/analyzeLabel";
@@ -34,6 +35,7 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 app.use("/api", burstLimit());
 app.use("/api", scanRouter);
 app.use("/api", productScoresRouter);
+app.use("/api", productGuidanceRouter);
 app.use("/api", analyzeLabelRouter);
 app.use("/api", meRouter);
 app.use("/api", mealLogRouter);

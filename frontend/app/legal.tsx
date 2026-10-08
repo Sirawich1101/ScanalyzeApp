@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ScrollView, Text } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NavBar } from "@/components/ui/NavBar";
 import { useLanguage } from "@/lib/i18n";
@@ -22,8 +22,18 @@ export default function Legal() {
     : "Scanalyze is a beta food-information tool, not medical advice or a diagnostic device.\n\nOpen Food Facts and AI results may be incorrect, incomplete or outdated. Check the original label, especially allergens and serving sizes. Never rely on the app alone for allergy decisions.\n\nDo not access other users’ data or disrupt the service. Protect your account. You may stop using the app and delete your account in Settings.\n\nThis beta has no subscription charges. Features and availability may change. Contact sirawich.ing@gmail.com.");
   return <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}>
     <NavBar variant="pushed" title={title} back={() => router.back()} />
-    <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 48 }}>
-      <Text selectable style={[type("body"), { color: colors.text1 }]}>{body}</Text>
+    <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 48, gap: 24 }}>
+      {body.split("\n\n").map((paragraph, index) => <View key={index} style={{ gap: 8 }}>
+        <Text style={[type("headline"), { color: colors.brandPrimary }]}>{(privacy
+          ? (th ? ["บัญชีและข้อมูลของคุณ", "ภาพที่ส่งให้ AI", "ข้อมูลสินค้า", "การเก็บและลบข้อมูล", "สิทธิและการติดต่อ"] : ["Your account and data", "Photos shared with AI", "Product data", "Retention and deletion", "Your choices and contact"])
+          : (th ? ["แอปนี้ใช้เพื่ออะไร", "ตรวจฉลากจริงเสมอ", "การใช้บัญชี", "รุ่นทดลอง"] : ["What Scanalyze does", "Always check the label", "Using your account", "Beta access"]))[index]}</Text>
+        <Text selectable style={[type("body"), { color: colors.text1 }]}>{paragraph}</Text>
+      </View>)}
+      {privacy ? <View style={{ gap: 8 }}>
+        <Text style={[type("headline"), { color: colors.brandPrimary }]}>{th ? "สินค้าทางเลือก" : "Product suggestions"}</Text>
+        <Text selectable style={[type("body"), { color: colors.text1 }]}>{th ? "การค้นหาทางเลือกส่งหมวดอาหารและช่วงคะแนนไป Open Food Facts ไม่ส่งโปรไฟล์ บันทึกอาหาร หรือรายการที่คุณแพ้" : "Alternative searches send food categories and rating filters to Open Food Facts, not your profile, food log or declared allergens."}</Text>
+      </View> : null}
+      {privacy ? <Text style={[type("headline"), { color: colors.brandPrimary }]}>{th ? "Apple และโควตา AI" : "Apple and AI usage limits"}</Text> : null}
       {privacy && <Text selectable style={[type("body"), { color: colors.text1, marginTop: 24 }]}>{th
         ? "Apple login (เมื่อเปิดใช้) ส่ง identity token ไป Supabase และอาจให้ชื่อกับอีเมลแบบซ่อนอีเมลจริง ตอนลบบัญชีต้องยืนยันกับ Apple เพื่อเพิกถอนสิทธิ์ก่อนลบ backend ไม่เก็บ token ที่แลกได้ ตัวนับโควตา AI เก็บจำนวนคำขอรายวัน ข้อมูลเก่ากว่าวันปัจจุบันและสองวันก่อนหน้าจะถูกลบเมื่อมีคำขอโควตาถัดไป และลบตัวนับผู้ใช้เมื่อลบบัญชี"
         : "When enabled, Apple login sends an identity token to Supabase and may provide your name and private relay email. Account deletion requires Apple reauthentication and revocation first; exchange tokens are not stored. Daily AI quota counters older than today and the previous two UTC days are purged on the next quota request. User counters are deleted with the account."}</Text>}

@@ -36,6 +36,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { TabBar } from "@/components/ui/TabBar";
 import { getScanHistory } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { TargetsNote } from "@/components/TargetsNote";
 import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
 import { useDisplayIdentity } from "@/lib/profile";
 import { formatRelativeTime } from "@/lib/relativeTime";
@@ -198,7 +199,7 @@ export default function Home() {
               <ProgressBar label={t("fiber")} value={mealLog?.summary.fiber ?? null} target={targetsResult.targets.fiberG} unit="g" />
               {/* PROMPT K.6 ข้อ 2 — คาร์บ/โปรตีน/แคลอรี่คำนวณจากโปรไฟล์จริง แต่ใยอาหารเป็นค่า
                   อ้างอิงคงที่เท่ากันทุกคน (ดู nutritionTargets.ts หัวข้อ 7) ต้องไม่ปนกันแบบเงียบๆ */}
-              <Text style={[type("caption"), { color: colors.text3 }]}>{t("dailyTargetsSourceNoteFourMetrics")}</Text>
+              <TargetsNote />
             </View>
           ) : targetsResult ? (
             <DailyTargetsNotice result={targetsResult} />

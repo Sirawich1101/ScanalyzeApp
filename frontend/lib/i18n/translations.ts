@@ -52,7 +52,7 @@ export const en = {
   genderMale: "Male",
   genderOther: "Other",
   // เห็น ณ ตอนเลือกเลย ไม่ใช่ไปเจอทีหลังว่าทำไม Daily Targets ไม่ขึ้น (ดู PROMPT K.6)
-  genderNutritionNote: "Used to calculate your daily nutrition targets — the formula we use only supports female/male right now.",
+  genderNutritionNote: "Calorie estimates currently support male/female formulas only.",
   height: "Height",
   currentWeight: "Current Weight",
   targetWeight: "Target Weight",
@@ -76,7 +76,7 @@ export const en = {
   // ไม่แตะ goal เลย) goal ถูกอ่านแค่โชว์ชื่อ/ไอคอนบนการ์ด Goal Match เท่านั้น ประโยคใหม่จึงพูดแค่สิ่งที่
   // เกิดขึ้นจริง (โชว์คู่กับผลสแกน) ไม่ใช่สัญญาว่าจะ "ปรับให้เหมาะกับคุณ" ที่ยังไม่มีจริง (ดู PROMPT K.5)
   healthGoalTitle: "What would you like to focus on first?",
-  healthGoalSubtitle: "It'll show up on your scan results — change it anytime in Profile.",
+  healthGoalSubtitle: "Change your focus anytime in Profile.",
   goalLoseWeight: "Lose Weight",
   goalLoseWeightHint: "Reduce calorie intake",
   goalBuildMuscle: "Build Muscle",
@@ -94,26 +94,24 @@ export const en = {
   healthConcernsTitle: "Health Concerns",
   healthConcernsSubtitle: "What matters most to you?",
   reduceUpf: "Reduce UPF",
-  reduceUpfHint: "Focus on minimally processed foods",
+  reduceUpfHint: "Choose less-processed foods",
   avoidSugar: "Avoid Sugar",
-  avoidSugarHint: "Track added sugars and sweeteners",
+  avoidSugarHint: "Watch sugars and sweeteners",
   weightCalories: "Weight / Calories",
-  weightCaloriesHint: "Monitor caloric content",
+  weightCaloriesHint: "Track energy intake",
   allergenAlerts: "Allergen Alerts",
-  allergenAlertsHint: "Get warnings about specific allergens",
+  allergenAlertsHint: "Check your selected allergens",
   commonAllergens: "Common Allergens",
   searchAllergens: "Search Allergens",
   searchAllergensPlaceholder: "Type an allergen name...",
   // ต่างจาก "no results" ทั่วไป — บอกเหตุผลจริงว่าทำไมหาไม่เจอ (ดู PROMPT J.8 item 4: ห้ามให้
   // ผู้ใช้เข้าใจผิดว่าพิมพ์อะไรก็ได้แล้วแอปจะตรวจสอบให้)
-  allergenSearchNoMatch:
-    "No match. Product allergen data only records 14 internationally standardised allergens, so anything outside that list can't be checked here.",
+  allergenSearchNoMatch: "No match. Only the 14 listed allergens are supported.",
 
   // ซิงก์ onboarding ขึ้น backend ไม่สำเร็จ (04/05/06 ใช้ dialog เดียวกันหมด — ดู lib/profile.ts's
   // syncOrWarn) ข้อมูลยังอยู่ใน AsyncStorage เสมอไม่ว่าจะเลือกอะไร ข้อความจึงบอกตรงๆ ว่าไปต่อได้จริง
   onboardingSyncFailedTitle: "Couldn't save to your account",
-  onboardingSyncFailedBody:
-    "Your answers are safe on this device, but they didn't reach your account. If you continue without retrying, they'll stay local-only.",
+  onboardingSyncFailedBody: "Your answers are saved on this phone, not your account yet. Retry or continue locally.",
   continueAnyway: "Continue Anyway",
 
   // นำทาง (แถบล่าง + ปุ่มที่ใช้ร่วมกันหลายจอ)
@@ -138,7 +136,7 @@ export const en = {
   fiber: "Fiber",
   // แทนที่ mockScan1/2Name/Subtitle เดิม (K.6) — ตอนนี้ต่อ GET /api/scan-history จริงแล้ว ลบ key
   // เก่าทิ้งไปเลยแทนที่จะปล่อยเป็น dead key ที่อาจถูกหยิบกลับมาใช้เงียบๆ ทีหลัง
-  recentScansEmptyLine: "No scans yet — your recently scanned products will show up here.",
+  recentScansEmptyLine: "Scan your first product.",
   recentScansEmptyAction: "Scan Now",
   recentScansErrorLine: "Couldn't load recent scans",
   timeJustNow: "Just now",
@@ -152,21 +150,17 @@ export const en = {
   goToProfile: "Go to Profile",
   // profile ไม่มี age/height/weight/gender/activityLevel ครบ — nutritionTargets.ts's
   // "incomplete" status
-  dailyTargetsIncompleteLine:
-    "Add your age, height, weight, gender and activity level in Profile to see your personal daily targets.",
+  dailyTargetsIncompleteLine: "Complete your profile to see daily targets.",
   // ตอบครบทุกข้อแล้วจริง แต่ gender เป็น "other" — สูตรไม่มีสัมประสิทธิ์รองรับ (nutritionTargets.ts's
   // "unsupported_sex" status) ไม่มีทางแก้ให้เสนอ ไม่ใช่ปัญหาที่โปรไฟล์ไม่ครบ
-  dailyTargetsUnsupportedSexLine:
-    "Daily targets aren't available — the formula we use only supports female/male right now.",
+  dailyTargetsUnsupportedSexLine: "Calorie estimates currently support male/female formulas only.",
   // แยกให้เห็นชัดว่าตัวเลขไหนคำนวณจากโปรไฟล์จริง ตัวเลขไหนเป็นแนวทางทั่วไป (PROMPT K.6 ข้อ 2 — ห้าม
   // ปนสองอย่างนี้แบบเงียบๆ) — ใช้ร่วมกัน 2 จอที่โชว์แค่ 4 ค่า (ไม่มี fat): Home (07) และ Adjust Goals
   // (08) ชื่อ key ตั้งตามชุดตัวเลขที่พูดถึง ไม่ใช่ตามจอเดียว เพราะมี 2 จอใช้ค่าเดียวกันนี้จริง — แก้ข้อความ
   // นี้ให้ตรงกับ layout ของจอใดจอหนึ่งแล้วอีกจอจะพลอยเปลี่ยนไปด้วยโดยไม่ได้ตั้งใจ Goal Overview (14)
   // มีครบ 6 ค่า ใช้ dailyTargetsSourceNoteGoalOverview แยกต่างหาก
-  dailyTargetsSourceNoteFourMetrics:
-    "Calories, protein and carbs are calculated from your profile — fiber follows a general nutrition guideline.",
-  dailyTargetsSourceNoteGoalOverview:
-    "Calories, protein, carbs and fat are calculated from your profile — fiber and water follow general nutrition guidelines.",
+  dailyTargetsSourceNoteFourMetrics: "Personal estimates: energy, protein, carbs. Fiber: general guidance.",
+  dailyTargetsSourceNoteGoalOverview: "Personal estimates: energy, protein, carbs, fat. Fiber/water: general guidance.",
 
   // หน้า Adjust Goals (08) — เปลี่ยนจากฟอร์มแก้ไขเป็นหน้าสรุปอ่านอย่างเดียว (K.6): เดิมแก้ "current"
   // (ยอดกินจริง) ได้ตรงๆ ซึ่งไม่ซื่อสัตย์ (เป็นข้อมูลที่วัดจริง ไม่ใช่ค่าที่ผู้ใช้กำหนดเอง) ส่วน "target"
@@ -180,14 +174,14 @@ export const en = {
   // เดียวในแถวที่สัญญาว่ามีฟอร์มแก้ไขทั้งที่ไม่มีแล้ว) เปลี่ยนลิงก์เป็น dailyTargetsViewDetails แทน —
   // เป็นการใช้ adjustGoals key สุดท้ายจึงลบ key นั้นทิ้งไปเลยแทนที่จะปล่อยเป็น dead key
   adjustGoalsTitle: "Your Daily Targets",
-  adjustGoalsSubtitle: "Calculated from your profile — change your goal or details in Profile to update these.",
+  adjustGoalsSubtitle: "Update your targets in Profile.",
 
   // หน้า Goal Overview (14)
   yourProgress: "Your Progress",
   recommendedFoods: "Recommended Foods",
   // ต้องบอกตรงๆ ว่าเป็นคำแนะนำทั่วไปต่อเป้าหมาย ไม่ใช่สิ่งที่วิเคราะห์จากข้อมูลผู้ใช้ (PROMPT K.6:
   // "don't let it imply it was generated from the user's data")
-  recommendedFoodsNote: "General guidance for this goal — not personalized to your data.",
+  recommendedFoodsNote: "General ideas · not personalized.",
   recommendedFoodLoseWeight1: "Leafy greens & non-starchy vegetables",
   recommendedFoodLoseWeight2: "Lean protein (chicken breast, fish, tofu)",
   recommendedFoodLoseWeight3: "High-fiber whole grains",
@@ -238,7 +232,7 @@ export const en = {
   // v1 app/home.tsx เคยโชว์ตรงนี้ แต่ reskin หน้า 07 Home ไม่มีที่ว่างให้ข้อความนี้เลย
   // ต้องย้ายไปโชว์ที่จอ 10/11 Product Analysis แทน (จุดที่ข้อมูลสินค้าจาก OFF ถูกแสดงจริง)
   // ตอนสร้าง Group 4 — ดู docs/API_CONTRACT.md หัวข้อ "ข้อกำหนดการใช้ข้อมูล Open Food Facts"
-  dataCredit: "Product data from Open Food Facts, used under the ODbL licence.",
+  dataCredit: "Open Food Facts · ODbL",
 
   // หน้าตั้งค่า (15)
   settingsTitle: "Settings",
@@ -258,9 +252,9 @@ export const en = {
   logOutConfirmTitle: "Log Out?",
   logOutConfirmBody: "You'll need to log in again to access your account.",
   deleteAccount: "Delete Account",
-  dataSyncUpdating: "Updating data… The test server may take a moment to wake up.",
-  dataSyncSaved: "Showing saved data. Could not update — check your connection and retry.",
-  dataSyncUnavailable: "Data is unavailable. Check your connection and retry shortly.",
+  dataSyncUpdating: "Updating…",
+  dataSyncSaved: "Saved data · retry to update.",
+  dataSyncUnavailable: "Couldn’t load data. Retry.",
   dataSyncLastUpdated: "Last updated:",
   deleteAccountConfirmTitle: "Delete Account?",
   deleteAccountConfirmBody:
@@ -330,7 +324,7 @@ export const en = {
   // ลืมรหัสผ่าน (18/19)
   forgotPasswordLink: "Forgot Password?",
   resetPasswordTitle: "Reset your password",
-  resetPasswordBody: "Enter the email associated with your account and we'll send you a reset link",
+  resetPasswordBody: "Enter your email for a reset link.",
   sendResetLink: "Send Reset Link",
   checkYourEmail: "Check your email",
   resetLinkSentPrefix: "We sent a password reset link to ",
@@ -346,17 +340,16 @@ export const en = {
   authWeakPassword: "Password doesn't meet the requirements",
   authEmailRateLimited: "Too many emails requested — wait a while and try again",
   authRequestRateLimited: "Too many requests — wait a while and try again",
-  authNetworkError: "Couldn't connect — check your internet connection and try again",
+  authNetworkError: "Connection failed. Check your network and retry.",
   authNotConfigured: "Supabase isn't configured yet — check your .env file",
-  googleAuthNotConfigured: "Google Sign-In isn't configured yet — add the Google client IDs and rebuild the app",
+  googleAuthNotConfigured: "Google sign-in is unavailable. Try email.",
   googleNativeAppRequired: "Google Sign-In is available in the iOS and Android app",
   googleProviderNotEnabled: "Google Sign-In hasn't been enabled for this Scanalyze project yet",
-  googleIdTokenMissing: "Google didn't return an ID token — check the Web client ID for this app",
+  googleIdTokenMissing: "Google sign-in failed. Try again or use email.",
   googleSignInInProgress: "Google Sign-In is already in progress",
   googlePlayServicesUnavailable: "Google Play Services is unavailable or needs to be updated",
-  googleNativeRebuildRequired: "This app build doesn't include Google Sign-In yet — rebuild the native app",
-  googleClientConfigurationInvalid:
-    "Google rejected this app's client configuration — check the package name, bundle ID, and signing SHA-1",
+  googleNativeRebuildRequired: "Google sign-in is unavailable in this build. Try email.",
+  googleClientConfigurationInvalid: "Google sign-in is unavailable. Try email.",
   googleEmailLinkFailed:
     "A Scanalyze account already uses this email, but Google couldn't link it — log in with email and password instead",
   googleIdentityAlreadyLinked: "This Google account is already linked to a different Scanalyze account",
@@ -369,13 +362,13 @@ export const en = {
   // Supabase เอง "otp_expired" ไม่มีทางแยกจริงได้ ดูคอมเมนต์ที่ AuthDeepLinkOutcome ใน
   // lib/authDeepLink.ts) ห้ามใช้ authLinkExpiredTitle/Body เป็น catch-all ของทุกสถานะเหมือนเดิม
   authLinkNoTokenTitle: "This link doesn't look right",
-  authLinkNoTokenBody: "We couldn't find a confirmation code in it. Try opening it again from your email.",
+  authLinkNoTokenBody: "This link is incomplete. Request a new email.",
   authLinkExpiredTitle: "This link no longer works",
-  authLinkExpiredBody: "It may have expired or already been used. Request a new one from the app.",
+  authLinkExpiredBody: "This link has expired. Request a new email.",
   authLinkNetworkTitle: "Couldn't connect",
-  authLinkNetworkBody: "Check your internet connection, then try opening the link again.",
+  authLinkNetworkBody: "Connection failed. Check your network and reopen this link.",
   authLinkUnexpectedTitle: "Something went wrong",
-  authLinkUnexpectedBody: "We couldn't complete this. Try opening the link again, or request a new one.",
+  authLinkUnexpectedBody: "Couldn’t open this link. Request a new email.",
   backToLogin: "Back to Log In",
   authSwitchAccountTitle: "Switch accounts?",
   authSwitchAccountBodyPrefix: "You're currently signed in as ",
@@ -397,7 +390,7 @@ export const en = {
   retry: "Retry",
   back: "Back",
   unidentifiedProductFromPhoto: "Unidentified product (from photo)",
-  lowConfidenceWarning: "AI wasn't fully confident reading this label — consider retaking the photo",
+  lowConfidenceWarning: "AI is uncertain. Check the label or retake the photo.",
 
   // หน้าผลวิเคราะห์ (10/11) — คำศัพท์ล็อกตาม docs/design/thai-copy-glossary.md ทุกคำ
   productAnalysisTitle: "Product Analysis",
@@ -416,7 +409,7 @@ export const en = {
   // เกรดนี้มาจาก field แยกของ Open Food Facts เอง ไม่ได้คำนวณจาก nutriments ของเราเอง — สินค้าหนึ่ง
   // มีเกรดจริงพร้อมกับ nutrimentsAvailable เป็น false ได้ (ดู KeyNotesCard) อ่านพร้อมกันแล้วดู
   // ขัดแย้งถ้าไม่บอกที่มา — โชว์เฉพาะตอน nutrimentsAvailable เป็น false
-  nutriScoreProvenanceDisclaimer: "From Open Food Facts — no detailed nutrition data available for this product",
+  nutriScoreProvenanceDisclaimer: "Open Food Facts rating · scoring details unavailable.",
   upfLevelLabel: "UPF Level",
   upfLevelHigh: "High",
   upfLevelModerate: "Moderate",
@@ -440,10 +433,10 @@ export const en = {
   keyNoteAdditiveFlavorEnhancer: "Contains flavor enhancers",
   keyNoteAdditiveSweetenerOrGlaze: "Contains sweeteners/glazing agents",
   allergenAlertsLabel: "Allergen Alerts",
-  noAllergensDetected: "No allergens detected",
+  noAllergensDetected: "No selected allergens matched. Check the label.",
   allergenCheckLoginPrompt: "Log in to check for your allergens",
-  allergenCheckNoProfile: "You haven't set up an allergen list yet — add one so we can check for you",
-  allergenCheckUnreliable: "We can't verify allergens for this product — please photograph the label",
+  allergenCheckNoProfile: "Add your allergens in Profile to check matches.",
+  allergenCheckUnreliable: "Allergens are unverified. Check the original label.",
   youAreAllergicToPrefix: "You're allergic to: ",
   goalMatchLabel: "Goal Match",
   goalMatchDoesNotMatch: "Does not match your goals",
@@ -454,7 +447,7 @@ export const en = {
   // แค่ยังไม่เคยตั้งเป้าหมาย ต้องอ่านออกว่าไม่ปกติ (ดู PROMPT K.6 ข้อ 4)
   goalMatchCheckFailed: "Couldn't check right now",
   goalMatchDisclaimer: "First-pass estimate, not a full nutrition analysis",
-  addToMealLogButton: "Add to Meal Log",
+  addToMealLogButton: "Log food",
   scanAnotherButton: "Scan Another",
   // เดิมคือ "Why is this considered UPF?" ตายตัวสำหรับ NOVA 4 อย่างเดียว ทั้งที่การ์ดนี้โชว์ทุก
   // NOVA group (1-4) — เจอจริงว่า NOVA 1 ก็ยังขึ้นหัวข้อ UPF อยู่ ขัดกับเนื้อความข้างล่างที่บอกว่า
@@ -483,8 +476,7 @@ export const en = {
   timeLabel: "Time",
   notesLabel: "Notes (optional)",
   mealLogNeedsBarcodeTitle: "Can't log this item yet",
-  mealLogNeedsBarcodeBody:
-    "Only barcode-scanned products can be added to the meal log right now — items identified from a photo aren't in the catalog yet.",
+  mealLogNeedsBarcodeBody: "Scan a barcode to log this product.",
 
   // Screen 13 — Meal Log
   dailySummaryLabel: "Daily Summary",
@@ -546,7 +538,7 @@ export const th: Record<TranslationKey, string> = {
   genderFemale: "หญิง",
   genderMale: "ชาย",
   genderOther: "อื่นๆ",
-  genderNutritionNote: "ใช้คำนวณเป้าหมายโภชนาการรายวันของคุณ — ตอนนี้สูตรที่ใช้รองรับแค่หญิง/ชายเท่านั้น",
+  genderNutritionNote: "สูตรพลังงานรองรับเพศชาย/หญิงเท่านั้น",
   height: "ส่วนสูง",
   currentWeight: "น้ำหนักปัจจุบัน",
   targetWeight: "น้ำหนักเป้าหมาย",
@@ -561,7 +553,7 @@ export const th: Record<TranslationKey, string> = {
   activityVeryHint: "6–7 วันต่อสัปดาห์",
 
   healthGoalTitle: "ตอนนี้อยากโฟกัสอะไรก่อน",
-  healthGoalSubtitle: "จะโชว์คู่กับผลสแกนของคุณ เปลี่ยนได้ทุกเมื่อที่หน้าโปรไฟล์",
+  healthGoalSubtitle: "เปลี่ยนเป้าหมายได้ที่โปรไฟล์",
   goalLoseWeight: "ลดน้ำหนัก",
   goalLoseWeightHint: "ลดพลังงานที่ได้รับ",
   goalBuildMuscle: "เพิ่มกล้ามเนื้อ",
@@ -578,22 +570,20 @@ export const th: Record<TranslationKey, string> = {
   healthConcernsTitle: "สิ่งที่คุณใส่ใจ",
   healthConcernsSubtitle: "อะไรสำคัญกับคุณที่สุด",
   reduceUpf: "ลดอาหารแปรรูปขั้นสูง",
-  reduceUpfHint: "เน้นอาหารแปรรูปน้อย",
+  reduceUpfHint: "เลือกอาหารแปรรูปน้อย",
   avoidSugar: "เลี่ยงน้ำตาล",
-  avoidSugarHint: "ติดตามน้ำตาลและสารให้ความหวาน",
+  avoidSugarHint: "ดูน้ำตาลและสารให้ความหวาน",
   weightCalories: "น้ำหนัก/พลังงาน",
-  weightCaloriesHint: "ดูปริมาณพลังงาน",
+  weightCaloriesHint: "ดูพลังงานที่กิน",
   allergenAlerts: "แจ้งเตือนสารก่อภูมิแพ้",
-  allergenAlertsHint: "เตือนเมื่อพบสารที่คุณระบุ",
+  allergenAlertsHint: "ตรวจสารที่คุณเลือกไว้",
   commonAllergens: "สารก่อภูมิแพ้ที่พบบ่อย",
   searchAllergens: "ค้นหาสารก่อภูมิแพ้",
   searchAllergensPlaceholder: "พิมพ์ชื่อสารก่อภูมิแพ้...",
-  allergenSearchNoMatch:
-    "ไม่พบรายการที่ตรงกัน ข้อมูลสารก่อภูมิแพ้ของสินค้าบันทึกไว้แค่ 14 ชนิดตามมาตรฐานสากลเท่านั้น สิ่งที่อยู่นอกรายการนี้ แอปจึงตรวจสอบให้ไม่ได้",
+  allergenSearchNoMatch: "ไม่พบรายการ รองรับเฉพาะสารก่อภูมิแพ้ 14 ชนิดในรายการ",
 
   onboardingSyncFailedTitle: "บันทึกขึ้นบัญชีไม่สำเร็จ",
-  onboardingSyncFailedBody:
-    "คำตอบของคุณปลอดภัยอยู่ในเครื่องนี้แล้ว แต่ยังไม่ถึงบัญชีของคุณ ถ้าเลือกไปต่อโดยไม่ลองใหม่ ข้อมูลนี้จะอยู่แค่ในเครื่องนี้เท่านั้น",
+  onboardingSyncFailedBody: "บันทึกคำตอบไว้บนมือถือแล้ว แต่ยังไม่เข้าบัญชี ลองใหม่หรือใช้ข้อมูลในเครื่องต่อ",
   continueAnyway: "ไปต่อเลย",
 
   navHome: "หน้าแรก",
@@ -609,7 +599,7 @@ export const th: Record<TranslationKey, string> = {
   protein: "โปรตีน",
   carbs: "คาร์บ",
   fiber: "ใยอาหาร",
-  recentScansEmptyLine: "ยังไม่มีประวัติการสแกน — สินค้าที่คุณสแกนล่าสุดจะโชว์ที่นี่",
+  recentScansEmptyLine: "เริ่มสแกนสินค้าได้เลย",
   recentScansEmptyAction: "สแกนเลย",
   recentScansErrorLine: "โหลดประวัติการสแกนไม่สำเร็จ",
   timeJustNow: "เมื่อสักครู่",
@@ -620,17 +610,17 @@ export const th: Record<TranslationKey, string> = {
 
   water: "น้ำ",
   goToProfile: "ไปที่โปรไฟล์",
-  dailyTargetsIncompleteLine: "เพิ่มอายุ ส่วนสูง น้ำหนัก เพศ และระดับกิจกรรมที่หน้าโปรไฟล์ เพื่อดูเป้าหมายรายวันของคุณ",
-  dailyTargetsUnsupportedSexLine: "ยังแสดงเป้าหมายรายวันไม่ได้ — ตอนนี้สูตรที่ใช้รองรับแค่หญิง/ชายเท่านั้น",
-  dailyTargetsSourceNoteFourMetrics: "พลังงาน โปรตีน และคาร์บคำนวณจากโปรไฟล์ของคุณ — ใยอาหารใช้ค่าแนะนำทั่วไป",
-  dailyTargetsSourceNoteGoalOverview: "พลังงาน โปรตีน คาร์บ และไขมันคำนวณจากโปรไฟล์ของคุณ — ใยอาหารและน้ำใช้ค่าแนะนำทั่วไป",
+  dailyTargetsIncompleteLine: "กรอกโปรไฟล์ให้ครบเพื่อดูเป้าหมายรายวัน",
+  dailyTargetsUnsupportedSexLine: "สูตรพลังงานรองรับเพศชาย/หญิงเท่านั้น",
+  dailyTargetsSourceNoteFourMetrics: "ค่าประมาณเฉพาะบุคคล: พลังงาน โปรตีน คาร์บ · ใยอาหาร: ค่าทั่วไป",
+  dailyTargetsSourceNoteGoalOverview: "ค่าประมาณเฉพาะบุคคล: พลังงาน โปรตีน คาร์บ ไขมัน · ใยอาหาร/น้ำ: ค่าทั่วไป",
 
   adjustGoalsTitle: "เป้าหมายรายวันของคุณ",
-  adjustGoalsSubtitle: "คำนวณจากข้อมูลโปรไฟล์ของคุณ — เปลี่ยนเป้าหมายหรือข้อมูลส่วนตัวที่หน้าโปรไฟล์เพื่ออัปเดตตัวเลขนี้",
+  adjustGoalsSubtitle: "ปรับเป้าหมายได้ที่โปรไฟล์",
 
   yourProgress: "ความคืบหน้า",
   recommendedFoods: "อาหารที่แนะนำ",
-  recommendedFoodsNote: "คำแนะนำทั่วไปสำหรับเป้าหมายนี้ — ไม่ได้วิเคราะห์จากข้อมูลของคุณ",
+  recommendedFoodsNote: "แนวทางทั่วไป · ไม่ใช่คำแนะนำเฉพาะบุคคล",
   recommendedFoodLoseWeight1: "ผักใบเขียวและผักที่มีแป้งน้อย",
   recommendedFoodLoseWeight2: "โปรตีนไขมันต่ำ (อกไก่ ปลา เต้าหู้)",
   recommendedFoodLoseWeight3: "ธัญพืชไม่ขัดสีที่มีใยอาหารสูง",
@@ -673,7 +663,7 @@ export const th: Record<TranslationKey, string> = {
   scanPermissionButton: "อนุญาตให้ใช้กล้อง",
   scanCancel: "ยกเลิก",
   scanNotConnected: "ยังไม่ได้ต่อกับเซิร์ฟเวอร์ — บาร์โค้ดที่สแกนได้:",
-  dataCredit: "ข้อมูลสินค้าจาก Open Food Facts ใช้ภายใต้สัญญาอนุญาต ODbL",
+  dataCredit: "Open Food Facts · ODbL",
 
   settingsTitle: "ตั้งค่า",
   appearanceLabel: "ธีม",
@@ -692,9 +682,9 @@ export const th: Record<TranslationKey, string> = {
   logOutConfirmTitle: "ออกจากระบบ?",
   logOutConfirmBody: "คุณจะต้องเข้าสู่ระบบใหม่เพื่อใช้งานบัญชีของคุณอีกครั้ง",
   deleteAccount: "ลบบัญชี",
-  dataSyncUpdating: "กำลังอัปเดตข้อมูล… เซิร์ฟเวอร์ทดสอบอาจใช้เวลาสักครู่ในการเริ่มทำงาน",
-  dataSyncSaved: "กำลังแสดงข้อมูลที่บันทึกไว้ อัปเดตไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่",
-  dataSyncUnavailable: "ยังโหลดข้อมูลไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่อีกสักครู่",
+  dataSyncUpdating: "กำลังอัปเดต…",
+  dataSyncSaved: "ข้อมูลที่บันทึกไว้ · ลองใหม่เพื่ออัปเดต",
+  dataSyncUnavailable: "โหลดข้อมูลไม่ได้ ลองใหม่",
   dataSyncLastUpdated: "อัปเดตล่าสุด:",
   deleteAccountConfirmTitle: "ลบบัญชี?",
   deleteAccountConfirmBody: "การลบบัญชีจะลบข้อมูลทั้งหมดของคุณอย่างถาวรและไม่สามารถกู้คืนได้",
@@ -751,7 +741,7 @@ export const th: Record<TranslationKey, string> = {
 
   forgotPasswordLink: "ลืมรหัสผ่าน?",
   resetPasswordTitle: "รีเซ็ตรหัสผ่านของคุณ",
-  resetPasswordBody: "กรอกอีเมลที่ผูกกับบัญชีของคุณ แล้วเราจะส่งลิงก์รีเซ็ตให้คุณ",
+  resetPasswordBody: "ใส่อีเมลเพื่อรับลิงก์ตั้งรหัสผ่านใหม่",
   sendResetLink: "ส่งลิงก์รีเซ็ต",
   checkYourEmail: "ตรวจสอบอีเมลของคุณ",
   resetLinkSentPrefix: "เราได้ส่งลิงก์รีเซ็ตรหัสผ่านไปที่ ",
@@ -765,30 +755,29 @@ export const th: Record<TranslationKey, string> = {
   authWeakPassword: "รหัสผ่านไม่ตรงตามเงื่อนไขที่กำหนด",
   authEmailRateLimited: "ขอส่งอีเมลบ่อยเกินไป — กรุณารอสักครู่แล้วลองใหม่",
   authRequestRateLimited: "ส่งคำขอบ่อยเกินไป — กรุณารอสักครู่แล้วลองใหม่",
-  authNetworkError: "เชื่อมต่อไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
+  authNetworkError: "เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่",
   authNotConfigured: "ยังไม่ได้ตั้งค่า Supabase — ตรวจสอบไฟล์ .env",
-  googleAuthNotConfigured: "ยังไม่ได้ตั้งค่า Google Sign-In — เพิ่ม Google client ID แล้ว build แอปใหม่",
+  googleAuthNotConfigured: "เข้าสู่ระบบด้วย Google ไม่พร้อม ลองใช้อีเมล",
   googleNativeAppRequired: "Google Sign-In ใช้งานได้ในแอป iOS และ Android",
   googleProviderNotEnabled: "โปรเจกต์ Scanalyze นี้ยังไม่ได้เปิด Google Sign-In",
-  googleIdTokenMissing: "Google ไม่ได้ส่ง ID token กลับมา — ตรวจสอบ Web client ID ของแอป",
+  googleIdTokenMissing: "เข้าสู่ระบบด้วย Google ไม่สำเร็จ ลองใหม่หรือใช้อีเมล",
   googleSignInInProgress: "กำลังลงชื่อเข้าใช้ด้วย Google อยู่แล้ว",
   googlePlayServicesUnavailable: "Google Play Services ใช้งานไม่ได้หรือต้องอัปเดต",
-  googleNativeRebuildRequired: "แอป build นี้ยังไม่มี Google Sign-In — กรุณา build native app ใหม่",
-  googleClientConfigurationInvalid:
-    "Google ปฏิเสธการตั้งค่า client ของแอป — ตรวจสอบ package name, bundle ID และ SHA-1 ที่ใช้เซ็น",
+  googleNativeRebuildRequired: "รุ่นนี้เข้าสู่ระบบด้วย Google ไม่ได้ ลองใช้อีเมล",
+  googleClientConfigurationInvalid: "เข้าสู่ระบบด้วย Google ไม่พร้อม ลองใช้อีเมล",
   googleEmailLinkFailed:
     "มีบัญชี Scanalyze ที่ใช้อีเมลนี้อยู่แล้ว แต่ Google เชื่อมบัญชีให้ไม่ได้ — กรุณาเข้าใช้ด้วยอีเมลและรหัสผ่าน",
   googleIdentityAlreadyLinked: "บัญชี Google นี้เชื่อมกับบัญชี Scanalyze อื่นอยู่แล้ว",
   confirmEmailBody: "เราได้ส่งลิงก์ยืนยันบัญชีไปที่ ",
 
   authLinkNoTokenTitle: "ลิงก์นี้ดูไม่ถูกต้อง",
-  authLinkNoTokenBody: "หารหัสยืนยันในลิงก์นี้ไม่เจอ ลองเปิดลิงก์จากอีเมลอีกครั้ง",
+  authLinkNoTokenBody: "ลิงก์ไม่ครบ ขออีเมลใหม่อีกครั้ง",
   authLinkExpiredTitle: "ลิงก์นี้ใช้ไม่ได้แล้ว",
-  authLinkExpiredBody: "ลิงก์อาจหมดอายุหรือถูกใช้ไปแล้ว ขอลิงก์ใหม่จากในแอปได้เลย",
+  authLinkExpiredBody: "ลิงก์หมดอายุแล้ว ขออีเมลใหม่อีกครั้ง",
   authLinkNetworkTitle: "เชื่อมต่อไม่ได้",
-  authLinkNetworkBody: "ตรวจสอบอินเทอร์เน็ตแล้วลองเปิดลิงก์อีกครั้ง",
+  authLinkNetworkBody: "เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วเปิดลิงก์อีกครั้ง",
   authLinkUnexpectedTitle: "เกิดข้อผิดพลาด",
-  authLinkUnexpectedBody: "ทำรายการนี้ไม่สำเร็จ ลองเปิดลิงก์อีกครั้ง หรือขอลิงก์ใหม่",
+  authLinkUnexpectedBody: "เปิดลิงก์ไม่ได้ ขออีเมลใหม่อีกครั้ง",
   backToLogin: "กลับไปหน้าเข้าสู่ระบบ",
   authSwitchAccountTitle: "สลับบัญชี?",
   authSwitchAccountBodyPrefix: "ตอนนี้คุณเข้าสู่ระบบอยู่ในชื่อ ",
@@ -807,7 +796,7 @@ export const th: Record<TranslationKey, string> = {
   retry: "ลองใหม่",
   back: "ย้อนกลับ",
   unidentifiedProductFromPhoto: "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)",
-  lowConfidenceWarning: "AI ยังไม่มั่นใจเต็มที่ในการอ่านฉลากนี้ — ลองถ่ายรูปใหม่ให้ชัดขึ้น",
+  lowConfidenceWarning: "AI ยังไม่แน่ใจ ตรวจฉลากหรือถ่ายใหม่",
 
   productAnalysisTitle: "ผลวิเคราะห์",
   segmentSimple: "สรุป",
@@ -820,7 +809,7 @@ export const th: Record<TranslationKey, string> = {
   nutriScoreDescC: "คุณค่าทางโภชนาการปานกลาง",
   nutriScoreDescD: "คุณค่าทางโภชนาการต่ำ",
   nutriScoreDescE: "คุณค่าทางโภชนาการต่ำมาก",
-  nutriScoreProvenanceDisclaimer: "จาก Open Food Facts — ไม่มีข้อมูลโภชนาการละเอียดสำหรับสินค้านี้",
+  nutriScoreProvenanceDisclaimer: "คะแนนจาก Open Food Facts · ไม่มีรายละเอียดสูตร",
   upfLevelLabel: "ระดับการแปรรูป",
   upfLevelHigh: "สูง",
   upfLevelModerate: "ปานกลาง",
@@ -842,10 +831,10 @@ export const th: Record<TranslationKey, string> = {
   keyNoteAdditiveFlavorEnhancer: "มีวัตถุปรุงแต่งรส",
   keyNoteAdditiveSweetenerOrGlaze: "มีสารให้ความหวาน/สารเคลือบผิว",
   allergenAlertsLabel: "สารก่อภูมิแพ้",
-  noAllergensDetected: "ไม่พบสารก่อภูมิแพ้",
+  noAllergensDetected: "ไม่พบสารที่คุณเลือกไว้ · ตรวจฉลากเสมอ",
   allergenCheckLoginPrompt: "เข้าสู่ระบบเพื่อตรวจสารที่คุณแพ้",
-  allergenCheckNoProfile: "คุณยังไม่ได้ตั้งค่ารายการสารก่อภูมิแพ้ — เพิ่มรายการเพื่อให้เราตรวจสอบให้คุณได้",
-  allergenCheckUnreliable: "ระบบตรวจสารก่อภูมิแพ้ให้ไม่ได้ กรุณาถ่ายรูปฉลาก",
+  allergenCheckNoProfile: "เพิ่มสารที่คุณแพ้ในโปรไฟล์เพื่อเทียบสินค้า",
+  allergenCheckUnreliable: "ข้อมูลสารก่อภูมิแพ้ยังไม่ยืนยัน ตรวจฉลากจริง",
   youAreAllergicToPrefix: "คุณแพ้: ",
   goalMatchLabel: "ตรงกับเป้าหมาย",
   goalMatchDoesNotMatch: "ไม่ตรงกับเป้าหมายของคุณ",
@@ -854,7 +843,7 @@ export const th: Record<TranslationKey, string> = {
   goalMatchNotAvailable: "ยังไม่มีข้อมูลเป้าหมาย",
   goalMatchCheckFailed: "ตรวจสอบไม่สำเร็จตอนนี้",
   goalMatchDisclaimer: "เป็นการประเมินเบื้องต้น ไม่ใช่การวิเคราะห์ทางโภชนาการแบบเต็มรูปแบบ",
-  addToMealLogButton: "เพิ่มลงบันทึกมื้ออาหาร",
+  addToMealLogButton: "บันทึกอาหาร",
   scanAnotherButton: "สแกนชิ้นต่อไป",
   whyThisNovaClassification: "ทำไมถึงจัดอยู่ใน NOVA กลุ่มนี้",
   ingredientBreakdownLabel: "แยกส่วนประกอบ",
@@ -880,8 +869,7 @@ export const th: Record<TranslationKey, string> = {
   timeLabel: "เวลา",
   notesLabel: "บันทึกเพิ่มเติม (ไม่บังคับ)",
   mealLogNeedsBarcodeTitle: "ยังบันทึกรายการนี้ไม่ได้",
-  mealLogNeedsBarcodeBody:
-    "ตอนนี้บันทึกลงมื้ออาหารได้เฉพาะสินค้าที่สแกนบาร์โค้ดเท่านั้น — สินค้าที่ระบุจากรูปถ่ายยังไม่มีในแคตตาล็อก",
+  mealLogNeedsBarcodeBody: "สแกนบาร์โค้ดเพื่อบันทึกสินค้านี้",
 
   // จอ 13 — บันทึกมื้ออาหาร
   dailySummaryLabel: "สรุปวันนี้",

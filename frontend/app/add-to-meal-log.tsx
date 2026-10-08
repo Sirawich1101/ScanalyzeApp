@@ -39,6 +39,7 @@ import { ApiRequestError, getServingOptions, postMealLog, type ServingOptions } 
 import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Chip } from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { Stepper } from "@/components/ui/Stepper";
@@ -241,33 +242,26 @@ export default function AddToMealLog() {
       {loadingOptions ? <Text style={{ color: colors.text2 }}>{th ? "กำลังโหลดหน่วยบริโภค…" : "Loading serving information…"}</Text> : null}
       {!loadingOptions && !servingReady && !portion.amountReady ? <View style={{ gap: space.sm }}>
         <Text style={[type("body"), { color: colors.text2 }]}>{th
-          ? "ยังไม่มีขนาดหน่วยบริโภคและโภชนาการที่ตรวจสอบได้ จึงยังบันทึกแบบหน่วยบริโภคไม่ได้ ระบบจะไม่เดาว่า 1 หน่วยเท่ากับทั้งขวด"
-          : "Verified serving information is unavailable. We will not assume one serving means one package."}</Text>
+          ? "ข้อมูลปริมาณยังไม่ครบ ลองโหลดใหม่"
+          : "Portion data is incomplete. Retry loading."}</Text>
         <Button title={th ? "โหลดข้อมูลอีกครั้ง" : "Retry"} variant="secondary" onPress={() => { setOptions(null); setError(null); setLoadingOptions(true); setConfirmed(false); setReload(v => v + 1); }} />
       </View> : null}
-      {loadingOptions ? <Text style={[type("caption"), { color: colors.text2 }]}>{th ? "เซิร์ฟเวอร์ฟรีอาจใช้เวลาเริ่มทำงานประมาณ 1 นาที ยกเลิกได้ระหว่างรอ" : "The free server may need up to a minute to wake. You can cancel while waiting."}</Text> : null}
+      {loadingOptions ? <Text style={[type("caption"), { color: colors.text2 }]}>{th ? "อาจใช้เวลาถึง 1 นาที ยกเลิกได้ระหว่างรอ" : "May take up to a minute. You can cancel."}</Text> : null}
       {!loadingOptions && options && (servingReady || portion.amountReady) ? <View style={{ gap: space.md }}>
-        {servingReady ? <>
-        <Text style={[type("body"), { color: colors.text1 }]}>{th ? "1 หน่วยบริโภค = " : "1 serving = "}{options.servingQuantity} {unitLabel}</Text>
-        <Card selected={servingMode === "serving"} onPress={() => { if (!submitting) { setServingMode("serving"); setPortions(1); setConfirmed(false); } }}>
-          <Text style={[type("headline"), { color: colors.text1 }]}>{th ? "เลือกจำนวนหน่วยบริโภค" : "Choose servings"}</Text>
-        </Card>
-        <Card selected={servingMode === "package"} onPress={() => { if (!submitting) { setServingMode("package"); setPortions(1); setConfirmed(false); } }}>
-          <Text style={[type("headline"), { color: colors.text1 }]}>{th ? "กินทั้งบรรจุภัณฑ์" : "Eat the whole package"}</Text>
-          <Text style={{ color: colors.text2 }}>{th ? "ทั้งขวด / ทั้งซอง อาจมีมากกว่า 1 หน่วยบริโภค" : "A bottle or bag may contain more than one serving."}</Text>
-        </Card>
-        </> : <Text style={[type("body"), { color: colors.text2 }]}>{th
-          ? "ไม่มีขนาดหน่วยบริโภค แต่มีโภชนาการต่อ 100 กรัม/มล. ระบุปริมาณที่กินจริงและตรวจหน่วยกับฉลากก่อนบันทึก"
-          : "Serving size is missing, but per-100 nutrition is available. Enter the amount you ate and verify the unit against the label."}</Text>}
-        {portion.amountReady ? <Card selected={servingMode === "amount"} onPress={() => { if (!submitting) { setServingMode("amount"); setPortions(1); setConfirmed(false); } }}>
-          <Text style={[type("headline"), { color: colors.text1 }]}>{th ? "กรอกปริมาณที่กินจริง" : "Enter the amount eaten"}</Text>
-        </Card> : null}
+        {servingReady ? <Text style={[type("body"), { color: colors.text1 }]}>{th ? "1 หน่วยบริโภค = " : "1 serving = "}{options.servingQuantity} {unitLabel}</Text>
+          : <Text style={[type("footnote"), { color: colors.text2 }]}>{th ? "ไม่ทราบขนาดหน่วยบริโภค ระบุปริมาณและหน่วยตามฉลาก" : "Serving size unknown. Enter the amount and label unit."}</Text>}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+          {([
+            ...(servingReady ? [{ mode: "serving" as const, label: th ? "หน่วยบริโภค" : "Servings" }, { mode: "package" as const, label: th ? "ทั้งบรรจุภัณฑ์" : "Whole package" }] : []),
+            ...(portion.amountReady ? [{ mode: "amount" as const, label: th ? "ระบุปริมาณ" : "Amount" }] : []),
+          ]).map(item => <Chip key={item.mode} label={item.label} selected={servingMode === item.mode} disabled={submitting} onPress={() => { setServingMode(item.mode); setPortions(1); setConfirmed(false); }} />)}
+        </View>
         {servingMode === "package" ? <View style={{ gap: space.sm }}>
           <Text style={[type("body"), { color: colors.text2 }]}>{th ? `ขนาดทั้งบรรจุภัณฑ์ตามฉลาก (${unitLabel})` : `Package size from the label (${unitLabel})`}</Text>
           <Input value={packageSize} keyboardType="decimal-pad" inputMode="decimal"
             inputAccessoryViewID={Platform.OS === "ios" ? "package-quantity-keyboard" : undefined}
             onChangeText={value => { setPackageSize(value); setConfirmed(false); }} disabled={submitting} placeholder={th ? "กรอกปริมาณสุทธิ ไม่ใช่กรัมโปรตีน" : "Net quantity, not grams of protein"} />
-          {!options.packageQuantity ? <Text style={{ color: colors.danger }}>{th ? "ขนาดบรรจุภัณฑ์จากฐานข้อมูลไม่มีหรือขัดแย้งกัน กรุณากรอกจากฉลาก" : "Package size is missing or inconsistent. Enter it from the label."}</Text> : null}
+          {!options.packageQuantity ? <Text style={{ color: colors.danger }}>{th ? "กรอกขนาดจากฉลากจริง" : "Enter the size from the label."}</Text> : null}
         </View> : null}
         {servingMode === "amount" ? <View style={{ gap: space.sm }}>
           <Text style={[type("body"), { color: colors.text2 }]}>{th ? "หน่วยของข้อมูลโภชนาการบนฉลาก" : "Unit used by the nutrition label"}</Text>
@@ -286,9 +280,9 @@ export default function AddToMealLog() {
         </View> : <Stepper value={portions} min={MIN_PORTIONS} max={MAX_PORTIONS} step={0.5} onChange={value => { if (!submitting) { setPortions(value); setConfirmed(false); } }} unit={portionUnit} />}
         <Text style={[type("body"), { color: colors.text1 }]}>{th ? "ที่จะบันทึก: " : "To be logged: "}{preview("energy-kcal_100g")} kcal · {th ? "โปรตีน " : "Protein "}{preview("proteins_100g")} g</Text>
         {totalServings != null ? <Text style={{ color: colors.text2 }}>{th ? "รวม " : "Total: "}{Number(totalServings.toFixed(2))} {th ? "หน่วยบริโภค" : "servings"}</Text> : null}
-        <Text style={[type("caption"), { color: colors.text2 }]}>{th ? "ข้อมูลจาก Open Food Facts อาจคลาดเคลื่อน โปรดเทียบหน่วยบริโภคและโภชนาการกับฉลากก่อนยืนยัน — หมายถึงไม่มีข้อมูล ไม่ใช่ศูนย์" : "Open Food Facts data may be inaccurate. Check serving size and nutrition against the label. — means unknown, not zero."}</Text>
+        <Text style={[type("caption"), { color: colors.text2 }]}>{th ? "ตรวจปริมาณและโภชนาการกับฉลาก · — = ไม่ทราบ" : "Check quantity and nutrition against the label · — = unknown"}</Text>
         <Card selected={confirmed} onPress={() => { if (!submitting) setConfirmed(v => !v); }}>
-          <Text style={[type("body"), { color: colors.text1 }]}>{confirmed ? "✓ " : "○ "}{th ? "ตรวจแล้ว ขนาดและโภชนาการตรงกับฉลาก" : "I checked: size and nutrition match the label"}</Text>
+          <Text style={[type("body"), { color: colors.text1 }]}>{confirmed ? "✓ " : "○ "}{th ? "ตรวจแล้ว ตรงกับฉลาก" : "Checked against the label"}</Text>
         </Card>
       </View> : null}
 
@@ -319,7 +313,7 @@ export default function AddToMealLog() {
           loading={submitting}
           disabled={mealType === null || !portion.ready || !confirmed || loadingOptions}
         />
-        {!loadingOptions && !submitting && (servingReady || portion.amountReady) && (!mealType || !portion.ready || !confirmed) ? <Text style={[type("caption"), { color: colors.text2, textAlign: "center" }]}>{th ? "เลือกมื้อ ระบุปริมาณ แล้วติ๊กยืนยันว่าเทียบกับฉลากแล้ว" : "Choose a meal, enter the quantity, then confirm it matches the label."}</Text> : null}
+        {!loadingOptions && !submitting && (servingReady || portion.amountReady) && (!mealType || !portion.ready || !confirmed) ? <Text style={[type("caption"), { color: colors.text2, textAlign: "center" }]}>{!mealType ? (th ? "เลือกมื้ออาหาร" : "Choose a meal") : !portion.ready ? (th ? "ระบุปริมาณและหน่วยให้ครบ" : "Enter the quantity and unit") : (th ? "ติ๊กยืนยันว่าเทียบกับฉลากแล้ว" : "Confirm you checked the label")}</Text> : null}
         <Button title={t("cancel")} variant="secondary" onPress={dismiss} disabled={submitting} />
       </View>
     </SheetPanel>

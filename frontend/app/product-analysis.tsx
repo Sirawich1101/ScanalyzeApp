@@ -40,6 +40,8 @@ import { Icon } from "@/components/ui/Icon";
 import { ListRowIconTile } from "@/components/ui/ListRow";
 import { NavBar } from "@/components/ui/NavBar";
 import { ProductScores } from "@/components/ProductScores";
+import { ProductGuidance } from "@/components/ProductGuidance";
+import { productGuidanceEnabled } from "@/lib/productGuidance";
 import { Segmented } from "@/components/ui/Segmented";
 import { getMyProfile } from "@/lib/api";
 import { CachedDataNotice } from "@/components/CachedDataNotice";
@@ -161,7 +163,7 @@ export default function ProductAnalysis() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top"]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top", "bottom"]}>
       <NavBar
         variant="pushed"
         title={t("productAnalysisTitle")}
@@ -196,24 +198,28 @@ export default function ProductAnalysis() {
           </View>
         ) : null}
 
-        <ProductScores key={result.barcode ?? "photo"} result={result} />
+        <AllergenAlertsCard result={result} />
+        {productGuidanceEnabled ? <ProductGuidance key={result.barcode ?? "photo"} result={result} /> : <ProductScores key={result.barcode ?? "photo"} result={result} />}
         {segment === 0 ? (
           <>
-            <UpfLevelCard trafficLight={result.trafficLight} />
-            <KeyNotesCard keyNotes={result.keyNotes} nutrimentsAvailable={result.nutrimentsAvailable} />
-            <AllergenAlertsCard result={result} />
+            {!productGuidanceEnabled ? <UpfLevelCard trafficLight={result.trafficLight} /> : null}
+            {(!productGuidanceEnabled || result.keyNotes.length > 0 || !result.nutrimentsAvailable) ? <KeyNotesCard keyNotes={result.keyNotes} nutrimentsAvailable={result.nutrimentsAvailable} /> : null}
             <CachedDataNotice refreshing={profileResource.refreshing} error={Boolean(profileResource.errorInfo)} savedAt={profileResource.savedAt} retry={loadProfile} />
-            <GoalMatchCard novaGroup={result.novaGroup} profileState={profileState} onRetry={loadProfile} />
+            {/* The legacy binary NOVA-only goal verdict conflicts with the balanced
+                prototype. Do not claim overall suitability from processing alone. */}
+            {!productGuidanceEnabled ? <GoalMatchCard novaGroup={result.novaGroup} profileState={profileState} onRetry={loadProfile} /> : null}
           </>
         ) : (
           <ExplainContent result={result} />
         )}
 
-        <View style={{ gap: space.sm, marginTop: space.sm }}>
-          <Button title={t("addToMealLogButton")} variant="primary" onPress={handleAddToMealLog} />
-          <Button title={t("scanAnotherButton")} variant="secondary" onPress={() => router.back()} />
-        </View>
       </ScrollView>
+      <View style={{ gap: space.xs, paddingHorizontal: space.xl, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: colors.hairline, backgroundColor: colors.canvas }}>
+        <Button title={t("addToMealLogButton")} variant="primary" onPress={handleAddToMealLog} />
+        <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+          <Text style={[type("footnote", "600"), { color: colors.brandPrimary }]}>{t("scanAnotherButton")}</Text>
+        </Pressable>
+      </View>
     </SafeAreaView>
   );
 }

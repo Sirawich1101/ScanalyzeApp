@@ -214,7 +214,7 @@ export default function Scan() {
     if (inFlightRef.current) return;
     Alert.alert(
       th ? "ส่งภาพให้ OpenAI?" : "Send this photo to OpenAI?",
-      th ? "ภาพฉลากจะถูกส่งผ่านเซิร์ฟเวอร์ Scanalyze ให้ OpenAI วิเคราะห์ Scanalyze ไม่เก็บไฟล์ภาพ แต่ OpenAI ประมวลผลตามเงื่อนไขของบริการ กรุณาหลีกเลี่ยงใบหน้าและข้อมูลส่วนตัว ผล AI อาจผิดพลาด ควรตรวจฉลากจริงทุกครั้ง" : "Your label photo is sent through Scanalyze to OpenAI for analysis. Scanalyze does not store the photo file; OpenAI processes it under its service terms. Avoid faces and personal information. AI can be wrong; check the original label.",
+      th ? "ส่งภาพฉลากผ่าน Scanalyze ให้ OpenAI วิเคราะห์ตามเงื่อนไขบริการ เราไม่เก็บไฟล์ภาพ หลีกเลี่ยงใบหน้าและข้อมูลส่วนตัว AI อาจผิด ตรวจฉลากจริงเสมอ" : "Scanalyze sends your label photo to OpenAI under its service terms. We do not store the photo. Avoid faces and personal data. AI can be wrong; check the label.",
       [{ text: th ? "ยกเลิก" : "Cancel", style: "cancel" }, { text: th ? "ยินยอมและถ่ายภาพ" : "Agree and capture", onPress: captureWithConsent }],
     );
   }

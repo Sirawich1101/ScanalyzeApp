@@ -27,6 +27,8 @@ Built as a university capstone project for **888499: Technology Startup Project*
 | **Scan a barcode** | Find packaged-food information using the backend catalog and Open Food Facts. |
 | **Read a label with AI** | Photograph an ingredient label for ingredient extraction, estimated NOVA classification, and potential allergen identification. |
 | **Understand the result** | Review available nutrition, processing information, ingredient notes, and personalized allergen checks. |
+| **Get the short version** | Read a concise summary first; open details to understand the three independent scores. |
+| **Explore other options** | When source data is available, compare similar products with better nutrition ratings and real photos. Suggestions are optional; the original product remains loggable. |
 | **Choose what matters** | Set health goals, select health concerns, and save relevant allergens. |
 | **Log your food** | Record a label serving or the whole package, confirming the quantity when needed. |
 | **See your day** | Review meals, nutrient totals, and a daily overview based on recorded data. |
@@ -45,6 +47,8 @@ The interface follows a calm, food-first style: deep green, mint accents, warm n
 ### 2. Review the information
 
 The app presents available product information and compares identified allergens with the user's saved selections. Barcode data and AI analysis have different sources and levels of certainty. AI label results do not overwrite the shared catalog's nutrition values.
+
+A short summary separates nutritional quality (Nutri-Score), processing (NOVA), and environmental impact (Green-Score). A favorable nutrition rating and high processing level can coexist. Optional alternatives compare supported food families using the same known Nutri-Score version; search outages, missing photos, or insufficient data may leave no suggestions. They are not a safety guarantee or a claim of nearby availability.
 
 ### 3. Confirm the portion
 
