@@ -66,7 +66,7 @@ export default function HealthConcerns() {
     let cancelled = false;
 
     Promise.all([
-      loadProfile(),
+      loadProfile().catch(() => ({} as Awaited<ReturnType<typeof loadProfile>>)),
       // ดึงไม่ได้ (เน็ตหลุด ฯลฯ) ก็ถือว่า "ยังไม่รู้ว่าเซิร์ฟเวอร์มีอะไรอยู่แล้ว" เฉยๆ ไม่ใช่เหตุผล
       // ให้บล็อกหน้านี้ — ยังพรีฟิลจาก AsyncStorage ได้ตามปกติ แค่ไม่มี union กับฝั่งเซิร์ฟเวอร์รอบนี้
       getMyAllergens().catch(() => null),

@@ -13,7 +13,7 @@ import { fetch as expoFetch } from "expo/fetch";
 import { Platform } from "react-native";
 
 export async function getProductScores(barcode: string) {
-  const response = await fetch(`${requireApiUrl()}/api/product-scores/${encodeURIComponent(barcode)}`, { signal: AbortSignal.timeout(10000) });
+  const response = await apiFetch(`${requireApiUrl()}/api/product-scores/${encodeURIComponent(barcode)}`, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error("scores_unavailable");
   return await response.json() as { found: boolean; greenGrade: string | null; nutriGrade: string | null; checkedAt: string; details?: { nova: number | null; additives: string[]; negative: ScoreComponent[]; positive: ScoreComponent[]; co2PerKg: number | null; category: string | null; packagingMissing: boolean; originsMissing: boolean } };
 }
@@ -28,16 +28,22 @@ import type {
   ScanResponse,
 } from "./types";
 
+import { getLocalAccount } from "./localAccount";
+import { fetchCachedRead, invalidateReadCache, mealLogResource, writeCachedRead } from "./readCache";
+import { apiFetch } from "./startupMetrics";
+
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 export async function deleteMyAccount(appleAuthorizationCode?: string): Promise<void> {
-  const response = await fetch(`${requireApiUrl()}/api/me`, {
+  const ownerId = getLocalAccount()?.id;
+  const response = await apiFetch(`${requireApiUrl()}/api/me`, {
     method: "DELETE",
     headers: { ...await authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify({ confirmation: "DELETE_MY_ACCOUNT", appleAuthorizationCode }),
     signal: AbortSignal.timeout(30000),
   });
   if (!response.ok) await readError(response);
+  await invalidateReadCache("", ownerId);
 }
 
 /** error ที่มาจาก backend — message เป็นภาษาไทยพร้อมแสดงผลอยู่แล้ว */
@@ -105,20 +111,22 @@ function toNetworkError(err: unknown): never {
 
   throw new ApiRequestError(
     "network_error",
-    "ต่อกับเซิร์ฟเวอร์ไม่ได้ — เช็กว่ามือถือกับ backend อยู่ WiFi วงเดียวกัน และ EXPO_PUBLIC_API_URL เป็น IP ของเครื่อง (ห้ามใช้ localhost)"
+    "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้หรือเซิร์ฟเวอร์ยังเริ่มทำงานอยู่ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่"
   );
 }
 
 /** `POST /api/scan` — ค้นหาสินค้าจากบาร์โค้ด */
 export async function scanBarcode(barcode: string): Promise<ScanResponse> {
+  const ownerId = getLocalAccount()?.id;
   const baseUrl = requireApiUrl();
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/scan`, {
+    response = await apiFetch(`${baseUrl}/api/scan`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({ barcode }),
+      signal: AbortSignal.timeout(30000),
     });
   } catch (err) {
     toNetworkError(err);
@@ -126,8 +134,10 @@ export async function scanBarcode(barcode: string): Promise<ScanResponse> {
 
   if (!response.ok) await readError(response);
 
-  // found: false ก็มาทางนี้ ปล่อยให้หน้าจอตัดสินใจเอง
-  return (await response.json()) as ScanResponse;
+  // found: false is a valid result; only successful scans invalidate history.
+  const result = (await response.json()) as ScanResponse;
+  if (result.found) await invalidateReadCache("scan-history", ownerId);
+  return result;
 }
 
 export interface LabelImage {
@@ -147,6 +157,7 @@ export async function analyzeLabel(
   image: LabelImage,
   barcode?: string
 ): Promise<AnalyzeLabelResponse> {
+  const ownerId = getLocalAccount()?.id;
   const baseUrl = requireApiUrl();
 
   let response: Response;
@@ -174,7 +185,9 @@ export async function analyzeLabel(
 
   if (!response.ok) await readError(response);
 
-  return (await response.json()) as AnalyzeLabelResponse;
+  const result = (await response.json()) as AnalyzeLabelResponse;
+  await invalidateReadCache("scan-history", ownerId);
+  return result;
 }
 
 /**
@@ -186,14 +199,17 @@ export async function analyzeLabel(
  * ออกจากกัน — ถ้ามีจุดอื่นในอนาคตที่ต้องแยก ("ไปหน้า Log In" vs "ไปหน้า onboarding") ค่อยเพิ่ม
  * เป็นฟังก์ชันใหม่ตอนนั้น ไม่ใช่ทำให้ฟังก์ชันนี้คืน error แยกตั้งแต่ตอนที่ยังไม่มีใครใช้
  */
-export async function getMyProfile(): Promise<ProfileResponse | null> {
+export function getMyProfile(): Promise<ProfileResponse | null> {
+  return fetchCachedRead("profile", fetchMyProfile);
+}
+async function fetchMyProfile(): Promise<ProfileResponse | null> {
   const baseUrl = requireApiUrl();
   const headers = await authHeaders();
   if (!headers.Authorization) return null;
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/me`, { headers, signal: AbortSignal.timeout(15000) });
+    response = await apiFetch(`${baseUrl}/api/me`, { headers, signal: AbortSignal.timeout(15000) });
   } catch (err) {
     toNetworkError(err);
   }
@@ -226,11 +242,12 @@ export interface ProfilePatch {
 }
 
 export async function putMyProfile(patch: ProfilePatch): Promise<ProfileResponse> {
+  const ownerId = getLocalAccount()?.id;
   const baseUrl = requireApiUrl();
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/me`, {
+    response = await apiFetch(`${baseUrl}/api/me`, {
       method: "PUT",
       signal: AbortSignal.timeout(15000),
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
@@ -241,7 +258,10 @@ export async function putMyProfile(patch: ProfilePatch): Promise<ProfileResponse
   }
 
   if (!response.ok) await readError(response);
-  return (await response.json()) as ProfileResponse;
+  const profile = (await response.json()) as ProfileResponse;
+  await invalidateReadCache("profile", ownerId);
+  if (ownerId) await writeCachedRead("profile", profile, ownerId);
+  return profile;
 }
 
 /**
@@ -258,7 +278,7 @@ export async function getMyAllergens(): Promise<string[] | null> {
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/me/allergens`, { headers, signal: AbortSignal.timeout(15000) });
+    response = await apiFetch(`${baseUrl}/api/me/allergens`, { headers, signal: AbortSignal.timeout(15000) });
   } catch (err) {
     toNetworkError(err);
   }
@@ -270,14 +290,16 @@ export async function getMyAllergens(): Promise<string[] | null> {
 
 /** `PUT /api/me/allergens` — full replace ไม่ใช่ merge (ดู docs/API_CONTRACT.md หัวข้อ 6) */
 export async function putMyAllergens(allergens: string[]): Promise<string[]> {
+  const ownerId = getLocalAccount()?.id;
   const baseUrl = requireApiUrl();
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/me/allergens`, {
+    response = await apiFetch(`${baseUrl}/api/me/allergens`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({ allergens }),
+      signal: AbortSignal.timeout(15000),
     });
   } catch (err) {
     toNetworkError(err);
@@ -285,6 +307,7 @@ export async function putMyAllergens(allergens: string[]): Promise<string[]> {
 
   if (!response.ok) await readError(response);
   const body = (await response.json()) as { allergens: string[] };
+  await invalidateReadCache("profile", ownerId);
   return body.allergens;
 }
 
@@ -294,13 +317,16 @@ export async function putMyAllergens(allergens: string[]): Promise<string[]> {
  * แล้วคืน null) — ไม่ล็อกอินคือ 401 จริง ให้ throw ออกไปให้ผู้เรียกจัดการเป็น error state ตรงๆ
  * เพราะ "บันทึกการกินของฉัน" ไม่มีความหมายเป็น fallback เงียบๆ แบบ Goal Match การ์ด
  */
-export async function getMealLog(date?: string): Promise<MealLogResponse> {
+export function getMealLog(date?: string): Promise<MealLogResponse> {
+  return fetchCachedRead(mealLogResource(date), () => fetchMealLog(date));
+}
+async function fetchMealLog(date?: string): Promise<MealLogResponse> {
   const baseUrl = requireApiUrl();
   const headers = await authHeaders();
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/meal-log${date ? `?date=${encodeURIComponent(date)}` : ""}`, { headers, signal: AbortSignal.timeout(15000) });
+    response = await apiFetch(`${baseUrl}/api/meal-log${date ? `?date=${encodeURIComponent(date)}` : ""}`, { headers, signal: AbortSignal.timeout(15000) });
   } catch (err) {
     toNetworkError(err);
   }
@@ -314,24 +340,30 @@ export async function postMealLog(input: {
   barcode: string;
   portions: number;
   mealType: MealType | null;
-  servingMode?: "serving" | "package";
+  servingMode?: "serving" | "package" | "amount";
   packageQuantity?: number;
   servingVersion?: string;
+  amountQuantity?: number;
+  amountUnit?: "g" | "ml";
+  requestId?: string;
 }): Promise<void> {
+  const ownerId = getLocalAccount()?.id;
   const baseUrl = requireApiUrl();
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/meal-log`, {
+    response = await apiFetch(`${baseUrl}/api/meal-log`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify(input),
+      signal: AbortSignal.timeout(15000),
     });
   } catch (err) {
     toNetworkError(err);
   }
 
   if (!response.ok) await readError(response);
+  await invalidateReadCache("meal-log.", ownerId);
 }
 
 export interface ServingOptions {
@@ -341,10 +373,16 @@ export interface ServingOptions {
   nutrients: Record<string, number | null>;
   source: "open_food_facts" | "catalog";
   version: string;
+  per100Nutrients?: Record<string, number | null>;
+  nutritionUnit?: "g" | "ml" | null;
 }
 
 export async function getServingOptions(barcode: string): Promise<ServingOptions> {
-  const response = await fetch(`${requireApiUrl()}/api/meal-log/serving-options/${encodeURIComponent(barcode)}`);
+  let response: Response;
+  try {
+    // Free-host cold starts can exceed 50 seconds; the screen keeps Retry/Cancel visible.
+    response = await apiFetch(`${requireApiUrl()}/api/meal-log/serving-options/${encodeURIComponent(barcode)}`, { signal: AbortSignal.timeout(60000) });
+  } catch (error) { toNetworkError(error); }
   if (!response.ok) await readError(response);
   return response.json();
 }
@@ -354,13 +392,16 @@ export async function getServingOptions(barcode: string): Promise<ServingOptions
  * docs/API_CONTRACT.md หัวข้อ 9) ต้องล็อกอินเสมอ (เหมือน getMealLog ด้านบน) — ไม่ล็อกอินคือ 401 จริง
  * ให้ throw ออกไปให้ผู้เรียกจัดการ ไม่ใช่ fallback เงียบๆ เหมือน getMyProfile
  */
-export async function getScanHistory(): Promise<ScanHistoryResponse> {
+export function getScanHistory(): Promise<ScanHistoryResponse> {
+  return fetchCachedRead("scan-history", fetchScanHistory);
+}
+async function fetchScanHistory(): Promise<ScanHistoryResponse> {
   const baseUrl = requireApiUrl();
   const headers = await authHeaders();
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/scan-history`, { headers, signal: AbortSignal.timeout(15000) });
+    response = await apiFetch(`${baseUrl}/api/scan-history`, { headers, signal: AbortSignal.timeout(15000) });
   } catch (err) {
     toNetworkError(err);
   }

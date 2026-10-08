@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildServingOptions, selectServing } from "../src/services/servingOptions";
+import { buildServingOptions, getServingOptions, selectServing } from "../src/services/servingOptions";
 import { buildMealLogResponse } from "../src/services/mealLogSummary";
 
 const label = {
@@ -53,4 +53,46 @@ test("saved nutrition snapshot overrides changed catalog; missing nutrients stay
   assert.equal(result.summary.cal, 140);
   assert.equal(result.summary.fiber, null);
   assert.equal(result.summary.fat, 0);
+});
+
+test("missing serving metadata permits an explicitly measured portion, never an assumed package", () => {
+  const options = buildServingOptions({ product_quantity: 185, product_quantity_unit: "g",
+    nutriments: { "energy-kcal_100g": 110, proteins_100g: 25, fat_100g: 0 } }, "catalog");
+  assert.equal(options.servingQuantity, null);
+  assert.throws(() => selectServing(options, "package", 185));
+  const basis = selectServing(options, "amount", undefined, 85, "g");
+  assert.equal(basis.basisQuantity, 85);
+  assert.equal(basis.nutritionSnapshot.proteins_100g! * .85, 21.25);
+  assert.equal(basis.nutritionSnapshot.fat_100g, 0);
+  assert.equal(basis.nutritionSnapshot.fiber_100g, null);
+  assert.throws(() => selectServing(options, "amount", undefined, 85, "ml"));
+  for (const bad of [0, -1, NaN, Infinity, "85", 100001]) assert.throws(() => selectServing(options, "amount", undefined, bad, "g"));
+});
+test("unknown nutrition unit requires an explicit user unit, and absent nutrients cannot be invented", () => {
+  const options = buildServingOptions({ nutriments: { proteins_100g: 10 } }, "catalog");
+  assert.equal(options.nutritionUnit, null);
+  assert.throws(() => selectServing(options, "amount", undefined, 50, undefined));
+  assert.equal(selectServing(options, "amount", undefined, 50, "ml").basisQuantityUnit, "ml");
+  assert.throws(() => selectServing(buildServingOptions({}, "catalog"), "amount", undefined, 50, "g"));
+});
+test("OFF outage falls back to real catalog nutrition; concurrent reads share one request", async t => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => { calls++; throw Error("offline"); });
+  const product = { barcode: "cache-outage-test", product_quantity: 185, product_quantity_unit: "g", nutriments: { proteins_100g: 25 } };
+  const [a, b] = await Promise.all([getServingOptions(product), getServingOptions(product)]);
+  assert.equal(calls, 1);
+  assert.deepEqual(a, b);
+  assert.equal(a.source, "catalog");
+  assert.equal(a.per100Nutrients.proteins_100g, 25);
+  await getServingOptions(product);
+  assert.equal(calls, 1);
+});
+test("empty upstream nutrition does not discard usable catalog data or poison Retry", async t => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => { calls++; return new Response(JSON.stringify({ status: 1, product: {} })); });
+  const product = { barcode: "cache-empty-test", product_quantity: null, product_quantity_unit: null, nutriments: { proteins_100g: 7 } };
+  assert.equal((await getServingOptions(product)).per100Nutrients.proteins_100g, 7);
+  const empty = { ...product, barcode: "cache-retry-test", nutriments: null };
+  await getServingOptions(empty); await getServingOptions(empty);
+  assert.equal(calls, 3);
 });

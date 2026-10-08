@@ -17,12 +17,13 @@
  * in from the right edge, clear of every label." Defect 11: "one ProgressBar everywhere,
  * 8pt, capsule, surface-2 track, mint fill, tabular value with the unit one step down."
  */
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
+import { CachedDataNotice } from "@/components/CachedDataNotice";
 import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -33,7 +34,7 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { ScanAction } from "@/components/ui/ScanAction";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TabBar } from "@/components/ui/TabBar";
-import { ApiRequestError, getScanHistory } from "@/lib/api";
+import { getScanHistory } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
 import { useDisplayIdentity } from "@/lib/profile";
@@ -43,6 +44,7 @@ import { elevation, layout, scoreColors, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
 import type { ScanHistoryEntry } from "@/lib/types";
 import { useDailyTargets } from "@/lib/useDailyTargets";
+import { useCachedResource } from "@/lib/useCachedResource";
 
 const TABS = [
   { label: "navHome" as const, icon: "house" as const },
@@ -63,36 +65,15 @@ export default function Home() {
     result: targetsResult,
     mealLog,
     reload: reloadTargets,
+    refreshing: targetsRefreshing,
+    savedAt: targetsSavedAt,
   } = useDailyTargets();
 
-  const [scanHistoryStatus, setScanHistoryStatus] = useState<"loading" | "error" | "ready">("loading");
-  // เดิม .catch() ทิ้ง error ไปเลย เหลือแค่ "error" เฉยๆ แยกไม่ออกว่า 401 (session หมดอายุ, มีทางแก้จริง
-  // คือไปล็อกอินใหม่) กับ error อื่น (เน็ตหลุด/server พัง, มีแต่ retry ให้กด) — ต้องรู้ code ถึงจะเลือก
-  // ข้อความ/ปุ่มที่ตรงกับสาเหตุจริงได้ (ดู SessionExpiredNotice)
-  const [scanHistoryErrorCode, setScanHistoryErrorCode] = useState<string | null>(null);
-  const [scans, setScans] = useState<ScanHistoryEntry[]>([]);
-
-  const loadScanHistory = useCallback(() => {
-    setScanHistoryStatus("loading");
-    setScanHistoryErrorCode(null);
-    getScanHistory()
-      .then((res) => {
-        setScans(res.scans);
-        setScanHistoryStatus("ready");
-      })
-      .catch((err) => {
-        setScanHistoryErrorCode(err instanceof ApiRequestError ? err.code : null);
-        setScanHistoryStatus("error");
-      });
-  }, []);
-
-  // เดียวกับ useDailyTargets — โหลดใหม่ทุกครั้งที่กลับมาที่แท็บนี้ ไม่ใช่แค่ครั้งแรกที่ mount เพราะ
-  // สแกนสินค้าใหม่แล้วกลับมา Home ต้องเห็นรายการอัปเดตทันที ไม่ใช่ค้างของเก่าจนกว่าจะ reload แอปทั้งก้อน
-  useFocusEffect(
-    useCallback(() => {
-      loadScanHistory();
-    }, [loadScanHistory])
-  );
+  const history = useCachedResource("scan-history", getScanHistory);
+  const scanHistoryStatus = history.status;
+  const scanHistoryErrorCode = history.errorInfo?.code;
+  const scans = history.data?.scans ?? [];
+  const loadScanHistory = history.reload;
 
   // Meal Log (screen 13) now exists — wiring this tab is the one part of "no dead buttons"
   // this screen was still missing. Overview has no screen yet (Group C+), same "not available
@@ -222,9 +203,15 @@ export default function Home() {
           ) : targetsResult ? (
             <DailyTargetsNotice result={targetsResult} />
           ) : null}
+          {targetsErrorInfo?.code !== "unauthorized" ? <CachedDataNotice
+            refreshing={targetsRefreshing} error={Boolean(targetsErrorInfo)} savedAt={targetsSavedAt} retry={reloadTargets}
+          /> : null}
         </Card>
 
         <View style={{ marginTop: space.xl }}>
+          {scanHistoryErrorCode !== "unauthorized" ? <CachedDataNotice
+            refreshing={history.refreshing} error={Boolean(history.errorInfo)} savedAt={history.savedAt} retry={loadScanHistory}
+          /> : null}
           {scanHistoryStatus === "loading" ? (
             <View style={{ gap: space.md }}>
               <RecentScanRow loading />

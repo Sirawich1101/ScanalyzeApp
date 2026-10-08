@@ -33,6 +33,7 @@ import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DailyTargetsNotice } from "@/components/DailyTargetsNotice";
+import { CachedDataNotice } from "@/components/CachedDataNotice";
 import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -69,7 +70,7 @@ export default function GoalOverview() {
   const { colors } = useAppearance();
   const type = useType();
   const router = useRouter();
-  const { status, errorInfo, result, mealLog, profile, reload } = useDailyTargets();
+  const { status, errorInfo, result, mealLog, profile, reload, refreshing, savedAt } = useDailyTargets();
 
   const goal = GOALS.find((g) => g.id === profile?.goal) ?? null;
   const wash = withAlpha(goal?.hue ?? colors.text3, 0.16);
@@ -80,6 +81,7 @@ export default function GoalOverview() {
       <NavBar variant="pushed" title="" transparent back={() => router.back()} />
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxl }}>
+        {errorInfo?.code !== "unauthorized" ? <CachedDataNotice refreshing={refreshing} error={Boolean(errorInfo)} savedAt={savedAt} retry={reload} /> : null}
         {/* status ต้องเช็คก่อน !goal เสมอ — goal มาจาก profile?.goal ซึ่งเป็น null ทั้งตอน "ยังโหลด
             ไม่เสร็จ" และตอน "โหลดเสร็จแล้วแต่ไม่เคยตั้งเป้าหมายจริงๆ" เดิมเช็ค !goal ก่อน status เลย
             ทำให้จอนี้โชว์ "ยังไม่ตั้งเป้าหมาย" วาบทุกครั้งที่เปิดจอ ก่อนที่ useDailyTargets() จะโหลด

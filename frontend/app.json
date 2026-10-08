@@ -8,7 +8,7 @@
     "scheme": "scanalyze",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "buildNumber": "3",
+      "buildNumber": "6",
       "supportsTablet": true,
       "bundleIdentifier": "com.scanalyze.app",
       "appleTeamId": "YC5X3WL8LX",
@@ -47,9 +47,10 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#FAF4EC",
           "dark": {
-            "backgroundColor": "#000000"
+            "image": "./assets/images/splash-icon-dark.png",
+            "backgroundColor": "#0E1513"
           }
         }
       ],
