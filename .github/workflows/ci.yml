@@ -84,4 +84,4 @@ jobs:
         run: node --test scripts/apple-auth.test.cjs
 
       - name: Product guidance and concise UX regressions
-        run: node --test scripts/product-guidance.test.cjs scripts/ux-copy.test.cjs
+        run: node --test scripts/product-guidance.test.cjs scripts/ux-copy.test.cjs scripts/label-meal.test.cjs

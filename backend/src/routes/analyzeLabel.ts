@@ -7,6 +7,7 @@ import { getUserIdFromRequest, resolveAllergenCheck } from "../lib/auth";
 import { recordScan } from "../services/scanHistoryStore";
 import { novaGroupToTrafficLight } from "../types";
 import { buildUpfExplainer, buildKeyNotes } from "../services/productExplainer";
+import { issueLabelMealReceipt } from "../services/labelMealReceipt";
 
 // Display name for image-only scan history; image results never overwrite the catalog.
 const UNKNOWN_PRODUCT_NAME_TH = "ไม่ทราบชื่อสินค้า (จากภาพถ่าย)";
@@ -45,6 +46,9 @@ analyzeLabelRouter.post("/analyze-label", async (req, res, next) => {
   if (!file) {
     return res.status(400).json({ error: "image_missing", message: "กรุณาแนบรูปภาพ" });
   }
+  if (barcode !== undefined && (typeof barcode !== "string" || !/^\d{8,14}$/.test(barcode))) {
+    return res.status(400).json({ error: "invalid_barcode" });
+  }
 
   try {
     // Persistent quota is mandatory in production. Fail closed if migration/config is missing.
@@ -70,18 +74,17 @@ analyzeLabelRouter.post("/analyze-label", async (req, res, next) => {
       allergensVerified
     );
 
-    // novaReasonEn/Th มาจาก Gemini ตรงๆ อยู่แล้ว (สองภาษา — ดู geminiPrompt.ts's OUTPUT_FORMAT)
-    // buildUpfExplainer จึงคืนค่าเดิมกลับมาเฉยๆ (ไม่สร้าง template ทับ) — ใส่เป็น
-    // upfExplainerEn/Th ด้วยเพื่อให้ response ทั้งสอง endpoint มีชื่อฟิลด์เดียวกัน ให้ frontend
-    // อ่านแบบเดียวกันได้ไม่ว่าผลจะมาจาก /api/scan หรือ /api/analyze-label
-    //
-    // keyNotes เป็น [] เสมอสำหรับ endpoint นี้ — Gemini ไม่เคยให้ nutriments หรือ additives_tags
-    // มาเลย (ดู geminiPrompt.ts's OUTPUT_FORMAT) ไม่ใช่บั๊ก แค่ยังไม่มีข้อมูลให้คำนวณจริง
+    // Keep bilingual reasons consistent with the barcode endpoint. Nutrition notes
+    // use only a readable label panel; an ingredients-only photo has no nutrient values.
     const upfExplainer = buildUpfExplainer({
       novaGroup,
       novaReason: { en: parsed.novaReasonEn, th: parsed.novaReasonTh },
     });
-    const keyNotes = buildKeyNotes({ nutriments: null, additivesTags: undefined });
+    const keyNotes = buildKeyNotes({ nutriments: parsed.nutrition?.per100Nutrients ?? null, additivesTags: undefined });
+    const owner = await getUserIdFromRequest(req.headers.authorization);
+    if (!owner) return res.status(401).json({ error: "unauthorized" });
+    const labelLogToken = issueLabelMealReceipt({ owner, barcode: barcode ?? null,
+      nova: parsed.confidence === "low" ? null : novaGroup, confidence: parsed.confidence, nutrition: parsed.nutrition });
 
     const response = {
       ingredients: parsed.ingredients,
@@ -95,12 +98,15 @@ analyzeLabelRouter.post("/analyze-label", async (req, res, next) => {
       myAllergenMatches: allergenCheck.matches,
       confidence: parsed.confidence,
       rawText: parsed.rawText,
+      productName: parsed.productName,
+      brand: parsed.brand,
+      labelNutrition: parsed.nutrition,
+      labelLogToken,
       upfExplainerEn: upfExplainer.en,
       upfExplainerTh: upfExplainer.th,
       keyNotes,
-      // เป็น false เสมอสำหรับ endpoint นี้ — เหตุผลเดียวกับ keyNotes ด้านบน (Gemini ไม่เคยให้
-      // nutriments มาเลย) ส่งมาตรงๆ ให้ frontend ไม่ต้องเดาว่า keyNotes: [] แปลว่าอะไร
-      nutrimentsAvailable: false,
+      // Empty key notes can mean either no notable values or no readable panel.
+      nutrimentsAvailable: parsed.nutrition !== null,
     };
 
     if (barcode) {
@@ -123,7 +129,8 @@ analyzeLabelRouter.post("/analyze-label", async (req, res, next) => {
         if (userId) {
           await recordScan(userId, barcode, {
             ...response,
-            product: { name: UNKNOWN_PRODUCT_NAME_TH, brand: null, novaGroup: response.novaGroup },
+            labelLogToken: undefined, // receipts are short-lived and account-bound; history is not a log form
+            product: { name: parsed.productName ?? UNKNOWN_PRODUCT_NAME_TH, brand: parsed.brand, novaGroup: response.novaGroup },
           });
         }
       } catch (historyErr) {

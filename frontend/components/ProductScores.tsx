@@ -12,7 +12,7 @@ const names = ["NOVA", "Nutri-Score", "Green-Score"];
 const labels: Record<string, string> = { energy: "พลังงาน", sugars: "น้ำตาล", saturated_fat: "ไขมันอิ่มตัว", salt: "เกลือ", non_nutritive_sweeteners: "สารให้ความหวานที่ไม่ให้พลังงาน", proteins: "โปรตีน", fiber: "ใยอาหาร", fruits_vegetables_legumes: "ผลไม้ ผัก และถั่ว" };
 export type ScoreResource = { data?: ProductScoreData; error?: boolean; retry: () => void };
 export function ProductScores({ result, resource }: { result: AnalysisResult; resource?: ScoreResource }) {
-  const barcode = result.barcode;
+  const barcode = result.source === "label" || result.labelLogToken ? null : result.barcode;
   const { language } = useLanguage();
   const th = language === "th";
   const { colors } = useAppearance();

@@ -31,7 +31,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { useCachedResource } from "@/lib/useCachedResource";
-import { Alert, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
@@ -42,6 +42,7 @@ import { NavBar } from "@/components/ui/NavBar";
 import { ProductScores } from "@/components/ProductScores";
 import { ProductGuidance } from "@/components/ProductGuidance";
 import { productGuidanceEnabled } from "@/lib/productGuidance";
+import { needsLabel } from "@/lib/labelAnalysis";
 import { Segmented } from "@/components/ui/Segmented";
 import { getMyProfile } from "@/lib/api";
 import { CachedDataNotice } from "@/components/CachedDataNotice";
@@ -144,13 +145,15 @@ export default function ProductAnalysis() {
     // declaration's closure — redundant at runtime (this is only ever called after that render
     // guard already passed) but needed for the type checker.
     if (!result) return;
+    if (needsLabel(result) && !result.nutrimentsAvailable) {
+      router.push({ pathname: "/scan", params: { mode: "label", labelContext: JSON.stringify(result) } });
+      return;
+    }
 
-    // POST /api/meal-log requires a barcode already in the products catalog (API_CONTRACT.md
-    // §8) — a photo-only scan (AI Meal Scan, no barcode) can never satisfy that, so this isn't
-    // "not available yet" (which implies it'll work later for this same item) — it's a real,
-    // permanent constraint for this specific product. Different message, not the generic stub.
-    if (!result.barcode) {
-      Alert.alert(t("mealLogNeedsBarcodeTitle"), t("mealLogNeedsBarcodeBody"));
+    // Old photo results lack the account-bound receipt required for private logging.
+    // Continue with a fresh label scan instead of reviving the barcode-only dead end.
+    if (!result.barcode && !result.labelLogToken) {
+      router.push({ pathname: "/scan", params: { mode: "label", labelContext: JSON.stringify(result) } });
       return;
     }
     // ส่ง brand ดิบต่อไปเสมอ (ไม่ตัดทิ้งตรงนี้) — จอ 12 เลือก alias ตามภาษาปัจจุบันเองตอน render
@@ -158,7 +161,8 @@ export default function ProductAnalysis() {
     // ภาษา ถ้าตัดสินใจค้างไว้ตรงนี้ตอน push ค่าจะไม่สลับตามภาษาอีกฝั่งอีกเลย
     router.push({
       pathname: "/add-to-meal-log",
-      params: { barcode: result.barcode, name: result.name, brand: result.brand ?? "" },
+      params: { barcode: result.barcode ?? "", name: result.name, brand: result.brand ?? "",
+        ...(result.labelLogToken ? { labelResult: JSON.stringify(result) } : {}) },
     });
   }
 
@@ -181,6 +185,10 @@ export default function ProductAnalysis() {
         />
 
         <ProductHeader result={result} />
+        {needsLabel(result) ? <Card variant="inset">
+          <Text style={[type("body"), { color: colors.text2, marginBottom: space.sm }]}>{t("scanLabelIncomplete")}</Text>
+          <Button title={t("scanLabelButton")} onPress={() => router.push({ pathname: "/scan", params: { mode: "label", labelContext: JSON.stringify(result) } })} />
+        </Card> : null}
 
         {result.confidence === "low" ? (
           <View
@@ -203,7 +211,7 @@ export default function ProductAnalysis() {
         {segment === 0 ? (
           <>
             {!productGuidanceEnabled ? <UpfLevelCard trafficLight={result.trafficLight} /> : null}
-            {(!productGuidanceEnabled || result.keyNotes.length > 0 || !result.nutrimentsAvailable) ? <KeyNotesCard keyNotes={result.keyNotes} nutrimentsAvailable={result.nutrimentsAvailable} /> : null}
+            {(!productGuidanceEnabled || result.keyNotes.length > 0) ? <KeyNotesCard keyNotes={result.keyNotes} nutrimentsAvailable={result.nutrimentsAvailable} /> : null}
             <CachedDataNotice refreshing={profileResource.refreshing} error={Boolean(profileResource.errorInfo)} savedAt={profileResource.savedAt} retry={loadProfile} />
             {/* The legacy binary NOVA-only goal verdict conflicts with the balanced
                 prototype. Do not claim overall suitability from processing alone. */}
@@ -215,7 +223,7 @@ export default function ProductAnalysis() {
 
       </ScrollView>
       <View style={{ gap: space.xs, paddingHorizontal: space.xl, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: colors.hairline, backgroundColor: colors.canvas }}>
-        <Button title={t("addToMealLogButton")} variant="primary" onPress={handleAddToMealLog} />
+        <Button title={t(needsLabel(result) && !result.nutrimentsAvailable ? "scanLabelButton" : "addToMealLogButton")} variant="primary" onPress={handleAddToMealLog} />
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
           <Text style={[type("footnote", "600"), { color: colors.brandPrimary }]}>{t("scanAnotherButton")}</Text>
         </Pressable>

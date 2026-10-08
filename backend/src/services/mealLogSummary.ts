@@ -69,6 +69,7 @@ export interface MealLogEntryResponse {
   nutritionBasis: "per_100g" | "package" | "serving";
   basisQuantity: number | null;
   basisQuantityUnit: string | null;
+  source?: "label";
 }
 
 export interface MealLogResponse {
@@ -126,6 +127,8 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
 
   const entries = rows.map((row) => {
     const product = row.products;
+    const label = row.barcode === null && row.nutrition_snapshot?._labelProduct && typeof row.nutrition_snapshot._labelProduct === "object"
+      ? row.nutrition_snapshot._labelProduct as { name?: string; nova?: number | null; source?: string } : null;
     const nutriments = row.nutrition_snapshot ?? product?.nutriments;
     const portions = Number(row.portions) || 0;
     // ตัวคูณจากฐานที่ "เก็บไว้ที่แถวเอง" (migration 009) ไม่ใช่คำนวณจาก products.product_quantity
@@ -170,7 +173,7 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
       fiberCount += 1;
     }
 
-    const novaGroup = product?.nova_group ?? null;
+    const novaGroup = label?.source === "label" ? (label.nova != null && [1, 2, 3, 4].includes(label.nova) ? label.nova : null) : product?.nova_group ?? null;
     if (novaGroup === 4) novaFourCount += 1;
 
     return {
@@ -182,7 +185,7 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
       // ระหว่างจอ Product Analysis กับจอ Meal Log — แต่ต้องมี `product` (แถว join) อยู่จริงก่อน
       // ไม่งั้น fallbackName(null,null,null,null) จะได้ "ไม่ทราบชื่อสินค้า" ทั้งที่ไม่มีสินค้าให้ join
       // เจอเลยตั้งแต่แรก (ต่างจากเคส "มีสินค้าแต่ไม่มีชื่อ") — เคสนั้นควรยังเป็น null เหมือนเดิม
-      product: product ? fallbackName(product.name_th, product.name_en, nameBrand, product.quantity) : null,
+      product: label?.source === "label" && typeof label.name === "string" ? label.name : product ? fallbackName(product.name_th, product.name_en, nameBrand, product.quantity) : null,
       brand: rawBrand,
       time: row.logged_at,
       portions: row.portions,
@@ -197,6 +200,7 @@ export function buildMealLogResponse(date: string, rows: MealLogRow[]): MealLogR
       nutritionBasis: row.nutrition_basis,
       basisQuantity: row.basis_quantity,
       basisQuantityUnit: row.basis_quantity_unit,
+      ...(label?.source === "label" ? { source: "label" as const } : {}),
     };
   });
 

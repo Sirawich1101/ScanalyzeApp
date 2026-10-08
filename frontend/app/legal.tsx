@@ -34,6 +34,10 @@ export default function Legal() {
         <Text selectable style={[type("body"), { color: colors.text1 }]}>{th ? "การค้นหาทางเลือกส่งหมวดอาหารและช่วงคะแนนไป Open Food Facts ไม่ส่งโปรไฟล์ บันทึกอาหาร หรือรายการที่คุณแพ้" : "Alternative searches send food categories and rating filters to Open Food Facts, not your profile, food log or declared allergens."}</Text>
       </View> : null}
       {privacy ? <Text style={[type("headline"), { color: colors.brandPrimary }]}>{th ? "Apple และโควตา AI" : "Apple and AI usage limits"}</Text> : null}
+      {privacy ? <View style={{ gap: 8 }}>
+        <Text style={[type("headline"), { color: colors.brandPrimary }]}>{th ? "อาหารจากฉลาก" : "Food logged from labels"}</Text>
+        <Text selectable style={[type("body"), { color: colors.text1 }]}>{th ? "เมื่อคุณยืนยันบันทึก เราเก็บชื่อ ปริมาณ และค่าที่อ่านจากฉลากในบันทึกอาหารของบัญชีคุณ ไม่เขียนทับฐานสินค้าร่วม และไม่เก็บไฟล์ภาพ ค่าที่ไม่ทราบจะไม่ถือเป็นศูนย์" : "When you confirm a label meal, its name, quantity and available label values are saved to your account’s food log, not the shared catalog. Image files are not saved. Unknown values are not treated as zero."}</Text>
+      </View> : null}
       {privacy && <Text selectable style={[type("body"), { color: colors.text1, marginTop: 24 }]}>{th
         ? "Apple login (เมื่อเปิดใช้) ส่ง identity token ไป Supabase และอาจให้ชื่อกับอีเมลแบบซ่อนอีเมลจริง ตอนลบบัญชีต้องยืนยันกับ Apple เพื่อเพิกถอนสิทธิ์ก่อนลบ backend ไม่เก็บ token ที่แลกได้ ตัวนับโควตา AI เก็บจำนวนคำขอรายวัน ข้อมูลเก่ากว่าวันปัจจุบันและสองวันก่อนหน้าจะถูกลบเมื่อมีคำขอโควตาถัดไป และลบตัวนับผู้ใช้เมื่อลบบัญชี"
         : "When enabled, Apple login sends an identity token to Supabase and may provide your name and private relay email. Account deletion requires Apple reauthentication and revocation first; exchange tokens are not stored. Daily AI quota counters older than today and the previous two UTC days are purged on the next quota request. User counters are deleted with the account."}</Text>}

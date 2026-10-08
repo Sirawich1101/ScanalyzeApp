@@ -7,7 +7,7 @@
  * inset ก็อีกแบบ) บูลีนตัวเดียวไม่พอ เลยขยายเป็น `variant` แทน ยังคุม 3 แบบเดิมครบตามที่ระบุไว้
  */
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, layout, radius } from "@/lib/theme/tokens";
@@ -16,7 +16,7 @@ import { Skeleton } from "./Skeleton";
 
 export type CardVariant = "default" | "brand" | "inset";
 
-export interface CardProps {
+export interface CardProps extends Pick<PressableProps, "accessibilityRole" | "accessibilityLabel" | "accessibilityState" | "disabled"> {
   children: ReactNode;
   variant?: CardVariant;
   padding?: number;
@@ -39,6 +39,10 @@ export function Card({
   loading,
   selected,
   style,
+  accessibilityRole,
+  accessibilityLabel,
+  accessibilityState,
+  disabled,
 }: CardProps) {
   const { colors } = useAppearance();
 
@@ -74,8 +78,11 @@ export function Card({
   return (
     <Pressable
       onPress={onPress}
-      disabled={loading}
-      style={({ pressed }) => [...baseStyle, pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] }]}
+      disabled={disabled || loading}
+      accessibilityRole={accessibilityRole ?? "button"}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ ...(selected !== undefined ? { selected } : {}), ...accessibilityState, disabled: Boolean(disabled || loading) }}
+      style={({ pressed }) => [...baseStyle, { minHeight: 44 }, pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] }]}
     >
       {content}
     </Pressable>

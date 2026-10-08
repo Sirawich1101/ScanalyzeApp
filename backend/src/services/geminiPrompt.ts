@@ -42,13 +42,33 @@ const OUTPUT_FORMAT = `
 ตอบกลับเป็น JSON เท่านั้น ห้ามมีข้อความอื่น ห้ามใส่ \`\`\` ครอบ:
 {
   "ingredients": string[],          // ส่วนผสมแต่ละอย่าง แยกเป็นรายการ ตามที่เขียนบนฉลาก
-  "novaGroup": 1 | 2 | 3 | 4,
+  "novaGroup": 1 | 2 | 3 | 4 | null, // null ถ้าอ่านส่วนผสมไม่ครบ ห้ามเดาจากชื่อหรือโภชนาการ
   "novaReasonTh": string,           // อธิบายสั้นๆ เป็นภาษาไทยว่าตัดสินจากอะไร ถ้าเป็น NOVA 4 ต้องระบุตัวบ่งชี้ที่เจอ
   "novaReasonEn": string,           // แปล novaReasonTh เป็นภาษาอังกฤษ ความหมายเดียวกันเป๊ะ — แอปนี้เป็นแอปสองภาษา (ไทย/อังกฤษ) ห้ามตอบเป็นภาษาไทยแม้ข้อความอื่นในคำสั่งนี้จะเป็นภาษาไทยทั้งหมดก็ตาม
   "allergensInProduct": string[],   // ชื่อภาษาไทย เช่น ["กลูเตน","นม","ไข่","ถั่วเหลือง","ถั่วลิสง","งา","ปลา","กุ้ง","หอย","ซัลไฟต์"]
   "confidence": "high" | "medium" | "low",
-  "rawText": string                 // ข้อความส่วนผสมทั้งหมดที่อ่านได้ ตามต้นฉบับ
+  "rawText": string,                // ข้อความบนฉลากที่อ่านได้ ตามต้นฉบับ
+  "productName": string | null,     // ชื่อที่อ่านได้จริง ไม่ใช่ข้อความส่วนผสม ไม่เดาจากบรรจุภัณฑ์
+  "brand": string | null,
+  "nutrition": null | {
+    "quantity": number,            // ฐานตัวเลขบนฉลาก เช่น ต่อ 100 ml หรือหนึ่งหน่วย 250 ml
+    "unit": "g" | "ml",           // ต้องอ่านหน่วยได้ ห้ามแปลง g เป็น ml หรือเดาความหนาแน่น
+    "confidence": "high" | "medium" | "low",
+    "nutrients": {                 // คีย์อ้างอิงแบบ OFF แต่ค่าคือปริมาณต่อ quantity ด้านบน
+      "energy-kcal_100g": number | null, "proteins_100g": number | null,
+      "carbohydrates_100g": number | null, "fat_100g": number | null,
+      "fiber_100g": number | null, "sugars_100g": number | null,
+      "saturated-fat_100g": number | null, "salt_100g": number | null
+    }
+  }
 }
+อ่านได้ทั้งไทย อังกฤษ จีน และภาษาอื่นบนฉลาก ไม่ต้องแปลชื่อสินค้า
+อ่านตัวเลขจากตารางโภชนาการเท่านั้น ไม่ประมาณจากส่วนผสม/ภาพ/ความรู้ทั่วไป
+เลือกคอลัมน์เดียวพร้อมฐานปริมาณที่ชัดเจน ไม่ใช้ %NRV หรือ %DV เป็นปริมาณ
+พลังงานใช้ kcal; ถ้ามีเฉพาะ kJ ให้หาร 4.184 ไม่ถือว่า kJ คือ kcal
+สารอาหารใช้กรัม; mg ต้องหาร 1000 เกลือไม่ใช่โซเดียม ถ้ามีแค่โซเดียมให้ salt เป็น null
+ค่าที่ไม่เห็น/ไม่ชัดเป็น null ไม่ใช่ 0; ไม่เห็นฐาน/หน่วย/ตารางให้ nutrition เป็น null
+ไม่มีส่วนผสมแต่เห็นโภชนาการให้ ingredients=[] และ novaGroup=null
 `.trim();
 
 const ALLERGEN_RULES = `
@@ -95,14 +115,19 @@ ${ALLERGEN_RULES}
 ${OUTPUT_FORMAT}`;
 }
 
+import { parseLabelNutrition, type LabelNutrition } from "./labelNutrition";
+
 export interface GeminiLabelResult {
   ingredients: string[];
-  novaGroup: 1 | 2 | 3 | 4;
+  novaGroup: 1 | 2 | 3 | 4 | null;
   novaReasonTh: string;
   novaReasonEn: string;
   allergensInProduct: string[];
   confidence: "high" | "medium" | "low";
   rawText: string;
+  productName: string | null;
+  brand: string | null;
+  nutrition: LabelNutrition | null;
 }
 
 /**
@@ -123,25 +148,29 @@ export function parseGeminiResponse(text: string): GeminiLabelResult {
       throw new Error(`Invalid AI field: ${field}`);
     }
   }
-  if (typeof parsed.rawText !== "string" || !parsed.rawText.trim() || !parsed.ingredients.length) {
+  const nutrition = parseLabelNutrition(parsed.nutrition);
+  if (typeof parsed.rawText !== "string" || !parsed.rawText.trim() || (!parsed.ingredients.length && !nutrition)) {
     throw new Error("Label text is incomplete");
   }
   for (const field of ["novaReasonTh", "novaReasonEn"]) {
     if (parsed[field] != null && typeof parsed[field] !== "string") throw new Error(`Invalid AI field: ${field}`);
   }
 
-  const nova = Number(parsed.novaGroup);
-  if (![1, 2, 3, 4].includes(nova)) {
+  const nova = parsed.novaGroup === null ? null : Number(parsed.novaGroup);
+  if (nova !== null && ![1, 2, 3, 4].includes(nova)) {
     throw new Error(`novaGroup ไม่ถูกต้อง: ${parsed.novaGroup}`);
   }
 
   return {
     ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [],
-    novaGroup: nova as 1 | 2 | 3 | 4,
+    novaGroup: parsed.ingredients.length ? nova as 1 | 2 | 3 | 4 | null : null,
     novaReasonTh: parsed.novaReasonTh ?? "",
     novaReasonEn: parsed.novaReasonEn ?? "",
     allergensInProduct: Array.isArray(parsed.allergensInProduct) ? parsed.allergensInProduct : [],
     confidence: ["high", "medium", "low"].includes(parsed.confidence) ? parsed.confidence : "low",
     rawText: parsed.rawText ?? "",
+    productName: typeof parsed.productName === "string" && parsed.productName.trim() ? parsed.productName.trim().slice(0, 160) : null,
+    brand: typeof parsed.brand === "string" && parsed.brand.trim() ? parsed.brand.trim().slice(0, 100) : null,
+    nutrition,
   };
 }

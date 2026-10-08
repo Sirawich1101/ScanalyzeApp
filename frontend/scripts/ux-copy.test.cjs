@@ -44,7 +44,7 @@ test('guidance release excludes the fictional demo unless separately opted in', 
 });
 test('the food-log action is outside the scrolling result and allergens stay visible', () => {
   const s = read('app/product-analysis.tsx');
-  const button = s.indexOf('<Button title={t("addToMealLogButton")}');
+  const button = s.indexOf('variant="primary" onPress={handleAddToMealLog}');
   assert.ok(s.lastIndexOf('</ScrollView>', button) > s.lastIndexOf('<ScrollView', button));
   assert.ok(s.indexOf('<AllergenAlertsCard result={result} />') < s.indexOf('<ProductGuidance key='));
 });

@@ -384,6 +384,22 @@ export interface ServingOptions {
   nutritionUnit?: "g" | "ml" | null;
 }
 
+export async function postLabelMealLog(input: {
+  labelLogToken: string; name: string; amountQuantity: number; amountUnit: "g" | "ml";
+  mealType: MealType; requestId: string; confirmed: true;
+}): Promise<void> {
+  const ownerId = getLocalAccount()?.id;
+  let response: Response;
+  try {
+    response = await apiFetch(`${requireApiUrl()}/api/meal-log/label`, {
+      method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify(input), signal: AbortSignal.timeout(15000),
+    });
+  } catch (error) { toNetworkError(error); }
+  if (!response.ok) await readError(response);
+  await invalidateReadCache("meal-log.", ownerId);
+}
+
 export async function getServingOptions(barcode: string): Promise<ServingOptions> {
   let response: Response;
   try {

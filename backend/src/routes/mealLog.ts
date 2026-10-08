@@ -12,6 +12,7 @@ import {
   insertMealLogEntry,
 } from "../services/mealLogStore";
 import { buildMealLogResponse, parseDateParam, todayInBangkok } from "../services/mealLogSummary";
+import { verifyLabelMealReceipt } from "../services/labelMealReceipt";
 
 export const mealLogRouter = Router();
 const versionOf = (options: unknown) => createHash("sha256").update(JSON.stringify(options)).digest("hex");
@@ -27,6 +28,58 @@ async function mealProduct(barcode: string) {
 }
 const receipt = (entry: any) => ({ id: entry.id, barcode: entry.barcode, portions: entry.portions,
   mealType: entry.meal_type, time: entry.logged_at });
+
+/** Private label entries require no shared catalog record and never change one. */
+mealLogRouter.post("/meal-log/label", async (req, res) => {
+  const userId = await getUserIdFromRequest(req.headers.authorization);
+  if (!userId) return res.status(401).json({ error: "unauthorized" });
+  const { labelLogToken, name, amountQuantity, amountUnit, mealType, requestId, confirmed } = req.body ?? {};
+  if (confirmed !== true || typeof name !== "string" || !name.trim() || name.trim().length > 160 ||
+    typeof amountQuantity !== "number" || !Number.isFinite(amountQuantity) || amountQuantity <= 0 || amountQuantity > 100000 ||
+    !["g", "ml"].includes(amountUnit) || !["breakfast", "lunch", "dinner", "snack"].includes(mealType) ||
+    typeof requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+    return res.status(400).json({ error: "invalid_label_meal", message: "ตรวจชื่อ ปริมาณ หน่วย และยืนยันฉลากก่อนบันทึก" });
+  }
+  try {
+    const label = verifyLabelMealReceipt(labelLogToken, userId, true);
+    if (label.nutrition && label.nutrition.unit !== amountUnit) {
+      return res.status(400).json({ error: "invalid_label_meal", message: "ใช้หน่วยเดียวกับตารางโภชนาการ" });
+    }
+    const metadata = { source: "label", name: name.trim(), barcode: label.barcode,
+      nova: label.nova, confidence: label.confidence, analysisId: label.id };
+    const replay = async () => {
+      const entry = await findMealLogRequest(userId, requestId);
+      if (!entry) return null;
+      const saved = entry.nutrition_snapshot?._labelProduct as typeof metadata | undefined;
+      if (entry.barcode !== null || entry.meal_type !== mealType || Number(entry.portions) !== 1 ||
+        entry.nutrition_basis !== "serving" || Number(entry.basis_quantity) !== amountQuantity || entry.basis_quantity_unit !== amountUnit ||
+        saved?.analysisId !== label.id || saved?.name !== metadata.name) {
+        throw Object.assign(new Error("request_conflict"), { code: "request_conflict" });
+      }
+      return entry;
+    };
+    const existing = await replay();
+    if (existing) return res.status(200).json(receipt(existing));
+    verifyLabelMealReceipt(labelLogToken, userId); // expired receipts may recover, but not create meals
+    const basis = { nutritionBasis: "serving" as const, basisQuantity: amountQuantity, basisQuantityUnit: amountUnit,
+      nutritionSnapshot: { ...(label.nutrition?.per100Nutrients ?? {}), _labelProduct: metadata } };
+    try {
+      const entry = await insertMealLogEntry(userId, null, 1, mealType, basis, requestId);
+      return res.status(201).json(receipt(entry));
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") {
+        const saved = await replay();
+        if (saved) return res.status(200).json(receipt(saved));
+      }
+      throw error;
+    }
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "label_receipt_invalid") return res.status(400).json({ error: code, message: "ผลฉลากหมดอายุหรือใช้กับบัญชีนี้ไม่ได้ กรุณาถ่ายฉลากใหม่" });
+    if (code === "request_conflict") return res.status(409).json({ error: code, message: "รายการนี้มีข้อมูลอื่นแล้ว กรุณาเปิดหน้าบันทึกใหม่" });
+    return res.status(503).json({ error: "label_save_unavailable", message: "บันทึกไม่ได้ชั่วคราว กรุณาลองใหม่" });
+  }
+});
 
 mealLogRouter.get("/meal-log/serving-options/:barcode", async (req, res) => {
   try {
@@ -106,7 +159,7 @@ mealLogRouter.post("/meal-log", async (req, res) => {
     if (!product) {
       return res.status(400).json({
         error: "product_not_found",
-        message: "ไม่พบสินค้านี้ในระบบ — ต้องสแกนหรือถ่ายรูปฉลากให้บันทึกลงแคตตาล็อกก่อน",
+        message: "ไม่พบข้อมูลสินค้า กรุณาถ่ายฉลากเพื่อบันทึกอาหารเฉพาะบัญชีคุณ",
       });
     }
 

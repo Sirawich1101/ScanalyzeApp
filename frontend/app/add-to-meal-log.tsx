@@ -29,7 +29,7 @@
  */
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { readPortionPreference } from "@/lib/portionPreference";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
 import { parseAmount, portionState, type PortionMode } from "@/lib/mealPortion";
 import { InputAccessoryView, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -37,6 +37,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiRequestError, getServingOptions, postMealLog, type ServingOptions } from "@/lib/api";
 import { SessionExpiredNotice } from "@/components/SessionExpiredNotice";
+import { LabelMealForm } from "@/components/LabelMealForm";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
@@ -49,7 +50,7 @@ import { isBrandDerivedName, pickBrandAlias } from "@/lib/productDisplay";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { elevation, radius, space } from "@/lib/theme/tokens";
 import { useType } from "@/lib/theme/useType";
-import type { MealType } from "@/lib/types";
+import type { AnalysisResult, MealType } from "@/lib/types";
 
 const MEAL_TYPES: { id: MealType; labelKey: TranslationKey; icon: Parameters<typeof Icon>[0]["name"] }[] = [
   { id: "breakfast", labelKey: "mealTypeBreakfast", icon: "cup.and.saucer" },
@@ -63,7 +64,8 @@ const MIN_PORTIONS = 0.5;
 const MAX_PORTIONS = 20;
 
 export default function AddToMealLog() {
-  const { barcode, name, brand } = useLocalSearchParams<{ barcode: string; name: string; brand?: string }>();
+  const { barcode, name, brand, labelResult } = useLocalSearchParams<{ barcode: string; name: string; brand?: string; labelResult?: string }>();
+  const labelData = useMemo<AnalysisResult | null>(() => { try { return labelResult ? JSON.parse(labelResult) : null; } catch { return null; } }, [labelResult]);
   const router = useRouter();
   const { t, language } = useLanguage();
   const { colors } = useAppearance();
@@ -85,7 +87,7 @@ export default function AddToMealLog() {
   const th = language === "th";
   useEffect(() => {
     let active = true;
-    if (!barcode) return;
+    if (labelData || !barcode) return;
     const request = Promise.resolve().then(() => {
       if (!active) return null;
       setLoadingOptions(true); setOptions(null); setError(null); setConfirmed(false); setLoadedBarcode(null);
@@ -109,7 +111,7 @@ export default function AddToMealLog() {
         : (th ? "เชื่อมต่อข้อมูลอาหารไม่ได้ กรุณาลองใหม่ เซิร์ฟเวอร์อาจกำลังเริ่มทำงาน" : "Could not connect to food data. Retry; the server may be waking up."));
     }).finally(() => { if (active) setLoadingOptions(false); });
     return () => { active = false; };
-  }, [barcode, reload, th]);
+  }, [barcode, reload, th, labelData]);
   const packageQuantity = parseAmount(packageSize);
   const amountQuantity = parseAmount(amountSize);
   const portion = portionState(loadedBarcode === barcode ? options : null, servingMode,
@@ -171,6 +173,8 @@ export default function AddToMealLog() {
       </SheetPanel>
     );
   }
+
+  if (labelData?.labelLogToken) return <LabelMealForm result={labelData} panel={LabelPanel} />;
 
   if (!barcode || !name) {
     // ปกติมาจาก product-analysis.tsx เสมอพร้อม params จริง — กันไว้เฉยๆ ไม่ควรเกิดขึ้นจริง
@@ -281,7 +285,8 @@ export default function AddToMealLog() {
         <Text style={[type("body"), { color: colors.text1 }]}>{th ? "ที่จะบันทึก: " : "To be logged: "}{preview("energy-kcal_100g")} kcal · {th ? "โปรตีน " : "Protein "}{preview("proteins_100g")} g</Text>
         {totalServings != null ? <Text style={{ color: colors.text2 }}>{th ? "รวม " : "Total: "}{Number(totalServings.toFixed(2))} {th ? "หน่วยบริโภค" : "servings"}</Text> : null}
         <Text style={[type("caption"), { color: colors.text2 }]}>{th ? "ตรวจปริมาณและโภชนาการกับฉลาก · — = ไม่ทราบ" : "Check quantity and nutrition against the label · — = unknown"}</Text>
-        <Card selected={confirmed} onPress={() => { if (!submitting) setConfirmed(v => !v); }}>
+        <Card selected={confirmed} disabled={submitting} accessibilityRole="checkbox" accessibilityState={{ checked: confirmed }}
+          accessibilityLabel={th ? "ตรวจแล้ว ตรงกับฉลาก" : "Checked against the label"} onPress={() => { if (!submitting) setConfirmed(v => !v); }}>
           <Text style={[type("body"), { color: colors.text1 }]}>{confirmed ? "✓ " : "○ "}{th ? "ตรวจแล้ว ตรงกับฉลาก" : "Checked against the label"}</Text>
         </Card>
       </View> : null}
@@ -318,6 +323,11 @@ export default function AddToMealLog() {
       </View>
     </SheetPanel>
   );
+}
+
+function LabelPanel({ children, onDismiss }: { children: React.ReactNode; onDismiss: () => void }) {
+  const insets = useSafeAreaInsets();
+  return <SheetPanel onDismiss={onDismiss} insetBottom={insets.bottom}>{children}</SheetPanel>;
 }
 
 /** Bottom-anchored scrim+panel, hand-rolled instead of the shared <Sheet> — see file header. */

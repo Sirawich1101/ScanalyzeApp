@@ -15,7 +15,7 @@ import { Icon } from "./Icon";
 
 export type InputVariant = "text" | "password" | "select" | "textarea";
 
-export interface InputProps extends Pick<TextInputProps, "keyboardType" | "inputMode" | "inputAccessoryViewID"> {
+export interface InputProps extends Pick<TextInputProps, "keyboardType" | "inputMode" | "inputAccessoryViewID" | "maxLength" | "accessibilityLabel"> {
   value: string;
   placeholder?: string;
   onChangeText?: (next: string) => void;
@@ -37,6 +37,8 @@ export function Input({
   keyboardType,
   inputMode,
   inputAccessoryViewID,
+  maxLength,
+  accessibilityLabel,
 }: InputProps) {
   const { colors } = useAppearance();
   const type = useType();
@@ -79,6 +81,8 @@ export function Input({
             keyboardType={keyboardType}
             inputMode={inputMode}
             inputAccessoryViewID={inputAccessoryViewID}
+            maxLength={maxLength}
+            accessibilityLabel={accessibilityLabel ?? placeholder}
             value={value}
             onChangeText={onChangeText}
             placeholder={placeholder}

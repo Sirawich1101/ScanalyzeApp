@@ -19,6 +19,7 @@ import { DetailsDisclosure } from "./ui/DetailsDisclosure";
 export type GuidanceDemo = { guidance: ProductGuidanceData; daily: DailyNutritionContext };
 
 export function ProductGuidance({ result, demo }: { result: AnalysisResult; demo?: GuidanceDemo }) {
+  const photo = result.source === "label" || !!result.labelLogToken || !result.barcode;
   const { language } = useLanguage();
   const th = language === "th";
   const { colors } = useAppearance();
@@ -36,17 +37,17 @@ export function ProductGuidance({ result, demo }: { result: AnalysisResult; demo
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
-    if (demo || !result.barcode) return;
+    if (demo || photo || !result.barcode) return;
     let active = true;
     // Scores arrive independently; slow/unavailable search never blocks them.
     void getProductScores(result.barcode).then(data => { if (active) setScores(data); }).catch(() => { if (active) setScoreError(true); });
     void getProductGuidance(result.barcode).then(data => { if (active) setGuidance(data); }).catch(() => { if (active) setGuidanceError(true); });
     return () => { active = false; };
-  }, [result.barcode, attempt, demo]);
+  }, [result.barcode, attempt, demo, photo]);
 
   useFocusEffect(useCallback(() => {
     void attempt;
-    if (demo) return;
+    if (demo || photo) return;
     const owner = account?.id;
     let active = true;
     setAllergyState({ owner, ready: !owner, error: false, allergens: null });
@@ -54,12 +55,11 @@ export function ProductGuidance({ result, demo }: { result: AnalysisResult; demo
       if (active) setAllergyState({ owner, ready: allergens !== null, error: allergens === null, allergens });
     }).catch(() => { if (active) setAllergyState({ owner, ready: false, error: true, allergens: null }); });
     return () => { active = false; };
-  }, [account?.id, attempt, demo]));
+  }, [account?.id, attempt, demo, photo]));
 
   const currentScores = demo?.guidance.scores ?? scores;
   const currentGuidance = demo?.guidance ?? guidance;
   const copy = summaryCopy(currentScores, th);
-  const photo = !result.barcode;
   const scoresLoading = !photo && !currentScores && !scoreError;
   const canShow = !!demo || (allergyState.owner === account?.id && allergyState.ready);
   const alternatives = canShow ? filterForAllergies(currentGuidance?.alternatives ?? [], demo ? null : allergyState.allergens) : [];
@@ -99,6 +99,10 @@ export function ProductGuidance({ result, demo }: { result: AnalysisResult; demo
   if (!canShow && allergyState.error) empty = th ? "โหลดรายการสารที่คุณแพ้ไม่ได้ จึงพักคำแนะนำไว้ก่อน" : "Your allergy profile could not be loaded. Suggestions are withheld for now.";
   if (canShow && currentGuidance?.alternatives.length && !alternatives.length) empty = th ? "ยังไม่มีตัวเลือกที่ผ่านตัวกรองสารก่อภูมิแพ้ของคุณ" : "No available suggestions passed your allergy filter.";
 
+  if (photo) return <View style={{ gap: space.md }}>
+    <Text style={[type("footnote"), { color: colors.text2 }]}>{th ? "จากฉลาก · AI อาจอ่านผิด ตรวจฉลากจริง" : "From label · AI can misread; check the label"}</Text>
+    <ProductScores result={result} />
+  </View>;
   return <View style={{ gap: space.lg }}>
     <Card variant="brand">
       <View style={{ gap: space.sm }}>

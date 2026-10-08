@@ -17,7 +17,7 @@ test("OpenAI sends image + prompt only, disables storage and validates JSON", as
     assert.equal(body.user, undefined);
     return Response.json({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(label) }] }] });
   }) as typeof fetch;
-  assert.deepEqual(await analyzeLabelImage(Buffer.from("abc"), "image/png"), label);
+  assert.deepEqual(await analyzeLabelImage(Buffer.from("abc"), "image/png"), { ...label, productName: null, brand: null, nutrition: null });
 });
 
 test("OpenAI errors preserve status but never provider body", async () => {

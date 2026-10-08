@@ -126,7 +126,7 @@ export interface InsertedMealLogEntry {
 
 export async function findMealLogRequest(userId: string, requestId: string) {
   const { data, error } = await supabase.from("meal_log_entries")
-    .select("id, barcode, portions, meal_type, logged_at, nutrition_basis, basis_quantity, basis_quantity_unit")
+    .select("id, barcode, portions, meal_type, logged_at, nutrition_basis, basis_quantity, basis_quantity_unit, nutrition_snapshot")
     .eq("id", requestId).eq("user_id", userId).maybeSingle();
   if (error) throw error;
   return data;
@@ -134,7 +134,7 @@ export async function findMealLogRequest(userId: string, requestId: string) {
 
 export async function insertMealLogEntry(
   userId: string,
-  barcode: string,
+  barcode: string | null,
   portions: number,
   mealType: string | null,
   basis: NutritionBasisFields,

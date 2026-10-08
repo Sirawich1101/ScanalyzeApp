@@ -142,6 +142,14 @@ Header (ถ้าล็อกอินแล้ว): `Authorization: Bearer <acc
 
 ## 2. `POST /api/analyze-label` — วิเคราะห์รูปฉลากด้วย AI
 
+**Build 8 update:** This endpoint now returns optional product name/brand,
+nullable `labelNutrition`, and an account-bound `labelLogToken`. Nutrition-only
+labels may return `novaGroup: null`. Photo results can be saved privately through
+`POST /api/meal-log/label`, including an explicitly acknowledged unknown-nutrition
+entry. They never overwrite the shared product catalog. The earlier ingredient-only
+and barcode-required limitations below are historical; the current schema,
+request fields and validation are in [Label logging](LABEL_LOGGING_2026-10-09.md).
+
 ### Request
 `multipart/form-data`
 - `image`: ไฟล์รูป (jpg/png)

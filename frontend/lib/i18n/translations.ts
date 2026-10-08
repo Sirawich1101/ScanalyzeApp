@@ -476,6 +476,8 @@ export const en = {
   timeLabel: "Time",
   notesLabel: "Notes (optional)",
   mealLogNeedsBarcodeTitle: "Can't log this item yet",
+  scanLabelButton: "Scan label",
+  scanLabelIncomplete: "Missing product details? Continue with a label photo.",
   mealLogNeedsBarcodeBody: "Scan a barcode to log this product.",
 
   // Screen 13 — Meal Log
@@ -869,6 +871,8 @@ export const th: Record<TranslationKey, string> = {
   timeLabel: "เวลา",
   notesLabel: "บันทึกเพิ่มเติม (ไม่บังคับ)",
   mealLogNeedsBarcodeTitle: "ยังบันทึกรายการนี้ไม่ได้",
+  scanLabelButton: "ถ่ายฉลาก",
+  scanLabelIncomplete: "ข้อมูลสินค้าไม่ครบ? ถ่ายฉลากเพื่อทำต่อได้",
   mealLogNeedsBarcodeBody: "สแกนบาร์โค้ดเพื่อบันทึกสินค้านี้",
 
   // จอ 13 — บันทึกมื้ออาหาร

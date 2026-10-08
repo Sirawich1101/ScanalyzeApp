@@ -22,8 +22,8 @@
  * this is the one screen area exempt from the "no hardcoded colors" rule, not an oversight).
  */
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, Linking, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -34,6 +34,7 @@ import { analyzeLabel, ApiRequestError, scanBarcode } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { radius, space } from "@/lib/theme/tokens";
 import type { AnalysisResult, AnalyzeLabelResponse, ScanResponse } from "@/lib/types";
+import { labelAnalysis } from "@/lib/labelAnalysis";
 
 
 type ScanUiStatus = "idle" | "loading" | "error";
@@ -44,6 +45,7 @@ function fromScanResponse(res: ScanResponse): AnalysisResult | null {
   const product = res.product;
 
   return {
+    source: "barcode",
     barcode: product.barcode,
     name: product.name,
     // brand/nutriscoreGrade ไม่มีเสมอ (ดูหมายเหตุที่ Product ใน lib/types.ts — cache hit จาก
@@ -68,32 +70,8 @@ function fromScanResponse(res: ScanResponse): AnalysisResult | null {
 }
 
 /** AnalyzeLabelResponse → AnalysisResult — ไม่มี product ห่อ ไม่มีชื่อสินค้า ไม่มี nutriscore เลย */
-function fromAnalyzeLabelResponse(res: AnalyzeLabelResponse, unidentifiedLabel: string): AnalysisResult {
-  return {
-    barcode: null,
-    name: unidentifiedLabel,
-    brand: null,
-    imageUrl: null,
-    ingredients: res.ingredients,
-    // Gemini คืน ingredients มาเป็น array เดียว ไม่มีคำแปลสองภาษาให้จริง (ต่างจาก novaReason ที่ขอให้
-    // Gemini ตอบสองภาษาในคำตอบเดียวกันได้) ใส่ค่าเดียวกันทั้งคู่ไว้ก่อน — คงพฤติกรรมเดิมของ path นี้
-    // (โชว์ภาษาเดียวกันไม่ว่าแอปตั้งภาษาอะไร) ยังไม่ใช่สิ่งที่รายงานนี้ขอให้แก้
-    ingredientsEn: res.ingredients,
-    ingredientsTh: res.ingredients,
-    novaGroup: res.novaGroup,
-    trafficLight: res.trafficLight,
-    nutriscoreGrade: null,
-    allergensInProduct: res.allergensInProduct,
-    allergensVerified: res.allergensVerified,
-    allergenCheckStatus: res.allergenCheckStatus,
-    myAllergenMatches: res.myAllergenMatches,
-    upfExplainerEn: res.upfExplainerEn,
-    upfExplainerTh: res.upfExplainerTh,
-    keyNotes: res.keyNotes,
-    nutrimentsAvailable: res.nutrimentsAvailable,
-    rawText: res.rawText,
-    confidence: res.confidence,
-  };
+function fromAnalyzeLabelResponse(res: AnalyzeLabelResponse, unidentifiedLabel: string, context?: AnalysisResult | null): AnalysisResult {
+  return labelAnalysis(res, unidentifiedLabel, context);
 }
 
 function errorMessageOf(err: unknown): string {
@@ -103,6 +81,10 @@ function errorMessageOf(err: unknown): string {
 }
 
 export default function Scan() {
+  const params = useLocalSearchParams<{ labelContext?: string; mode?: string }>();
+  const initialContext = useMemo<AnalysisResult | null>(() => {
+    try { return params.labelContext ? JSON.parse(params.labelContext) : null; } catch { return null; }
+  }, [params.labelContext]);
   const { width, height } = useWindowDimensions();
   const frameWidth = Math.min(340, width - 64);
   const VIEWFINDER = { top: Math.max(200, height * 0.39), left: (width - frameWidth) / 2, width: frameWidth, height: Math.min(186, height * 0.22) };
@@ -111,7 +93,9 @@ export default function Scan() {
   const router = useRouter();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
-  const [mode, setMode] = useState<ScannerMode>("barcode");
+  const [mode, setMode] = useState<ScannerMode>(params.mode === "label" ? "aiMeal" : "barcode");
+  const [labelContext, setLabelContext] = useState<AnalysisResult | null>(initialContext);
+  const [lastBarcode, setLastBarcode] = useState<string | null>(initialContext?.barcode ?? null);
   const [torch, setTorch] = useState(false);
   const [facing, setFacing] = useState<"back" | "front">("back");
   const [status, setStatus] = useState<ScanUiStatus>("idle");
@@ -142,9 +126,13 @@ export default function Scan() {
       setPreview(null);
       setStatus("idle");
       setErrorMessage(null);
+      setProductMissing(false);
+      setLabelContext(initialContext);
+      setLastBarcode(initialContext?.barcode ?? null);
+      setMode(params.mode === "label" ? "aiMeal" : "barcode");
       inFlightRef.current = false;
       return () => { generation.current += 1; setFocused(false); };
-    }, [])
+    }, [initialContext, params.mode])
   );
 
   // Still figuring out if camera permission was granted
@@ -190,6 +178,7 @@ export default function Scan() {
       const result = fromScanResponse(response);
 
       if (!result) {
+        setLastBarcode(data);
         setProductMissing(true);
         // found:false ไม่ใช่ error ตาม API_CONTRACT.md — แต่ยังไม่มีที่ให้ไปต่อ (Product Analysis
         // ต้องมีผลจริงถึงจะเปิดได้) ใช้ overlay เดียวกับ error เพื่อความสม่ำเสมอของ UI ผู้ใช้เห็น
@@ -236,9 +225,11 @@ export default function Scan() {
       if (requestGeneration !== generation.current) return;
       setPreview(photo.uri);
 
-      const response = await analyzeLabel({ uri: photo.uri, name: "label.jpg", type: "image/jpeg" });
+      const barcode = labelContext?.barcode ?? lastBarcode;
+      const response = await analyzeLabel({ uri: photo.uri, name: "label.jpg", type: "image/jpeg" }, barcode ?? undefined);
       if (requestGeneration !== generation.current) return;
-      const result = fromAnalyzeLabelResponse(response, t("unidentifiedProductFromPhoto"));
+      const result = fromAnalyzeLabelResponse(response, t("unidentifiedProductFromPhoto"), labelContext);
+      result.barcode = barcode;
       setStatus("idle");
       goToAnalysis(result);
     } catch (err) {
@@ -298,12 +289,12 @@ export default function Scan() {
           what's behind it, so it gets the standard barcode-scanner-hint pill treatment
           instead of relying on a text shadow alone. */}
       <View style={[styles.hintWrap, { bottom: 196 }]} pointerEvents="none">
-        <Text style={[styles.hint, { lineHeight: 26, marginHorizontal: 24 }]}>{mode === "barcode" ? (th ? "เล็งบาร์โค้ดในกรอบ • สแกนอัตโนมัติ" : "Align the barcode • Scans automatically") : (th ? "ถ่ายส่วนผสมให้ชัดและครบ\nหลีกเลี่ยงแสงสะท้อน แล้วกดถ่าย" : "Fit the full ingredients label\nAvoid glare, then tap capture")}</Text>
+        <Text style={[styles.hint, { lineHeight: 26, marginHorizontal: 24 }]}>{mode === "barcode" ? (th ? "เล็งบาร์โค้ดในกรอบ • สแกนอัตโนมัติ" : "Align the barcode • Scans automatically") : (th ? "ถ่ายส่วนผสมและตารางโภชนาการให้ชัด\nไม่มีตารางก็บันทึกอาหารได้" : "Capture ingredients and nutrition clearly\nNo nutrition panel? You can still log it.")}</Text>
       </View>
 
       <ScannerChrome
         mode={mode}
-        onModeChange={(next) => { if (inFlightRef.current) return; resetAfterError(); setMode(next); }}
+        onModeChange={(next) => { if (inFlightRef.current) return; resetAfterError(); if (next === "barcode") { setLastBarcode(null); setLabelContext(null); } setMode(next); }}
         torch={torch}
         onTorchToggle={() => setTorch((v) => !v)}
         onCapture={handleCapture}
