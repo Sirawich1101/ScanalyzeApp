@@ -18,9 +18,8 @@ Open `http://localhost:8083/guidance-preview`, or choose **Try product guidance 
 Local preview** on the welcome screen. No login is needed. Try the English/Thai switch, missing
 ratings, unavailable search and simulated soy allergy states. Product records
 and photos in this demo were individually checked against production Open Food
-Facts on 2026-10-08. The **three D/E entries are explicitly fictional demo log
-data**, not a result observed in any user's account. Demo product buttons open
-OFF's source pages; they do not save or modify meal logs.
+Facts on 2026-10-08. Demo product buttons open OFF's source pages; they do not
+save or modify meal logs.
 
 ## Try real scans locally
 
@@ -45,12 +44,12 @@ suggestion performs a fresh scan, including the existing allergy checks.
 - Broken images remove their recommendation cards, not replace them with a
   generic product image. Four candidates maximum. Cards identify nutrition
   rating improvement rather than imply all three dimensions improve.
-- Daily context counts today's saved log entries with valid D/E grades, not
-  scans, package counts, portions or a nutritional/medical daily limit. Unknown
-  grades are shown separately. Existing catalog grades are not immutable
-  historical nutrition snapshots; this is descriptive context, not diet advice.
-- Data/photos attributed to OFF (ODbL / CC BY-SA); local shop availability is
-  unverified. These examples are not claims of Thai retail availability.
+- The Product Analysis daily-log note was removed on 2026-10-09 at the owner's
+  request. Guidance no longer fetches the food log. This does not remove the
+  separate Food Log screen or affect saving meals.
+- Data/photo attribution and source/licence links are in Settings → Terms of
+  Service (ODbL / CC BY-SA), rather than a bar below suggestions. Local shop
+  availability is unverified; these examples are not Thai retail claims.
 - Public candidate cache contains no personal log/allergy data. Bounded cache,
   in-flight deduplication, timeouts and rate budgets avoid repeated OFF traffic.
 
@@ -78,7 +77,21 @@ The live feature remains dependent on OFF search availability. An unavailable
 search never substitutes the demo records or blocks meal logging. A maintained
 catalog/data-dump approach would require a separate design and authorization.
 Expand verified food-family coverage only with regression tests. Keep source
-and photo attribution visible, including its licensing links.
+and photo attribution accessible, including its licensing links.
+
+## Product Analysis cleanup — 2026-10-09
+
+The duplicate missing-product label-scan banner is removed. The fixed primary
+action still continues to label scanning when nutrition is unavailable and
+preserves the original product context; logging a signed label result remains
+available. Log food and Scan Another use the same shared button with a 56pt
+minimum height and matching text/layout, but keep primary/secondary styling.
+
+Simple/Explain is unchanged pending the owner's decision. Both modes currently
+share the summary, expandable scores and suggestions; Explain additionally
+shows the NOVA explanation, ingredient list and key notes. The recommended
+next design is one concise result page with optional expandable details, not
+a paid lock on basic score meanings, allergy warnings or source transparency.
 
 References: [OFF structured search](https://openfoodfacts.github.io/documentation/docs/Product-Opener/v2/search/get-search/),
 [three separate scores](https://support.openfoodfacts.org/help/en-gb/19-about-the-scores/4-why-three-different-scores-the-eco-score-the-nutri-score-and-the-nova-group-isn-t-this-a-source-of-confusion-for-the-consumer),

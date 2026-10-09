@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NavBar } from "@/components/ui/NavBar";
 import { useLanguage } from "@/lib/i18n";
@@ -41,6 +41,18 @@ export default function Legal() {
       {privacy && <Text selectable style={[type("body"), { color: colors.text1, marginTop: 24 }]}>{th
         ? "Apple login (เมื่อเปิดใช้) ส่ง identity token ไป Supabase และอาจให้ชื่อกับอีเมลแบบซ่อนอีเมลจริง ตอนลบบัญชีต้องยืนยันกับ Apple เพื่อเพิกถอนสิทธิ์ก่อนลบ backend ไม่เก็บ token ที่แลกได้ ตัวนับโควตา AI เก็บจำนวนคำขอรายวัน ข้อมูลเก่ากว่าวันปัจจุบันและสองวันก่อนหน้าจะถูกลบเมื่อมีคำขอโควตาถัดไป และลบตัวนับผู้ใช้เมื่อลบบัญชี"
         : "When enabled, Apple login sends an identity token to Supabase and may provide your name and private relay email. Account deletion requires Apple reauthentication and revocation first; exchange tokens are not stored. Daily AI quota counters older than today and the previous two UTC days are purged on the next quota request. User counters are deleted with the account."}</Text>}
+      {!privacy ? <View style={{ gap: 8 }}>
+        <Text style={[type("headline"), { color: colors.brandPrimary }]}>{th ? "แหล่งข้อมูลและสัญญาอนุญาต" : "Data sources and licences"}</Text>
+        <Text selectable style={[type("body"), { color: colors.text1 }]}>{th ? "ข้อมูลสินค้า: Open Food Facts และผู้ร่วมให้ข้อมูล · ODbL / Database Contents License\nภาพสินค้า: ผู้ร่วมให้ข้อมูล Open Food Facts · CC BY-SA" : "Product data: Open Food Facts and its contributors · ODbL / Database Contents License\nProduct images: Open Food Facts contributors · CC BY-SA"}</Text>
+        {[
+          { title: "Open Food Facts ↗", url: "https://openfoodfacts.org" },
+          { title: th ? "สัญญาอนุญาตข้อมูลและภาพ ↗" : "Data and image licences ↗", url: "https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/" },
+        ].map(link => <Pressable key={link.url} accessibilityRole="link" onPress={() => {
+          void Linking.openURL(link.url).catch(() => Alert.alert(th ? "เปิดลิงก์ไม่ได้" : "Unable to open link"));
+        }} style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text style={[type("footnote", "600"), { color: colors.brandPrimary }]}>{link.title}</Text>
+        </Pressable>)}
+      </View> : null}
     </ScrollView>
   </SafeAreaView>;
 }
