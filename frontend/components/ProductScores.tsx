@@ -86,7 +86,7 @@ export function ProductScores({ result, resource }: { result: AnalysisResult; re
             <Card>{text(th ? "บรรจุภัณฑ์" : "Packaging")}{text(details?.packagingMissing ? (th ? "ต้นทางระบุว่าข้อมูลบรรจุภัณฑ์ขาดหาย" : "Source reports missing packaging data") : (th ? "ยังไม่มีรายละเอียดบรรจุภัณฑ์สำหรับแสดง" : "Packaging details not available here"))}</Card>
             <Card>{text(th ? "แหล่งที่มาของส่วนผสม" : "Ingredient origins")}{text(details?.originsMissing ? (th ? "ต้นทางระบุว่าขาดข้อมูลแหล่งที่มา" : "Source reports missing origins") : missing)}</Card>
           </>}
-          {text(barcode ? (th ? "แหล่งข้อมูล: Open Food Facts • ข้อมูลอาจไม่ครบและเปลี่ยนแปลงได้" : "Source: Open Food Facts • Data may be incomplete or change") : (th ? "ผลจากภาพ AI ยังไม่จับคู่สินค้า OFF จึงไม่มี Nutri-Score และ Green-Score" : "AI photo is not matched to OFF; Nutri-Score and Green-Score unavailable"))}
+          {!barcode ? text(th ? "ผลจากภาพ AI ยังไม่มี Nutri-Score และ Green-Score" : "AI label analysis has no Nutri-Score or Green-Score") : null}
           <Button title={th ? "ยุบรายละเอียด" : "Collapse details"} variant="secondary" onPress={() => setSelected(null)} />
     </View> : null}
   </>;

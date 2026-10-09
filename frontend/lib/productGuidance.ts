@@ -34,33 +34,45 @@ export function filterForAllergies(alternatives: ProductAlternative[], allergens
   const user = new Set(allergens.map(value => value.trim().toLowerCase()));
   return alternatives.filter(p => p.allergenDataKnown && !p.allergens.some(value => user.has(value.trim().toLowerCase())));
 }
-export function summaryCopy(scores: ProductScoreData | undefined, th: boolean) {
+export type SummaryRatings = {
+  nutriGrade?: unknown; greenGrade?: unknown; details?: { nova?: unknown };
+};
+/** Describe each supplied rating independently; never infer a missing score. */
+export function summaryCopy(scores: SummaryRatings | undefined, th: boolean) {
   const grade = nutritionGrade(scores?.nutriGrade);
-  const nova = scores?.details?.nova;
+  const rawNova = scores?.details?.nova;
+  const nova = typeof rawNova === "number" && Number.isInteger(rawNova) && rawNova >= 1 && rawNova <= 4 ? rawNova : null;
+  const rawGreen = scores?.greenGrade;
+  const green = typeof rawGreen === "string" && /^(a\+|[a-f])$/i.test(rawGreen) ? rawGreen.toUpperCase() : null;
+  const lines: { key: "nutrition" | "processing" | "environment"; text: string }[] = [];
+  if (grade) {
+    const quality = (th ? { A: "ดีมาก", B: "ดี", C: "ปานกลาง", D: "ต่ำ", E: "ต่ำมาก" }
+      : { A: "Very good", B: "Good", C: "Moderate", D: "Low", E: "Very low" })[grade as "A" | "B" | "C" | "D" | "E"];
+    lines.push({ key: "nutrition", text: th ? `คุณภาพโภชนาการระดับ${quality}` : `${quality} nutritional quality` });
+  }
+  if (nova) {
+    const processing = th ? ["", "อาหารไม่แปรรูปหรือแปรรูปน้อย", "ส่วนประกอบอาหารผ่านการแปรรูป", "อาหารผ่านการแปรรูป", "อาหารผ่านการแปรรูปขั้นสูง"]
+      : ["", "Unprocessed or minimally processed", "Processed culinary ingredient", "Processed food", "Ultra-processed food"];
+    lines.push({ key: "processing", text: processing[nova] });
+  }
+  if (green) {
+    const impact = (th ? { "A+": "ต่ำมาก", A: "ต่ำ", B: "ค่อนข้างต่ำ", C: "ปานกลาง", D: "ค่อนข้างสูง", E: "สูง", F: "สูงมาก" }
+      : { "A+": "Very low", A: "Low", B: "Fairly low", C: "Moderate", D: "Fairly high", E: "High", F: "Very high" })[green as "A+" | "A" | "B" | "C" | "D" | "E" | "F"];
+    lines.push({ key: "environment", text: th ? `ผลกระทบต่อสิ่งแวดล้อม${impact}` : `${impact} environmental impact` });
+  }
   const favorableAndUpf = !!grade && "AB".includes(grade) && nova === 4;
-  const headline = favorableAndUpf ? (th ? "โภชนาการดี · แปรรูปสูง" : "Good nutrition · ultra-processed")
-    : !grade ? (th ? "ยังไม่มีคะแนนโภชนาการ" : "Nutrition rating unavailable")
-    : "AB".includes(grade) ? (th ? "คะแนนโภชนาการดี" : "Favorable nutrition rating")
-    : grade === "C" ? (th ? "โภชนาการระดับกลาง" : "Middle nutrition rating")
-    : (th ? "ลองเทียบตัวเลือกอื่น" : "Compare another option");
-  const brief = !grade ? (th ? "ข้อมูลยังไม่ครบ ดูฉลากประกอบ" : "Incomplete data. Check the label.")
-    : favorableAndUpf ? (th ? "ดูปริมาณและอาหารโดยรวมประกอบ" : "Consider portions and your overall diet.")
-    : "AB".includes(grade) ? (th ? "เลือกปริมาณให้เหมาะกับคุณ" : "Choose a portion that works for you.")
-    : (th ? "เปรียบเทียบกับอาหารประเภทเดียวกัน" : "Compare within the same food category.");
-  const nutrition = !grade ? (th ? "ข้อมูลไม่พอที่จะประเมินคุณภาพโภชนาการ ไม่ได้แปลว่าสินค้านี้ดีหรือไม่ดี" : "There is not enough rating data. This does not mean the product is good or bad.")
-    : th ? `Nutri-Score ${grade} ใช้เปรียบเทียบคุณภาพโภชนาการของอาหารประเภทใกล้เคียง ไม่ใช่ปริมาณที่คุณกิน`
-    : `Nutri-Score ${grade} compares nutritional quality within similar foods, not the amount you eat.`;
+  const nutrition = grade ? (th ? `Nutri-Score ${grade} ใช้เปรียบเทียบคุณภาพโภชนาการของอาหารประเภทใกล้เคียง ไม่ใช่ปริมาณที่คุณกิน`
+    : `Nutri-Score ${grade} compares nutritional quality within similar foods, not the amount you eat.`) : null;
   const processing = nova === 4 ? (th ? "แปรรูปขั้นสูง (NOVA 4)" : "Ultra-processed (NOVA 4)")
     : nova === 3 ? (th ? "อาหารแปรรูป (NOVA 3)" : "Processed food (NOVA 3)")
     : nova === 2 ? (th ? "ส่วนประกอบอาหารแปรรูป (NOVA 2)" : "Processed culinary ingredient (NOVA 2)")
     : nova === 1 ? (th ? "แปรรูปน้อยหรือไม่แปรรูป (NOVA 1)" : "Minimally processed or unprocessed (NOVA 1)")
-    : (th ? "ไม่มีข้อมูลการแปรรูป" : "Processing data unavailable");
-  const green = scores?.greenGrade;
+    : null;
   const environment = green ? (th ? `สิ่งแวดล้อม: Green-Score ${green} · ไม่ใช่คะแนนสุขภาพ` : `Environment: Green-Score ${green} · not a health rating`)
-    : (th ? "ไม่มีคะแนนสิ่งแวดล้อม" : "Environmental rating unavailable");
+    : null;
   const balance = favorableAndUpf ? (th ? "NOVA 4 ไม่ได้แปลว่าไม่มีคุณค่าทางโภชนาการ และคะแนน A/B ก็ไม่ได้ลบเรื่องการแปรรูป ควรดูปริมาณและอาหารโดยรวมประกอบ"
     : "NOVA 4 does not erase nutritional value, and A/B does not erase processing. Consider portion size and your overall eating pattern.") : null;
-  return { headline, brief, nutrition, processing, environment, balance };
+  return { lines, empty: th ? "ยังไม่มีข้อมูลคะแนนของสินค้านี้" : "No rating data for this product yet.", nutrition, processing, environment, balance };
 }
 /** Opening a suggestion uses a fresh scan response, including allergy checks. */
 export function alternativeAnalysis(res: ScanResponse): AnalysisResult | null {
