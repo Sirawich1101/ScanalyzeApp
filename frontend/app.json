@@ -8,7 +8,7 @@
     "scheme": "scanalyze",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "buildNumber": "8",
+      "buildNumber": "9",
       "supportsTablet": true,
       "bundleIdentifier": "com.scanalyze.app",
       "appleTeamId": "YC5X3WL8LX",

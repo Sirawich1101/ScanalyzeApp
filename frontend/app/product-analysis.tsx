@@ -185,10 +185,6 @@ export default function ProductAnalysis() {
         />
 
         <ProductHeader result={result} />
-        {needsLabel(result) ? <Card variant="inset">
-          <Text style={[type("body"), { color: colors.text2, marginBottom: space.sm }]}>{t("scanLabelIncomplete")}</Text>
-          <Button title={t("scanLabelButton")} onPress={() => router.push({ pathname: "/scan", params: { mode: "label", labelContext: JSON.stringify(result) } })} />
-        </Card> : null}
 
         {result.confidence === "low" ? (
           <View
@@ -223,10 +219,8 @@ export default function ProductAnalysis() {
 
       </ScrollView>
       <View style={{ gap: space.xs, paddingHorizontal: space.xl, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: colors.hairline, backgroundColor: colors.canvas }}>
-        <Button title={t(needsLabel(result) && !result.nutrimentsAvailable ? "scanLabelButton" : "addToMealLogButton")} variant="primary" onPress={handleAddToMealLog} />
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
-          <Text style={[type("footnote", "600"), { color: colors.brandPrimary }]}>{t("scanAnotherButton")}</Text>
-        </Pressable>
+        <Button title={t(needsLabel(result) && !result.nutrimentsAvailable ? "scanLabelButton" : "addToMealLogButton")} variant="primary" onPress={handleAddToMealLog} height={56} />
+        <Button title={t("scanAnotherButton")} variant="secondary" onPress={() => router.back()} height={56} />
       </View>
     </SafeAreaView>
   );

@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Alert, Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
-import { getMealLog, getMyAllergens, getProductGuidance, getProductScores, scanBarcode, type ProductScoreData } from "@/lib/api";
-import { alternativeAnalysis, dailyNutritionContext, filterForAllergies, rememberImage, summaryCopy, type DailyNutritionContext, type ProductAlternative, type ProductGuidanceData } from "@/lib/productGuidance";
+import { Alert, Image, Linking, ScrollView, Text, View } from "react-native";
+import { getMyAllergens, getProductGuidance, getProductScores, scanBarcode, type ProductScoreData } from "@/lib/api";
+import { alternativeAnalysis, filterForAllergies, rememberImage, summaryCopy, type ProductAlternative, type ProductGuidanceData } from "@/lib/productGuidance";
 import { getLocalAccount, useLocalAccount } from "@/lib/localAccount";
-import { mealLogResource } from "@/lib/readCache";
-import { useCachedResource } from "@/lib/useCachedResource";
 import { useLanguage } from "@/lib/i18n";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
 import { useType } from "@/lib/theme/useType";
@@ -16,7 +14,7 @@ import { Card } from "./ui/Card";
 import { Button } from "./ui/Button";
 import { DetailsDisclosure } from "./ui/DetailsDisclosure";
 
-export type GuidanceDemo = { guidance: ProductGuidanceData; daily: DailyNutritionContext };
+export type GuidanceDemo = { guidance: ProductGuidanceData };
 
 export function ProductGuidance({ result, demo }: { result: AnalysisResult; demo?: GuidanceDemo }) {
   const photo = result.source === "label" || !!result.labelLogToken || !result.barcode;
@@ -117,7 +115,6 @@ export function ProductGuidance({ result, demo }: { result: AnalysisResult; demo
         </DetailsDisclosure> : null}
       </View>
     </Card>
-    {demo ? <DailyNutritionNote context={demo.daily} demo /> : account ? <LiveDailyNutritionNote /> : null}
     <ProductScores result={result} resource={photo ? undefined : { data: currentScores, error: scoreError, retry }} />
     <View style={{ gap: space.md }}>
       <View style={{ gap: space.xs }}>
@@ -131,38 +128,8 @@ export function ProductGuidance({ result, demo }: { result: AnalysisResult; demo
       <DetailsDisclosure title={th ? "เกี่ยวกับคำแนะนำ" : "About suggestions"}>
         <Text style={[type("footnote"), { color: colors.text2 }]}>{th ? "คำแนะนำเป็นทางเลือกเสริม คุณยังบันทึกสินค้าเดิมได้ เปรียบเทียบ Nutri-Score รุ่นเดียวกันจากข้อมูลบางส่วน ไม่รวมการแปรรูปหรือสิ่งแวดล้อม ไม่รับรองความปลอดภัยด้านการแพ้หรือว่ามีขายใกล้คุณ" : "Suggestions are optional. You can still log your original choice. We compare the same Nutri-Score version within a limited sample, not processing or environmental ratings. Allergy safety and local availability are not guaranteed."}</Text>
       </DetailsDisclosure>
-      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL("https://openfoodfacts.org")} style={{ minHeight: 44, justifyContent: "center" }}>
-        <Text style={[type("caption"), { color: colors.brandPrimary }]}>{th ? "ข้อมูล: Open Food Facts (ODbL) · ภาพ: CC BY-SA ↗" : "Data: Open Food Facts (ODbL) · Images: CC BY-SA ↗"}</Text>
-      </Pressable>
     </View>
   </View>;
-}
-
-function LiveDailyNutritionNote() {
-  const account = useLocalAccount();
-  const resource = mealLogResource();
-  const date = resource.slice("meal-log.".length);
-  const loader = useCallback(() => getMealLog(date), [date]);
-  const daily = useCachedResource(resource, loader);
-  // No other account's log, expired session, or cached previous-day data.
-  if (!account || !daily.data || !daily.data.entries.length || daily.data.date !== date || daily.errorInfo?.code === "unauthorized") return null;
-  return <DailyNutritionNote context={dailyNutritionContext(daily.data.entries)} stale={!!daily.errorInfo || daily.refreshing} />;
-}
-
-export function DailyNutritionNote({ context, demo, stale }: { context: DailyNutritionContext; demo?: boolean; stale?: boolean }) {
-  const { language } = useLanguage(); const th = language === "th";
-  const { colors } = useAppearance(); const type = useType();
-  return <Card variant="inset"><View style={{ gap: space.sm }}>
-    <Text style={[type("caption", "600"), { color: colors.text2 }]}>{demo ? (th ? "ตัวอย่างรายวัน · ข้อมูลสมมติ" : "TODAY · DEMO LOG, NOT YOUR DATA") : (th ? "จากรายการที่บันทึกวันนี้" : "FROM TODAY’S FOOD LOG")}</Text>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-      <Text style={[type("largeTitle"), { color: colors.brandPrimary }]}>{context.lessFavorable}</Text>
-      <Text style={[type("headline"), { flex: 1, color: colors.text1 }]}>{th ? "รายการ Nutri-Score D/E วันนี้" : "Nutri-Score D/E entries today"}</Text>
-    </View>
-    <Text style={[type("caption"), { color: colors.text2 }]}>{th ? `ทราบคะแนน ${context.known}/${context.total} รายการ · ไม่ทราบ ${context.unknown}` : `Ratings known for ${context.known}/${context.total} entries · ${context.unknown} unknown`}{stale ? (th ? " · กำลังอัปเดต/ใช้ข้อมูลที่บันทึกไว้" : " · refreshing / saved data") : ""}</Text>
-    <DetailsDisclosure title={th ? "นับอย่างไร?" : "How is this counted?"}>
-      <Text style={[type("footnote"), { color: colors.text2 }]}>{th ? "นับรายการที่บันทึก ไม่ใช่จำนวนชิ้นหรือเสิร์ฟ และไม่ใช่การตัดสินอาหารทั้งวันหรือเกณฑ์ความเสี่ยงทางการแพทย์" : "Counts log entries, not packages or servings. This is not a verdict on your whole diet or a medical risk threshold."}</Text>
-    </DetailsDisclosure>
-  </View></Card>;
 }
 
 function RecommendationCards({ products, currentGrade, opening, onOpen }: { products: ProductAlternative[]; currentGrade: string; opening: string | null; onOpen: (p: ProductAlternative) => void }) {

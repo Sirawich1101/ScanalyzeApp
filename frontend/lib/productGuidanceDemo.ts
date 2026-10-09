@@ -2,7 +2,7 @@ import type { AnalysisResult } from "./types";
 import type { GuidanceDemo } from "../components/ProductGuidance";
 
 // Three individually verified production OFF records, 2026-10-08. This is a
-// fixed UI demonstration, not a live search or the user's actual food log.
+// fixed UI demonstration, not a live search.
 export const demoProduct: AnalysisResult = {
   barcode: "5411188115533", name: "Soya Vanille", brand: "alpro",
   imageUrl: "https://images.openfoodfacts.org/images/products/541/118/811/5533/front_en.232.200.jpg",
@@ -13,7 +13,6 @@ export const demoProduct: AnalysisResult = {
   keyNotes: [], nutrimentsAvailable: false,
 };
 export const guidanceDemo: GuidanceDemo = {
-  daily: { lessFavorable: 3, known: 4, unknown: 1, total: 5 },
   guidance: {
     checkedAt: "2026-10-08T00:00:00.000Z", status: "ready",
     category: { tag: "en:soy-based-drinks", en: "Soy drinks", th: "เครื่องดื่มถั่วเหลือง" },
@@ -35,6 +34,6 @@ export const dutchMillDemoProduct: AnalysisResult = { ...demoProduct,
   barcode: "8853002305367", name: "DNA Black Soymilk · ดีน่าแบล็ค", brand: "Dutch Mill",
   imageUrl: "https://images.openfoodfacts.org/images/products/885/300/230/5367/front_en.45.200.jpg",
   nutriscoreGrade: "B" };
-export const dutchMillDemo: GuidanceDemo = { daily: { lessFavorable: 0, known: 1, unknown: 0, total: 1 },
+export const dutchMillDemo: GuidanceDemo = {
   guidance: { ...guidanceDemo.guidance, status: "no_better_match", alternatives: [],
     scores: { ...guidanceDemo.guidance.scores, nutriGrade: "B", greenGrade: "A" } } };
