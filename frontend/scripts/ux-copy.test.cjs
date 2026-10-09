@@ -128,6 +128,62 @@ test('product guidance contains suggestions but no daily-log read or attribution
   assert.match(source, /Your allergy profile could not be loaded/);
 });
 
+const uiMocks = {
+  'react-native': { Text: 'Text', View: 'View', Pressable: 'Pressable' },
+  '@/lib/i18n': { useLanguage: () => ({ language: 'th' }) },
+  '@/lib/theme/AppearanceProvider': { useAppearance: () => ({ colors: {} }) },
+  '@/lib/theme/useType': { useType: () => () => ({}) },
+  '@/lib/theme/tokens': { space: {} },
+  './ui/Card': { Card: 'Card' },
+  './ui/DetailsDisclosure': { DetailsDisclosure: 'DetailsDisclosure' },
+};
+function texts(tree) {
+  if (typeof tree === 'string' || typeof tree === 'number') return String(tree);
+  if (Array.isArray(tree)) return tree.map(texts).join(' ');
+  return tree && tree.props ? texts(tree.props.children) : '';
+}
+test('summary renders the three actual values, hides unknown values, and distinguishes loading', () => {
+  const { ProductSummary } = load('components/ProductSummary.tsx', { ...uiMocks, '@/lib/productGuidance': load('lib/productGuidance.ts') });
+  let tree = ProductSummary({ scores: { nutriGrade: 'B', details: { nova: 4 }, greenGrade: 'C' } });
+  const content = tree.props.children.props.children;
+  assert.equal(content[1].length, 3);
+  assert.match(texts(content[1]), /คุณภาพโภชนาการระดับดี.*อาหารผ่านการแปรรูปขั้นสูง.*สิ่งแวดล้อมปานกลาง/);
+  assert.equal(content[2].type, 'DetailsDisclosure'); // Extra detail stays opt-in.
+  tree = ProductSummary({ scores: { details: { nova: 3 } } });
+  assert.equal(tree.props.children.props.children[1].length, 1);
+  assert.doesNotMatch(texts(tree), /Nutri-Score|Green-Score/);
+  tree = ProductSummary({});
+  assert.match(texts(tree), /ไม่มีข้อมูลคะแนน/);
+  assert.equal(tree.props.children.props.children[2], null);
+  tree = ProductSummary({ loading: true });
+  assert.match(texts(tree), /กำลังอ่านคะแนน/);
+  assert.doesNotMatch(texts(tree), /ไม่มีข้อมูล/);
+  assert.equal(tree.props.children.props.children[2], null);
+});
+test('label summary uses only the supplied NOVA and keeps the AI accuracy warning', () => {
+  const source = read('components/ProductGuidance.tsx');
+  assert.match(source, /From label · AI can misread; check the label/);
+  assert.match(source, /<ProductSummary scores=\{\{ details: \{ nova: result.novaGroup \} \}\} \/>/);
+});
+test('score explanations omit the Open Food Facts footer but preserve data limitations', () => {
+  const source = read('components/ProductScores.tsx');
+  assert.doesNotMatch(source, /แหล่งข้อมูล: Open Food Facts|Source: Open Food Facts/);
+  for (let selected = 0; selected < 3; selected++) {
+    const render = (barcode) => load('components/ProductScores.tsx', {
+      ...uiMocks,
+      react: { useEffect: () => {}, useState: value => [value === null ? selected : value, () => {}] },
+      '@/lib/api': { getProductScores: () => {} },
+      './ui/Button': { Button: 'Button' },
+    }).ProductScores({ result: { barcode, novaGroup: 4, upfExplainerTh: 'AI estimate' }, resource: { data: { nutriGrade: 'B', greenGrade: 'C', details: { nova: 4, additives: [], negative: [], positive: [], co2PerKg: null } }, retry: () => {} } });
+    const barcodeTree = render('123');
+    assert.doesNotMatch(texts(barcodeTree), /แหล่งข้อมูล: Open Food Facts|Source: Open Food Facts/);
+    assert.match(texts(barcodeTree), /ยุบรายละเอียด/);
+    if (selected === 0) assert.match(texts(barcodeTree), /ข้อมูลว่างไม่ได้แปลว่าไม่มีสารเติมแต่ง/);
+    if (selected === 2) assert.match(texts(barcodeTree), /ไม่ใช่คะแนนสุขภาพ/);
+    assert.match(texts(render(null)), /ผลจากภาพ AI ยังไม่มี Nutri-Score และ Green-Score/);
+  }
+});
+
 test('source and image credits remain accessible in Terms with working links', () => {
   const source = read('app/legal.tsx');
   assert.match(source, /Data sources and licences/);

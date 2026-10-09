@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Alert, Image, Linking, ScrollView, Text, View } from "react-native";
 import { getMyAllergens, getProductGuidance, getProductScores, scanBarcode, type ProductScoreData } from "@/lib/api";
-import { alternativeAnalysis, filterForAllergies, rememberImage, summaryCopy, type ProductAlternative, type ProductGuidanceData } from "@/lib/productGuidance";
+import { alternativeAnalysis, filterForAllergies, rememberImage, type ProductAlternative, type ProductGuidanceData } from "@/lib/productGuidance";
 import { getLocalAccount, useLocalAccount } from "@/lib/localAccount";
 import { useLanguage } from "@/lib/i18n";
 import { useAppearance } from "@/lib/theme/AppearanceProvider";
@@ -10,6 +10,7 @@ import { useType } from "@/lib/theme/useType";
 import { radius, scoreColors, space } from "@/lib/theme/tokens";
 import type { AnalysisResult } from "@/lib/types";
 import { ProductScores } from "./ProductScores";
+import { ProductSummary } from "./ProductSummary";
 import { Card } from "./ui/Card";
 import { Button } from "./ui/Button";
 import { DetailsDisclosure } from "./ui/DetailsDisclosure";
@@ -57,7 +58,6 @@ export function ProductGuidance({ result, demo }: { result: AnalysisResult; demo
 
   const currentScores = demo?.guidance.scores ?? scores;
   const currentGuidance = demo?.guidance ?? guidance;
-  const copy = summaryCopy(currentScores, th);
   const scoresLoading = !photo && !currentScores && !scoreError;
   const canShow = !!demo || (allergyState.owner === account?.id && allergyState.ready);
   const alternatives = canShow ? filterForAllergies(currentGuidance?.alternatives ?? [], demo ? null : allergyState.allergens) : [];
@@ -99,22 +99,11 @@ export function ProductGuidance({ result, demo }: { result: AnalysisResult; demo
 
   if (photo) return <View style={{ gap: space.md }}>
     <Text style={[type("footnote"), { color: colors.text2 }]}>{th ? "จากฉลาก · AI อาจอ่านผิด ตรวจฉลากจริง" : "From label · AI can misread; check the label"}</Text>
+    <ProductSummary scores={{ details: { nova: result.novaGroup } }} />
     <ProductScores result={result} />
   </View>;
   return <View style={{ gap: space.lg }}>
-    <Card variant="brand">
-      <View style={{ gap: space.sm }}>
-        <Text style={[type("caption", "600"), { color: colors.brandPrimary }]}>{th ? "สรุป" : "AT A GLANCE"}</Text>
-        <Text style={[type("title2"), { color: colors.text1 }]}>{scoresLoading ? (th ? "กำลังอ่านคะแนนสินค้า…" : "Reading this product’s ratings…") : copy.headline}</Text>
-        <Text style={[type("body"), { color: colors.text2 }]}>{scoresLoading ? (th ? "บันทึกสินค้าได้ระหว่างรอ" : "You can log this product while waiting.") : copy.brief}</Text>
-        {!scoresLoading ? <DetailsDisclosure title={th ? "คะแนนหมายถึงอะไร?" : "What do the ratings mean?"}>
-          <Text style={[type("footnote"), { color: colors.text2 }]}>{copy.nutrition}</Text>
-          <Text style={[type("footnote", "600"), { color: colors.text1 }]}>{photo ? (th ? result.upfExplainerTh : result.upfExplainerEn) || copy.processing : copy.processing}</Text>
-          <Text style={[type("footnote"), { color: colors.text2 }]}>{copy.environment}</Text>
-          {copy.balance ? <Text style={[type("footnote"), { color: colors.text1, borderTopWidth: 1, borderTopColor: colors.brandBorder, paddingTop: space.sm }]}>{copy.balance}</Text> : null}
-        </DetailsDisclosure> : null}
-      </View>
-    </Card>
+    <ProductSummary scores={currentScores} loading={scoresLoading} />
     <ProductScores result={result} resource={photo ? undefined : { data: currentScores, error: scoreError, retry }} />
     <View style={{ gap: space.md }}>
       <View style={{ gap: space.xs }}>
