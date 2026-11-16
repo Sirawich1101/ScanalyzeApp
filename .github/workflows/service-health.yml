@@ -1,0 +1,35 @@
+name: Scanalyze service health
+
+on:
+  schedule:
+    # 08:17 and 20:17 Asia/Bangkok. GitHub schedules may be delayed.
+    - cron: '17 1,13 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/service-health.yml'
+      - 'scripts/service-health.cjs'
+      - 'scripts/service-health.test.cjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scanalyze-service-health
+  cancel-in-progress: false
+
+jobs:
+  functional-health:
+    name: API and real catalog availability
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Monitor regressions
+        run: node --test scripts/service-health.test.cjs
+      - name: Check mobile and web backends
+        run: node scripts/service-health.cjs
